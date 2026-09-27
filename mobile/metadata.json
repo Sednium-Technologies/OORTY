@@ -1,0 +1,23 @@
+{
+  "name": "Oorty by Sednium",
+  "version": "3.14",
+  "description": "Warm, editorial-styled multi-model AI orchestrator with zero-mock native on-device neural inference (GGUF, LiteRT, ExecuTorch, ONNX Runtime, and Alibaba MNN), live hands-free voice mode, autonomous MCP agent workflows, and hardware acceleration across MediaTek Dimensity and Qualcomm Snapdragon.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ],
+  "changelog": {
+    "version": "3.0.0",
+    "releaseDate": "2026-09-07",
+    "summary": "Oorty v3.0 expands to 5 distinct on-device zero-mock engines (GGUF, LiteRT, ExecuTorch .pte, ONNX Runtime Mobile .ort, Alibaba MNN .mnn), full MediaTek Dimensity & Qualcomm Snapdragon hardware acceleration with Big-Core pinning and Adreno/Mali GPU compute, Foreground Service LMK immunity, clean cancellation UX, and historical model name preservation.",
+    "highlights": [
+      "Multi-Engine Expansion: Support for ExecuTorch (.pte), ONNX Runtime Mobile (.ort/.onnx), and Alibaba MNN (.mnn) alongside GGUF and LiteRT.",
+      "Hardware Acceleration & Dynamic Core Pinning: Linux sysfs CPU frequency clustering for Dimensity 6000/7000/8000 and Qualcomm Snapdragon with Cortex-A76/A78/A715 Big-Core pinning.",
+      "Adreno & Mali GPU Acceleration: Direct hardware node detection and FP16 vectorized Vulkan/OpenCL compute.",
+      "Android Foreground Service LMK Immunity: Drops oom_score_adj to foreground tier (0-50) with interactive Stop notification action.",
+      "Clean Cancellation UX: User-friendly cancellation feedback replacing coroutine errors.",
+      "Historical Model Conservation: Preserves the exact generating model label across all chat bubbles.",
+      "First-Prompt Race Fix: Solved title generation collision on single-session local engines."
+    ]
+  }
+}

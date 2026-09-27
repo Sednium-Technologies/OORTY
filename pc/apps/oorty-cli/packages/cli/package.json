@@ -1,0 +1,40 @@
+{
+  "name": "@oorty/cli",
+  "version": "3.14.0",
+  "private": true,
+  "description": "Main CLI application for oorty",
+  "bin": {
+    "oorty": "./dist/oorty.cjs"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "main": "./dist/oorty.cjs",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:desktop-agent": "node scripts/build.mjs --desktop-agent",
+    "build:sea": "pnpm --dir ../../../.. exec turbo --skip-infer --cwd apps/oorty-cli run build --filter=!@oorty/cli --force && pnpm build && node scripts/build-sea.mjs --all",
+    "sea": "node scripts/build-sea.mjs",
+    "upload:sea": "node scripts/upload-sea-smb.mjs",
+    "clean": "node ../../scripts/clean-dist.mjs",
+    "dev": "tsx src/main.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint src",
+    "lint:fix": "oxlint --write src"
+  },
+  "dependencies": {
+    "@oorty/adapters": "workspace:*",
+    "@oorty/bootstrap": "workspace:*",
+    "@oorty/contracts": "workspace:*",
+    "@oorty/core": "workspace:*",
+    "@oorty/dynamic-workflow-runtime": "workspace:*",
+    "@oorty/i18n": "workspace:*",
+    "@oorty/provider-node": "workspace:*",
+    "@oorty/shared": "workspace:*",
+    "@oorty/shared-types": "workspace:*",
+    "@oorty/tui": "workspace:*",
+    "dotenv": "^17.4.2",
+    "playwright-core": "1.59.1"
+  }
+}

@@ -1,55 +1,196 @@
-# Dependencies
+# ==============================================================================
+# Dependencies & Package Managers
+# ==============================================================================
 node_modules/
+**/node_modules/
+.pnpm-store/
+**/.pnpm-store/
+/.npm-cache/
+**/.npm-cache/
 
-# Build output
+# ==============================================================================
+# Build Outputs, Bundlers & Caches
+# ==============================================================================
 dist/
+**/dist/
+dist-release/
+**/dist-release/
 build/
-app/build/
-app/app/build/
-/build
-/captures
+**/build/
+out/
+**/out/
+**/dist-*/
+/captures/
+.turbo/
+**/.turbo/
+*.tsbuildinfo
+**/*.tsbuildinfo
+coverage/
+**/coverage/
+.electron-builder-cache/
+**/.electron-builder-cache/
+.electron-cache/
+**/.electron-cache/
+prebuilds/
+**/prebuilds/
+bundled-resources/
+**/bundled-resources/
+bundled-agents/
+**/bundled-agents/
+bundled-tools/
+**/bundled-tools/
+mock-cdn/
+**/mock-cdn/
 
-# Environment variables
+# ==============================================================================
+# Native Build Artifacts (node-gyp / C++ / Python)
+# ==============================================================================
+*.o
+**/*.o
+.deps/
+**/.deps/
+obj.target/
+**/obj.target/
+config.gypi
+**/config.gypi
+gyp-mac-tool
+**/gyp-mac-tool
+*.target.mk
+**/*.target.mk
+binding.Makefile
+**/binding.Makefile
+**/build/Makefile
+**/build/Release/*.node
+__pycache__/
+**/__pycache__/
+*.pyc
+**/*.pyc
+.tmp/
+**/.tmp/
+
+# ==============================================================================
+# Mobile / Android Specific
+# ==============================================================================
+.gradle/
+**/.gradle/
+.kotlin/
+**/.kotlin/
+.externalNativeBuild/
+**/.externalNativeBuild/
+.cxx/
+**/.cxx/
+mobile/build/
+mobile/app/build/
+mobile/app/.cxx/
+
+# ==============================================================================
+# Environment Variables & Sensitive Credentials
+# ==============================================================================
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 local.properties
 /local.properties
-app/local.properties
-
-# IDE & OS
-*.iml
-.vscode/
-.idea/
-/.idea/
-.kotlin
-.externalNativeBuild
-.cxx
-.DS_Store
-Thumbs.db
-desktop.ini
+**/local.properties
 debug.keystore
+**/debug.keystore
 
-# Logs & Cache
+# ==============================================================================
+# IDE & Operating System Artifacts
+# ==============================================================================
+*.iml
+**/*.iml
+.vscode/
+**/.vscode/
+.idea/
+**/.idea/
+.zed/
+**/.zed/
+.DS_Store
+**/.DS_Store
+Thumbs.db
+**/Thumbs.db
+desktop.ini
+**/desktop.ini
+.VSCodeCounter/
+**/.VSCodeCounter/
+
+# ==============================================================================
+# Logs & Caches
+# ==============================================================================
 *.log
 npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
 .cache/
+**/.cache/
 .parcel-cache/
+**/.parcel-cache/
+.run-logs/
+**/.run-logs/
+.worktrees/
+**/.worktrees/
+.codegraph/
+**/.codegraph/
+.mimosa/
+**/.mimosa/
+.playwright-mcp/
+**/.playwright-mcp/
+z-work/
+openclaw/
 
-# Gradle
-.gradle/
-app/.gradle/
-app/app/.gradle/
+# ==============================================================================
+# Desktop E2E Artifacts & Generated Type Files
+# ==============================================================================
+**/.e2e-artifacts/
+**/.e2e-cache/
+**/.e2e-network-capture/
+packages/desktop/resources/macos-window-bounds/
+packages/desktop/src/host/*.d.ts
+packages/desktop/src/host/*.d.ts.map
+packages/desktop/src/scheduler/*.d.ts
+packages/desktop/src/scheduler/*.d.ts.map
 
-# Binaries & Archives
+# ==============================================================================
+# Binary Distributions & Installer Packages (Never commit release binaries)
+# ==============================================================================
 *.apk
 *.aab
+*.AppImage
+*.zip
+*.tar.gz
+*.tar.zst
+*.pkg.tar.zst
+*.deb
+*.rpm
 mods.zip
 mods/
 
-# Internal Specs
+# ==============================================================================
+# AI Tooling, Sessions & Superpowers Scratch
+# ==============================================================================
+.superpowers/
+.system_generated/
+.claude/
+.agents/
+
+# ==============================================================================
+# Runtime & Compatibility
+# ==============================================================================
+.oorty-runtime/
+**/.oorty-runtime/
+.zcode-runtime/
+**/.zcode-runtime/
+.oorty/
+**/.oorty/
+1.pc
+2.mobile
+
+# ==============================================================================
+# Local Specs & Scratch Scripts
+# ==============================================================================
 Oorty.md
 config.yaml
 run-proxy.ps1
-.claude/
-.agents/
+
+

@@ -1,0 +1,63 @@
+# Maintainer: Sednium Technologies <info@sednium.com>
+pkgname=oorty
+pkgver=3.14.0
+pkgrel=1
+pkgdesc="Privacy-first, offline-capable Agentic Development Environment with local GGUF loader & Antigravity bridge"
+arch=('x86_64')
+url="https://oorty.sednium.com"
+license=('Apache-2.0')
+depends=(
+    'gtk3'
+    'nss'
+    'libxss'
+    'libxtst'
+    'libnotify'
+    'alsa-lib'
+    'mesa'
+    'xdg-utils'
+)
+optdepends=(
+    'llama-cpp: for high-performance GGUF acceleration via llama-server'
+)
+provides=('oorty' 'oorty-pc')
+conflicts=('oorty' 'oorty-pc')
+options=(!strip)
+
+source=(
+    "oorty.desktop"
+)
+sha256sums=(
+    'SKIP'
+)
+
+package() {
+    local src_dir="${srcdir}/../.."
+    local out_dir="${src_dir}/packages/desktop/dist/linux-unpacked"
+
+    # Verify build output exists or inform the user
+    if [ ! -d "${out_dir}" ]; then
+        echo "==> Building Oorty using pnpm..."
+        cd "${src_dir}"
+        pnpm --filter @oorty/desktop build
+        pnpm --filter @oorty/desktop exec electron-builder --config electron-builder.config.js --linux dir --x64
+    fi
+
+    install -dm755 "${pkgdir}/opt/oorty"
+    cp -a "${out_dir}/." "${pkgdir}/opt/oorty/"
+
+    # Launcher symlink
+    install -dm755 "${pkgdir}/usr/bin"
+    ln -sf "/opt/oorty/oorty" "${pkgdir}/usr/bin/oorty"
+
+    # Desktop entry
+    install -Dm644 "${srcdir}/oorty.desktop" "${pkgdir}/usr/share/applications/oorty.desktop"
+
+    # Icons
+    local icons_dir="${src_dir}/packages/desktop/build/icons"
+    for size in 16 24 32 48 64 128 256 512 1024; do
+        if [ -f "${icons_dir}/${size}x${size}.png" ]; then
+            install -Dm644 "${icons_dir}/${size}x${size}.png" \
+                "${pkgdir}/usr/share/icons/hicolor/${size}x${size}/apps/oorty.png"
+        fi
+    done
+}

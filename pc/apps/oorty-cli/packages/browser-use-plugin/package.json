@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json.schemastore.org/package.json",
+  "name": "@oorty/browser-use-plugin",
+  "version": "3.14.0",
+  "private": true,
+  "description": "\u4f5c\u4e3a\u5b98\u65b9 Oorty \u5185\u7f6e\u63d2\u4ef6\u53d1\u5e03\u7684 Browser Use skill \u4e0e client runtime\uff1bnode_repl MCP server \u7531 @oorty/node-repl-host \u63d0\u4f9b\u3002",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/mcp/server.js",
+  "scripts": {
+    "build": "tsc && node scripts/build.mjs",
+    "clean": "node ../../scripts/clean-dist.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint src --no-ignore"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.0.0",
+    "@oorty/contracts": "workspace:*",
+    "@oorty/core": "workspace:*",
+    "@oorty/node-repl-host": "workspace:*",
+    "@oorty/shared": "workspace:*",
+    "zod": "4.6.5"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.0.0",
+    "@types/node": "^24.0.0",
+    "@oorty/adapters": "workspace:*",
+    "@oorty/bootstrap": "workspace:*",
+    "esbuild": "^0.25.0",
+    "playwright-core": "1.59.1",
+    "typescript": "^5.9.0"
+  }
+}

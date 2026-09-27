@@ -1,0 +1,23 @@
+{
+  "name": "@oorty/provider-node",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint"
+  },
+  "dependencies": {
+    "@oorty/provider": "workspace:*",
+    "@oorty/shared": "workspace:*",
+    "zod": "4.6.5"
+  },
+  "devDependencies": {
+    "@types/node": "^25.5.0",
+    "@oorty/model-option-map": "workspace:*",
+    "typescript": "^6.0.2"
+  }
+}

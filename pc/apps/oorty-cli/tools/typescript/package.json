@@ -1,0 +1,12 @@
+{
+  "name": "@oorty/typescript",
+  "version": "3.14.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./tsconfig.json": "./tsconfig.json"
+  },
+  "scripts": {
+    "build": "echo 'Shared TypeScript config - no compilation needed'"
+  }
+}

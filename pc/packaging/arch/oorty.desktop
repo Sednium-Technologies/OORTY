@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Oorty
+GenericName=Agentic Development Environment
+Comment=Privacy-first, offline-capable agentic coding environment with local GGUF models and Antigravity bridge
+Exec=oorty %U
+Terminal=false
+Type=Application
+Icon=oorty
+StartupWMClass=Oorty
+Categories=Development;IDE;TextEditor;Utility;
+MimeType=x-scheme-handler/oorty;
+Keywords=oorty;ai;agent;coding;ide;llm;gguf;antigravity;
