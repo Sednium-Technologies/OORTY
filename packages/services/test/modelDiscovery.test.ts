@@ -1,0 +1,77 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { discoverProviderModels } from "../src/model-provider/modelDiscovery.js";
+
+function response(body: unknown, init: ResponseInit = {}): Response {
+  return new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { "content-type": "application/json" },
+    ...init,
+  });
+}
+
+test("discovers OpenAI-compatible models and normalizes provider/model IDs", async () => {
+  const result = await discoverProviderModels({
+    providerId: "custom-openai",
+    apiType: "openai-chat-completions",
+    baseUrl: "https://api.example.test/v1/",
+    apiKey: "test-key",
+    fetchImpl: async () =>
+      response({ data: [{ id: "model/a", display_name: "Model A" }, { id: "model-b" }] }),
+  });
+
+  assert.deepEqual(result.models, [
+    { modelId: "model/a", displayName: "Model A" },
+    { modelId: "model-b", displayName: "model-b" },
+  ]);
+  assert.equal(result.source, "openai-compatible");
+});
+
+test("uses the Gemini model-list shape without requiring a browser key in local output", async () => {
+  const result = await discoverProviderModels({
+    providerId: "google",
+    apiType: "openai-chat-completions",
+    baseUrl: "https://generativelanguage.googleapis.com/v1beta",
+    apiKey: "gemini-key",
+    fetchImpl: async () =>
+      response({
+        models: [
+          {
+            name: "models/gemini-3.0-pro",
+            displayName: "Gemini 3 Pro",
+            supportedGenerationMethods: ["generateContent"],
+          },
+          { name: "models/embed-only", supportedGenerationMethods: ["embedContent"] },
+        ],
+      }),
+  });
+
+  assert.deepEqual(result.models, [{ modelId: "gemini-3.0-pro", displayName: "Gemini 3 Pro" }]);
+  assert.equal(result.source, "google");
+});
+
+test("allows no-auth local discovery and fails closed on provider errors", async () => {
+  const local = await discoverProviderModels({
+    providerId: "ollama-local",
+    apiType: "openai-chat-completions",
+    baseUrl: "http://127.0.0.1:11434/v1",
+    fetchImpl: async (_url, init) => {
+      assert.equal(
+        init?.headers && (init.headers as Record<string, string>).Authorization,
+        undefined,
+      );
+      return response({ data: [{ id: "qwen2.5:0.5b" }] });
+    },
+  });
+  assert.equal(local.models[0]?.modelId, "qwen2.5:0.5b");
+
+  await assert.rejects(
+    discoverProviderModels({
+      providerId: "broken",
+      apiType: "openai-chat-completions",
+      baseUrl: "https://api.example.test/v1",
+      fetchImpl: async () => new Response("nope", { status: 401 }),
+    }),
+    /model discovery failed/i,
+  );
+});
