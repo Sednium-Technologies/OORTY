@@ -144,8 +144,11 @@ export function useSettings() {
       await refresh();
       if (
         typeof patch.askUserQuestionAutoResolutionEnabled === "boolean" ||
-        typeof patch.modelIoFullRetentionEnabled === "boolean"
+        typeof patch.modelIoFullRetentionEnabled === "boolean" ||
+        patch.harness2 !== undefined
       ) {
+        const harness2 =
+          patch.harness2 ?? settingsStore.snapshot.settings?.harness2;
         const preferences = {
           askUserQuestionAutoResolutionEnabled:
             patch.askUserQuestionAutoResolutionEnabled ??
@@ -153,6 +156,7 @@ export function useSettings() {
           modelIoFullRetentionEnabled:
             patch.modelIoFullRetentionEnabled ??
             settingsStore.snapshot.settings?.modelIoFullRetentionEnabled === true,
+          ...(harness2 ? { harness2 } : {}),
         };
         const syncResults = await Promise.allSettled([
           oortyAgentService.syncAppRuntimePreferences(preferences),

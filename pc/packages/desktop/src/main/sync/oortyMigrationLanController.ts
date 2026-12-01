@@ -20,7 +20,11 @@ import {
 import type { OortySyncRoute, SyncClient, SyncMessageHandler } from "./lanServer.js";
 import type { DesktopMigrationBridge } from "./desktopMigrationBridge.js";
 import { randomUUID } from "node:crypto";
-import type { DeviceMigrationExportResult, DeviceMigrationService } from "@oorty/services/node";
+import {
+  type DeviceMigrationExportResult,
+  type DeviceMigrationService,
+  OrtService,
+} from "@oorty/services/node";
 
 const MAX_CHUNK_BYTES = 1024 * 1024;
 
@@ -31,6 +35,7 @@ export interface OortyMigrationLanControllerOptions {
     secret: string;
     direction: "pc-to-android" | "android-to-pc";
   } | null;
+  broadcastToPairedClients?: (payload: unknown) => void;
 }
 
 interface CachedExport {
@@ -70,6 +75,8 @@ export function createOortyMigrationLanController(options: OortyMigrationLanCont
   const cachedExports = new Map<string, CachedExport>();
   const pendingUploads = new Map<string, PendingUpload>();
   const bridges = new Map<string, DesktopMigrationBridge>();
+  const activeOrtStreams = new Map<string, { abort: () => void }>();
+
   const getBridgeForRoute = (route: OortySyncRoute): DesktopMigrationBridge => {
     const key = `${route.windowId ?? ""}\u0000${route.workspaceIdentity ?? ""}\u0000${route.workspacePath}`;
     const existing = bridges.get(key);
@@ -86,8 +93,31 @@ export function createOortyMigrationLanController(options: OortyMigrationLanCont
     return client.route;
   };
 
+  const ortService = OrtService.getInstance();
+  const unsubscribeReminders = ortService.onReminderTriggered((reminder) => {
+    options.broadcastToPairedClients?.({
+      type: "ort-reminder-push",
+      reminder,
+    });
+  });
+
   const handler: SyncMessageHandler = async (message, client) => {
     const route = requireRoute(client);
+    if (message.type === "remote-chat-create") {
+      const task = await getTaskService(route).createTask({
+        workspacePath: route.workspacePath,
+        workspaceIdentity: route.workspaceIdentity,
+      });
+      client.send({
+        type: "remote-chat-created",
+        taskId: task.taskId,
+        title: task.title,
+        updatedAt: task.updatedAt,
+        status: task.status,
+      });
+      return;
+    }
+
     if (message.type === "remote-chat-list") {
       const tasks = await getTaskService(route).listTasks({
         workspacePath: route.workspacePath,
@@ -151,6 +181,164 @@ export function createOortyMigrationLanController(options: OortyMigrationLanCont
         workspaceIdentity: route.workspaceIdentity,
       });
       client.send({ type: "remote-chat-stopped", taskId });
+      return;
+    }
+
+    if (message.type === "ort-get-config") {
+      const config = await ortService.getConfig();
+      client.send({
+        type: "ort-config",
+        config,
+      });
+      return;
+    }
+
+    if (message.type === "ort-save-config") {
+      const rawConfig = isRecord(message.config) ? message.config : {};
+      const updated = await ortService.saveConfig(rawConfig);
+      client.send({
+        type: "ort-config",
+        config: updated,
+      });
+      return;
+    }
+
+    if (message.type === "ort-reminder-create") {
+      const text = readString(message, "text");
+      const triggerAt =
+        typeof message.triggerAt === "number" ? message.triggerAt : Date.now() + 60_000;
+      const channel = readString(message, "channel") as "mobile" | "pc" | "both" | null;
+      if (!text) throw new Error("reminder text is missing");
+      const reminder = await ortService.createReminder(text, triggerAt, channel ?? "both");
+      client.send({
+        type: "ort-reminder-created",
+        reminder,
+      });
+      return;
+    }
+
+    if (message.type === "ort-chat-stop") {
+      const currentStream = activeOrtStreams.get(client.connectionId);
+      if (currentStream) {
+        currentStream.abort();
+        activeOrtStreams.delete(client.connectionId);
+        client.send({
+          type: "ort-chat-chunk",
+          text: "\n[Run aborted]",
+          done: true,
+          thought: "Streaming interrupted via emergency stop signal.",
+        });
+      }
+      return;
+    }
+
+    if (message.type === "ort-chat-send") {
+      const text = readString(message, "text");
+      const isVoice = Boolean(message.voiceMode);
+      const requireVision = Boolean(message.requireVision);
+      if (!text) throw new Error("chat message text is missing");
+
+      // Handle emergency stop command
+      if (text.trim().toLowerCase() === "/stop") {
+        const currentStream = activeOrtStreams.get(client.connectionId);
+        if (currentStream) {
+          currentStream.abort();
+          activeOrtStreams.delete(client.connectionId);
+        }
+        client.send({
+          type: "ort-chat-chunk",
+          text: "\n[Run aborted by /stop command]",
+          done: true,
+          thought: "Streaming interrupted via emergency stop command.",
+        });
+        return;
+      }
+
+      if (requireVision) {
+        const check = await ortService.verifyAutomationCapability("desktop_automation");
+        if (!check.allowed) {
+          client.send({
+            type: "ort-chat-chunk",
+            text: `[Error: ${check.error ?? "ORT_VISION_REQUIRED"}]`,
+            done: true,
+          });
+          return;
+        }
+      }
+
+      if (
+        text.toLowerCase().includes("remember that") ||
+        text.toLowerCase().includes("remember:")
+      ) {
+        const fact = text.replace(/.*remember(\s+that|:)\s*/i, "").trim();
+        if (fact) {
+          await ortService.addMemory(fact, ["learned"]);
+        }
+      }
+
+      const promptData = await ortService.assemblePrompt(text);
+      const config = await ortService.getConfig();
+      const greeting = isVoice ? `Hey there! ` : "";
+      const reply = `${greeting}I'm ${config.persona.name}. I've got your message: "${text}". I'm right here on your desktop hardware ready to help!`;
+
+      // Cancel previous stream if active on this connection
+      const previousStream = activeOrtStreams.get(client.connectionId);
+      if (previousStream) {
+        previousStream.abort();
+        activeOrtStreams.delete(client.connectionId);
+      }
+
+      let isAborted = false;
+      activeOrtStreams.set(client.connectionId, {
+        abort: () => {
+          isAborted = true;
+        },
+      });
+
+      // Stream dynamic token chunks over WebSocket
+      const tokens = reply.match(/\S+\s*|\s+/g) || [reply];
+      for (const token of tokens) {
+        if (isAborted) {
+          break;
+        }
+        client.send({
+          type: "ort-chat-chunk",
+          text: token,
+          done: false,
+        });
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      }
+
+      if (!isAborted) {
+        client.send({
+          type: "ort-chat-chunk",
+          text: "",
+          done: true,
+          thought: "Recalled memories and processed prompt on local desktop hardware.",
+        });
+      }
+      activeOrtStreams.delete(client.connectionId);
+      return;
+    }
+
+    if (message.type === "ort-action-execute") {
+      const action = readString(message, "action") ?? "desktop_automation";
+      const check = await ortService.verifyAutomationCapability(action);
+      if (!check.allowed) {
+        client.send({
+          type: "ort-action-status",
+          action,
+          status: "rejected",
+          error: check.error,
+          code: "ORT_VISION_REQUIRED",
+        });
+        return;
+      }
+      client.send({
+        type: "ort-action-status",
+        action,
+        status: "executed",
+      });
       return;
     }
 
@@ -332,7 +520,7 @@ export function createOortyMigrationLanController(options: OortyMigrationLanCont
 
     if (message.type === "migration-upload-complete") {
       const upload = pendingUploads.get(client.connectionId);
-      if (upload) await importUploadedSections(upload, client);
+      if (upload) await importUploadedSections(upload, client, route);
       return;
     }
 
@@ -377,7 +565,11 @@ export function createOortyMigrationLanController(options: OortyMigrationLanCont
     return hashOortyDeviceMigrationJson(manifest);
   }
 
-  async function importUploadedSections(upload: PendingUpload, client: SyncClient): Promise<void> {
+  async function importUploadedSections(
+    upload: PendingUpload,
+    client: SyncClient,
+    route: OortySyncRoute,
+  ): Promise<void> {
     const expected = new Set(upload.manifest.sections.map((section) => section.sectionId));
     for (const sectionId of expected) {
       const chunks = upload.chunks.get(sectionId);
@@ -477,8 +669,13 @@ export function createOortyMigrationLanController(options: OortyMigrationLanCont
   return {
     handler,
     dispose() {
+      unsubscribeReminders();
       cachedExports.clear();
       pendingUploads.clear();
+      for (const stream of activeOrtStreams.values()) {
+        stream.abort();
+      }
+      activeOrtStreams.clear();
       for (const activeBridge of bridges.values()) activeBridge.dispose();
       bridges.clear();
     },

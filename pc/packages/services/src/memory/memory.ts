@@ -9,7 +9,7 @@ export interface ProjectMemoryFileSummary {
   name: string;
   /** 已由 MemoryService 校验并限制在本地 Project Memory 根目录内的实际路径。 */
   path: string;
-  kind: "index" | "item";
+  kind: "index" | "item" | "aif";
   size: number;
   updatedAt: number;
 }
@@ -22,13 +22,19 @@ export interface ProjectMemoryWorkspaceSummary {
 }
 
 export interface IMemoryService {
-  /** 列出当前本地 profile 中可查看的 Project Memory。 */
-  listProjectMemories(): Promise<ProjectMemoryWorkspaceSummary[]>;
+  /**
+   * 列出当前本地 profile 中可查看的 Project Memory。
+   * 传入 workspacePaths 时同时收录各工作区根目录下的 AIF 记忆文件（*.ai）。
+   */
+  listProjectMemories(params?: {
+    workspacePaths?: readonly string[];
+  }): Promise<ProjectMemoryWorkspaceSummary[]>;
 
-  /** 原样读取一个 Project Memory Markdown 文件。 */
+  /** 原样读取一个 Project Memory Markdown 文件，或解析工作区 AIF (.ai) 记忆头摘要。 */
   readProjectMemoryFile(params: {
     workspaceId: string;
     fileName: string;
+    workspacePaths?: readonly string[];
   }): Promise<{ content: string; updatedAt: number }>;
 }
 

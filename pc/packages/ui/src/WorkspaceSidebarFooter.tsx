@@ -35,7 +35,6 @@ import {
   Maximize,
   Palette,
   Settings,
-  User,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
@@ -99,8 +98,8 @@ export const WorkspaceSidebarFooter = memo(function WorkspaceSidebarFooterCompon
   user,
   workspacePath,
   workspaceIdentity,
-  workspaceRemoteSessionId,
-  activeTaskId,
+  workspaceRemoteSessionId: _workspaceRemoteSessionId,
+  activeTaskId: _activeTaskId,
   isDesktop = false,
   className,
 }: {

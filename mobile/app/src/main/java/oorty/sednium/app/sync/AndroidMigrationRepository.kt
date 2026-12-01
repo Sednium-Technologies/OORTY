@@ -4,6 +4,7 @@ import kotlinx.serialization.Serializable
 import java.time.Instant
 import java.util.UUID
 import oorty.sednium.app.StorageHelper
+import oorty.sednium.app.aif.DeviceAifKeyStore
 import oorty.sednium.app.model.AppSettings
 import oorty.sednium.app.model.AppTheme
 import oorty.sednium.app.model.ChatMessage
@@ -33,32 +34,47 @@ data class AndroidMigrationImportResult(
     val importedSettings: Boolean,
     val importedProviders: Int,
     val importedSecrets: Int,
-    val conflicts: Int
+    val conflicts: Int,
+    val importedAifDeviceKey: Boolean = false
 )
 
 private fun uuidFor(value: String): String = UUID.nameUUIDFromBytes("oorty:$value".toByteArray()).toString()
 private fun instant(value: String): Long = Instant.parse(value).toEpochMilli()
 
 class AndroidMigrationRepository(
-    private val store: MigrationLocalStore
+    private val store: MigrationLocalStore,
+    private val aifKeyStore: DeviceAifKeyStore? = null
 ) {
-    suspend fun export(): AndroidMigrationSections {
+    suspend fun export(includeAifDeviceKey: Boolean = false): AndroidMigrationSections {
         val settings = store.readSettings()
         val (portableSettings, secrets) = splitPortableSettings(settings)
+        val aifKeyHex = if (includeAifDeviceKey) {
+            aifKeyStore?.exportKeyHex()
+        } else {
+            null
+        }
         return AndroidMigrationSections(
             chats = store.readChats().mapNotNull(::projectChat),
             settings = projectSettings(portableSettings),
             providers = projectProviders(settings),
-            secrets = OortyPortableSecretSection(apiKeys = secrets.apiKeys)        )
+            secrets = OortyPortableSecretSection(
+                apiKeys = secrets.apiKeys,
+                aifDeviceKeyHex = aifKeyHex
+            )
+        )
     }
 
     suspend fun import(
         sections: AndroidMigrationSections,
-        includeSecrets: Boolean
+        includeSecrets: Boolean,
+        includeAifDeviceKey: Boolean = false
     ): AndroidMigrationImportResult {
         sections.chats.forEach(OortyMigrationContract::validateChat)
         OortyMigrationContract.validateSettings(sections.settings)
         sections.providers.forEach(OortyMigrationContract::validateProvider)
+        if (includeAifDeviceKey) {
+            OortyMigrationContract.validateSecretSection(sections.secrets)
+        }
         val existing = store.readChats()
         val merged = existing.toMutableList()
         var conflicts = 0
@@ -85,12 +101,22 @@ class AndroidMigrationRepository(
         val importedSettings = restoredSettings != current
         if (importedSettings) store.writeSettings(restoredSettings)
 
+        var importedAifKey = false
+        if (includeAifDeviceKey) {
+            val incomingHex = sections.secrets.aifDeviceKeyHex?.trim()
+            if (!incomingHex.isNullOrBlank() && aifKeyStore != null) {
+                aifKeyStore.importKeyHex(incomingHex)
+                importedAifKey = true
+            }
+        }
+
         return AndroidMigrationImportResult(
             importedChats = importedChats,
             importedSettings = importedSettings,
             importedProviders = 0,
             importedSecrets = if (includeSecrets) sections.secrets.apiKeys.size else 0,
-            conflicts = conflicts
+            conflicts = conflicts,
+            importedAifDeviceKey = importedAifKey
         )
     }
 

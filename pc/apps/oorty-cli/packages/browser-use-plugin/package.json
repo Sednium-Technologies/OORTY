@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package.json",
   "name": "@oorty/browser-use-plugin",
-  "version": "3.14.0",
+  "version": "3.15.0",
   "private": true,
   "description": "\u4f5c\u4e3a\u5b98\u65b9 Oorty \u5185\u7f6e\u63d2\u4ef6\u53d1\u5e03\u7684 Browser Use skill \u4e0e client runtime\uff1bnode_repl MCP server \u7531 @oorty/node-repl-host \u63d0\u4f9b\u3002",
   "license": "Apache-2.0",

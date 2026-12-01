@@ -25,7 +25,7 @@ import type {
   WorkspaceHookReviewDecision,
   WorkspaceHookTrustRevokeTarget,
 } from "@oorty/shared/oorty-protocol-v4";
-import type { OortyModelOption } from "@oorty/shared";
+import type { OortyModelOption, OrchestratorConfig } from "@oorty/shared";
 import type { EffectiveModelSelectionResult } from "@oorty/shared/model-selection";
 export type { OortyModelOption } from "@oorty/shared";
 import type { ModelProviderSourceTitle } from "../model-config.js";
@@ -613,6 +613,8 @@ export interface OortyApp {
     previousMode: CollaborationMode;
     traceId: TraceContext["traceId"];
   }>;
+  /** Apply a workspace-scoped orchestrator config in memory; persistence is owned by the workspace RPC. */
+  setOrchestratorConfig(config: OrchestratorConfig): void;
   setModelIoFullRetentionEnabled?(enabled: boolean): void;
   setModel(
     modelId: string | ModelSelection,

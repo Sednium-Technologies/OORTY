@@ -821,6 +821,42 @@ contextBridge.exposeInMainWorld("oorty", {
     ipcRenderer.invoke(PlatformChannels.SetTitleBarTheme, theme),
   /** 获取桌面端设备标识符（deviceMid） */
   getDeviceId: () => ipcRenderer.invoke(PlatformChannels.GetDeviceId),
+  gguf: {
+    getStatus: () => ipcRenderer.invoke("oorty:gguf:get-status"),
+    selectModel: () => ipcRenderer.invoke("oorty:gguf:select-model"),
+    selectMmproj: () => ipcRenderer.invoke("oorty:gguf:select-mmproj"),
+    getHardwareProfile: () => ipcRenderer.invoke("oorty:gguf:get-hardware-profile"),
+    inspectModel: (modelPath: string, mmprojPath?: string) =>
+      ipcRenderer.invoke("oorty:gguf:inspect-model", modelPath, mmprojPath),
+    startServer: (options: unknown) => ipcRenderer.invoke("oorty:gguf:start-server", options),
+    stopServer: () => ipcRenderer.invoke("oorty:gguf:stop-server"),
+  },
+  sync: {
+    getStatus: () => ipcRenderer.invoke("oorty:sync:get-status"),
+    start: (port?: number) => ipcRenderer.invoke("oorty:sync:start", port),
+    stop: () => ipcRenderer.invoke("oorty:sync:stop"),
+    refreshToken: () => ipcRenderer.invoke("oorty:sync:refresh-token"),
+    setRelayUrl: (url: string | null) => ipcRenderer.invoke("oorty:sync:set-relay-url", url),
+  },
+  antigravity: {
+    getStatus: () => ipcRenderer.invoke("oorty:antigravity:get-status"),
+    loginWithGoogle: (clientId?: string) =>
+      ipcRenderer.invoke("oorty:antigravity:login-google", clientId),
+    logout: () => ipcRenderer.invoke("oorty:antigravity:logout"),
+    setApiKey: (apiKey: string) => ipcRenderer.invoke("oorty:antigravity:set-api-key", apiKey),
+  },
+  cliAgent: {
+    list: () => ipcRenderer.invoke("oorty:cli-agent:list"),
+    start: (agentId: string, args?: string[]) =>
+      ipcRenderer.invoke("oorty:cli-agent:start", agentId, args),
+    stop: (agentId: string) => ipcRenderer.invoke("oorty:cli-agent:stop", agentId),
+    getModels: (agentId?: string) => ipcRenderer.invoke("oorty:cli-agent:get-models", agentId),
+  },
+  cli: {
+    getStatus: () => ipcRenderer.invoke("cli:status"),
+    startServer: (port?: number) => ipcRenderer.invoke("cli:start", port),
+    stopServer: () => ipcRenderer.invoke("cli:stop"),
+  },
 });
 
 /**
@@ -920,28 +956,4 @@ window.addEventListener("message", (event) => {
   if (event.source !== window || event.data?.type !== InternalChannels.DatabaseStartupControl)
     return;
   const parsed = databaseStartupControlSchema.safeParse(event.data.control);
-  if (parsed.success) ipcRenderer.send(InternalChannels.DatabaseStartupControl, parsed.data);
-});
-
-// Expose Oorty Native API (GGUF Supervisor, LAN QR Remote Sync, and Google credential discovery)
-contextBridge.exposeInMainWorld("oorty", {
-  gguf: {
-    getStatus: () => ipcRenderer.invoke("oorty:gguf:get-status"),
-    selectModel: () => ipcRenderer.invoke("oorty:gguf:select-model"),
-    startServer: (options: unknown) => ipcRenderer.invoke("oorty:gguf:start-server", options),
-    stopServer: () => ipcRenderer.invoke("oorty:gguf:stop-server"),
-  },
-  sync: {
-    getStatus: () => ipcRenderer.invoke("oorty:sync:get-status"),
-    start: (port?: number) => ipcRenderer.invoke("oorty:sync:start", port),
-    stop: () => ipcRenderer.invoke("oorty:sync:stop"),
-    refreshToken: () => ipcRenderer.invoke("oorty:sync:refresh-token"),
-  },
-  antigravity: {
-    getStatus: () => ipcRenderer.invoke("oorty:antigravity:get-status"),
-    loginWithGoogle: (clientId?: string) =>
-      ipcRenderer.invoke("oorty:antigravity:login-google", clientId),
-    logout: () => ipcRenderer.invoke("oorty:antigravity:logout"),
-    setApiKey: (apiKey: string) => ipcRenderer.invoke("oorty:antigravity:set-api-key", apiKey),
-  },
 });

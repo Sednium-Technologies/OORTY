@@ -1,10 +1,12 @@
 /* eslint-disable max-lines -- workspace shell 当前集中编排 sidebar、chat、terminal 和 browser pane 的布局联动，先保持单文件收口，避免为满足行数限制打散关键布局状态。*/
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
+  ChangeEvent as ReactChangeEvent,
   CSSProperties,
   KeyboardEvent as ReactKeyboardEvent,
   PointerEvent as ReactPointerEvent,
 } from "react";
+import { Menu, MessageCirclePlus, PanelRightOpen, Upload } from "lucide-react";
 import type { PanelImperativeHandle } from "react-resizable-panels";
 
 import { TID_APP_HEADER } from "@oorty/shared";
@@ -226,6 +228,7 @@ export const WorkspaceShellLayout = memo(function WorkspaceShellLayoutComponent(
   isDesktop,
   isMacDesktop,
   isWindowsDesktop,
+  surfaceMode = "desktop",
   workspaceShellOortyState,
   theme,
   isMacFullscreen,
@@ -337,10 +340,48 @@ export const WorkspaceShellLayout = memo(function WorkspaceShellLayoutComponent(
   const isOfficeMode = useIsOfficeMode();
   const baseServices = useBaseWorkspaceServices();
   const tabStoreApi = useTabStoreApi();
-  const isLinuxDesktop = Boolean(isDesktop && !isMacDesktop && !isWindowsDesktop);
+  const isMobileRemote = surfaceMode === "mobile-remote";
+  const effectiveIsDesktop = isMobileRemote ? false : isDesktop;
+  const effectiveIsMacDesktop = isMobileRemote ? false : isMacDesktop;
+  const effectiveIsWindowsDesktop = isMobileRemote ? false : isWindowsDesktop;
+  const isLinuxDesktop = Boolean(effectiveIsDesktop && !effectiveIsMacDesktop && !effectiveIsWindowsDesktop);
   // Windows/Linux 也需要外层留白，避免独立面板贴住窗口边缘；桌面统一使用 4px 间距。
-  const hasDesktopPanelInset = isMacDesktop || isWindowsDesktop || isLinuxDesktop;
-  const usesInlineWindowControls = Boolean(isWindowsDesktop || isLinuxDesktop);
+  const hasDesktopPanelInset = !isMobileRemote && (effectiveIsMacDesktop || effectiveIsWindowsDesktop || isLinuxDesktop);
+  const usesInlineWindowControls = !isMobileRemote && Boolean(effectiveIsWindowsDesktop || isLinuxDesktop);
+  const mobileRemoteUploadInputRef = useRef<HTMLInputElement | null>(null);
+  const handleMobileRemoteFileUpload = useCallback(
+    async (event: ReactChangeEvent<HTMLInputElement>) => {
+      const files = Array.from(event.currentTarget.files ?? []);
+      event.currentTarget.value = "";
+      if (files.length === 0) return;
+      let uploadedCount = 0;
+      let lastError: string | null = null;
+      for (const file of files) {
+        try {
+          const resp = await fetch(
+            `/api/remote/files/upload?path=${encodeURIComponent(file.name)}`,
+            {
+              method: "POST",
+              body: file,
+            },
+          );
+          if (!resp.ok) {
+            lastError = `HTTP ${resp.status}`;
+          } else {
+            uploadedCount += 1;
+          }
+        } catch (err) {
+          lastError = err instanceof Error ? err.message : String(err);
+        }
+      }
+      if (uploadedCount > 0) {
+        toast(`Uploaded ${uploadedCount} file${uploadedCount === 1 ? "" : "s"}`);
+      } else if (lastError) {
+        toast(`Upload failed: ${lastError}`);
+      }
+    },
+    [],
+  );
   const workspaceShellRadiusOptions = {
     isMacDesktop,
     isWindowsDesktop,
@@ -1494,7 +1535,12 @@ export const WorkspaceShellLayout = memo(function WorkspaceShellLayoutComponent(
   const shouldRenderMainViewHeader =
     workspaceMainView !== "automations" && workspaceMainView !== "plugin-store";
   const shouldRenderWorkspaceHeader =
-    shouldRenderMainViewHeader && (activeTaskId !== null || isDesktop);
+    !isMobileRemote && shouldRenderMainViewHeader && (activeTaskId !== null || effectiveIsDesktop);
+  const closeMobileDrawerIfOpen = useCallback(() => {
+    if (isMobileRemote && isSidebarVisible) {
+      handleToggleSidebar();
+    }
+  }, [handleToggleSidebar, isMobileRemote, isSidebarVisible]);
   // ErrorBoundary resetKeys 的数组如果每次 render 都重新创建，
   // 即使 workspace/task 没变化也会在 React DevTools Components 轨道里持续表现为子树 props 变化。
   const workspaceOnlyResetKeys = useMemo(() => [workspaceKey], [workspaceKey]);
@@ -1507,18 +1553,102 @@ export const WorkspaceShellLayout = memo(function WorkspaceShellLayoutComponent(
     [workspaceKey, isSidebarVisible],
   );
 
+  const sidebarContentNode = (
+    <aside
+      ref={sidebarContainerRef}
+      className="h-full overflow-hidden select-none"
+      aria-hidden={!isSidebarPanelVisible}
+    >
+      <ScopedErrorBoundary
+        scope="workspace-sidebar"
+        resetKeys={workspaceOnlyResetKeys}
+        variant="panel"
+        className="h-full"
+      >
+        {/* session workbench groups：桌面和普通 web app 可分屏。 */}
+        <V4SplitPaneEntryProvider
+          enabled={!isMobileRemote}
+          canOpenSession={canOpenSessionInSplitPane}
+          onOpenSession={handleOpenSessionInSplitPane}
+        >
+          <WorkflowRunOpenProvider onOpenRun={handleOpenSidebarWorkflowRun}>
+            <WorkspaceSidebar
+              workspacePath={workspaceAbsPath}
+              workspaceRemoteSessionId={workspaceRemoteSessionId}
+              activePreviewPath={activePreviewPath}
+              onSelectTask={(...args) => {
+                handleSelectTaskInChat(...args);
+                closeMobileDrawerIfOpen();
+              }}
+              onStartDraftInWorkspace={(...args) => {
+                handleCreateProjectDraft(...args);
+                closeMobileDrawerIfOpen();
+              }}
+              onOpenCodeViewer={handleOpenCodeViewer}
+              onOpenBrowserUrl={handleOpenBrowserUrl}
+              fileTreeOpenRequest={fileTreeOpenRequest}
+              onCreateTask={(req) => {
+                handleCreateTaskInChat(req);
+                closeMobileDrawerIfOpen();
+              }}
+              onCreateConversationTask={() => {
+                (onCreateConversationTask ?? handleCreateTaskInChat)();
+                closeMobileDrawerIfOpen();
+              }}
+              onOpenFolderFromWorkspaceMenu={onOpenFolderFromWorkspaceMenu}
+              onOpenRemoteWorkspace={onOpenRemoteWorkspace}
+              theme={theme}
+              onConnectRemote={onConnectRemote}
+              onSelectRemoteProject={onSelectRemoteProject}
+              onCancelRemoteProject={onCancelRemoteProject}
+              onReconnectRemoteWorkspace={onReconnectRemoteWorkspace}
+              reconnectingRemoteWorkspaceKeys={reconnectingRemoteWorkspaceKeys}
+              remoteWorkspaceErrorByWorkspaceKey={remoteWorkspaceErrorByWorkspaceKey}
+              reconnectingRemoteWorkspaceLogsByWorkspaceKey={
+                reconnectingRemoteWorkspaceLogsByWorkspaceKey
+              }
+              onLogout={onLogout}
+              onLogin={onLogin}
+              user={user}
+              isDesktop={effectiveIsDesktop}
+              isMacDesktop={effectiveIsMacDesktop}
+              isWindowsDesktop={effectiveIsWindowsDesktop}
+              surfaceMode={surfaceMode}
+              isSidebarVisible={isSidebarVisible}
+              onToggleSidebar={handleToggleSidebar}
+              toggleSidebarShortcutLabel={toggleSidebarShortcutLabel}
+              canGoBack={canPrimaryNavigationBack}
+              canGoForward={canTaskNavForward}
+              onGoBack={primaryNavigationBack}
+              onGoForward={handleTaskNavForward}
+              goBackShortcutLabel={goBackShortcutLabel}
+              goForwardShortcutLabel={goForwardShortcutLabel}
+              onOpenCommandCenter={handleOpenCommandCenter}
+              onOpenAutomations={handleOpenAutomations}
+              automationsActive={workspaceMainView === "automations"}
+              onOpenPluginStore={handleOpenPluginStore}
+              pluginStoreActive={workspaceMainView === "plugin-store"}
+              onFileTreeOpenChange={setIsSidebarFileTreeOpen}
+            />
+          </WorkflowRunOpenProvider>
+        </V4SplitPaneEntryProvider>
+      </ScopedErrorBoundary>
+    </aside>
+  );
+
   return (
     <DesktopWindowFrame
       title={`Oorty / ${getPathLeaf(workspaceAbsPath)}`}
-      showHeader
-      isDesktop={isDesktop}
-      isMacDesktop={isMacDesktop}
-      isWindowsDesktop={isWindowsDesktop}
+      showHeader={!isMobileRemote}
+      isDesktop={effectiveIsDesktop}
+      isMacDesktop={effectiveIsMacDesktop}
+      isWindowsDesktop={effectiveIsWindowsDesktop}
       headerTestId={TID_APP_HEADER}
     >
       <div
         ref={workspaceShellRef}
         data-workspace-shell="true"
+        data-surface-mode={surfaceMode}
         style={workspaceShellSplitStyle}
         className={cn(
           "relative flex h-full min-h-0 w-full overflow-hidden",
@@ -1527,116 +1657,79 @@ export const WorkspaceShellLayout = memo(function WorkspaceShellLayoutComponent(
           // CSS 变量驱动的专用 split，普通窗口 resize 只走浏览器布局，不触发 React 状态。
         )}
       >
-        <div
-          ref={workspaceSidebarPanelElementRef}
-          data-panel=""
-          data-workspace-sidebar-panel="true"
-          id="sidebar"
-          className={cn(
-            "w-[var(--workspace-sidebar-panel-width)] max-w-[50%] flex-none overflow-hidden duration-200 ease-out transition-[width,opacity] data-[workspace-sidebar-resizing=true]:transition-opacity",
-            // 拖动侧栏宽度时如果继续过渡 width，会让指针移动和实际宽度之间产生滞后。
-            // 拖拽 active 通过 DOM 标记切 transition，避免 pointerdown/up 为了切 class 重渲染整棵 workspace。
-            isSidebarPanelVisible ? "opacity-100" : "pointer-events-none opacity-0",
-          )}
-        >
-          <aside
-            ref={sidebarContainerRef}
-            className="h-full overflow-hidden select-none"
-            aria-hidden={!isSidebarPanelVisible}
-          >
-            <ScopedErrorBoundary
-              scope="workspace-sidebar"
-              resetKeys={workspaceOnlyResetKeys}
-              variant="panel"
-              className="h-full"
+        {isMobileRemote ? (
+          <>
+            {isSidebarVisible ? (
+              <div
+                data-testid="mobile-remote-drawer-backdrop"
+                aria-hidden="true"
+                onClick={handleToggleSidebar}
+                className="fixed inset-0 z-30 bg-black/50 backdrop-blur-[1px] transition-opacity"
+              />
+            ) : null}
+            <div
+              ref={workspaceSidebarPanelElementRef}
+              id="sidebar"
+              data-testid="mobile-remote-drawer"
+              data-open={isSidebarVisible ? "true" : "false"}
+              className={cn(
+                "fixed inset-y-0 left-0 z-40 w-[min(85vw,320px)] max-w-xs border-r border-border bg-background shadow-2xl transition-transform duration-200 ease-out",
+                "pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]",
+                isSidebarVisible ? "translate-x-0" : "-translate-x-full pointer-events-none",
+              )}
             >
-              {/* session workbench groups：桌面和普通 web app 可分屏。 */}
-              <V4SplitPaneEntryProvider
-                enabled
-                canOpenSession={canOpenSessionInSplitPane}
-                onOpenSession={handleOpenSessionInSplitPane}
-              >
-                <WorkflowRunOpenProvider onOpenRun={handleOpenSidebarWorkflowRun}>
-                  <WorkspaceSidebar
-                    workspacePath={workspaceAbsPath}
-                    workspaceRemoteSessionId={workspaceRemoteSessionId}
-                    activePreviewPath={activePreviewPath}
-                    onSelectTask={handleSelectTaskInChat}
-                    onStartDraftInWorkspace={handleCreateProjectDraft}
-                    onOpenCodeViewer={handleOpenCodeViewer}
-                    onOpenBrowserUrl={handleOpenBrowserUrl}
-                    fileTreeOpenRequest={fileTreeOpenRequest}
-                    onCreateTask={handleCreateTaskInChat}
-                    onCreateConversationTask={onCreateConversationTask ?? handleCreateTaskInChat}
-                    onOpenFolderFromWorkspaceMenu={onOpenFolderFromWorkspaceMenu}
-                    onOpenRemoteWorkspace={onOpenRemoteWorkspace}
-                    theme={theme}
-                    onConnectRemote={onConnectRemote}
-                    onSelectRemoteProject={onSelectRemoteProject}
-                    onCancelRemoteProject={onCancelRemoteProject}
-                    onReconnectRemoteWorkspace={onReconnectRemoteWorkspace}
-                    reconnectingRemoteWorkspaceKeys={reconnectingRemoteWorkspaceKeys}
-                    remoteWorkspaceErrorByWorkspaceKey={remoteWorkspaceErrorByWorkspaceKey}
-                    reconnectingRemoteWorkspaceLogsByWorkspaceKey={
-                      reconnectingRemoteWorkspaceLogsByWorkspaceKey
-                    }
-                    onLogout={onLogout}
-                    onLogin={onLogin}
-                    user={user}
-                    isDesktop={isDesktop}
-                    isMacDesktop={isMacDesktop}
-                    isWindowsDesktop={isWindowsDesktop}
-                    isSidebarVisible={isSidebarVisible}
-                    onToggleSidebar={handleToggleSidebar}
-                    toggleSidebarShortcutLabel={toggleSidebarShortcutLabel}
-                    canGoBack={canPrimaryNavigationBack}
-                    canGoForward={canTaskNavForward}
-                    onGoBack={primaryNavigationBack}
-                    onGoForward={handleTaskNavForward}
-                    goBackShortcutLabel={goBackShortcutLabel}
-                    goForwardShortcutLabel={goForwardShortcutLabel}
-                    onOpenCommandCenter={handleOpenCommandCenter}
-                    onOpenAutomations={handleOpenAutomations}
-                    automationsActive={workspaceMainView === "automations"}
-                    onOpenPluginStore={handleOpenPluginStore}
-                    pluginStoreActive={workspaceMainView === "plugin-store"}
-                    onFileTreeOpenChange={setIsSidebarFileTreeOpen}
-                  />
-                </WorkflowRunOpenProvider>
-              </V4SplitPaneEntryProvider>
-            </ScopedErrorBoundary>
-          </aside>
-        </div>
+              {sidebarContentNode}
+            </div>
+          </>
+        ) : (
+          <>
+            <div
+              ref={workspaceSidebarPanelElementRef}
+              data-panel=""
+              data-workspace-sidebar-panel="true"
+              id="sidebar"
+              className={cn(
+                "w-[var(--workspace-sidebar-panel-width)] max-w-[50%] flex-none overflow-hidden duration-200 ease-out transition-[width,opacity] data-[workspace-sidebar-resizing=true]:transition-opacity",
+                // 拖动侧栏宽度时如果继续过渡 width，会让指针移动和实际宽度之间产生滞后。
+                // 拖拽 active 通过 DOM 标记切 transition，避免 pointerdown/up 为了切 class 重渲染整棵 workspace。
+                isSidebarPanelVisible ? "opacity-100" : "pointer-events-none opacity-0",
+              )}
+            >
+              {sidebarContentNode}
+            </div>
 
-        {isSidebarVisible ? (
-          <div
-            role="separator"
-            tabIndex={0}
-            aria-controls="sidebar"
-            aria-label={workspaceSidebarResizeLabel}
-            aria-orientation="vertical"
-            aria-valuemin={WORKSPACE_SIDEBAR_MIN_WIDTH_PX}
-            aria-valuenow={Math.round(workspaceSidebarPanelWidthPx)}
-            data-testid="resizable-handle"
-            onKeyDown={handleWorkspaceSidebarResizeKeyDown}
-            onPointerCancel={(event) => finishWorkspaceSidebarResize(event, true)}
-            onPointerDown={handleWorkspaceSidebarResizeStart}
-            onPointerMove={handleWorkspaceSidebarResizeMove}
-            onPointerUp={(event) => finishWorkspaceSidebarResize(event)}
-            className={cn(
-              "group/handle relative z-10 flex h-full w-1 shrink-0 touch-none cursor-ew-resize items-center justify-center bg-transparent outline-none [app-region:no-drag] focus:outline-none focus-visible:ring-0",
-              "after:pointer-events-none after:absolute after:rounded-full after:bg-foreground-subtlest/50 after:opacity-0 after:transition-opacity after:content-[''] after:inset-y-[var(--workspace-panel-radius)] after:w-0.5",
-              "hover:after:opacity-100 data-[separator=hover]:after:opacity-100 data-[separator=active]:after:opacity-100 focus-visible:after:opacity-100 [[data-workspace-sidebar-resizing=true]_&]:after:opacity-100",
-              hasDesktopPanelInset && "after:inset-y-[var(--workspace-resize-handle-inset)]",
-            )}
-          />
-        ) : null}
+            {isSidebarVisible ? (
+              <div
+                role="separator"
+                tabIndex={0}
+                aria-controls="sidebar"
+                aria-label={workspaceSidebarResizeLabel}
+                aria-orientation="vertical"
+                aria-valuemin={WORKSPACE_SIDEBAR_MIN_WIDTH_PX}
+                aria-valuenow={Math.round(workspaceSidebarPanelWidthPx)}
+                data-testid="resizable-handle"
+                onKeyDown={handleWorkspaceSidebarResizeKeyDown}
+                onPointerCancel={(event) => finishWorkspaceSidebarResize(event, true)}
+                onPointerDown={handleWorkspaceSidebarResizeStart}
+                onPointerMove={handleWorkspaceSidebarResizeMove}
+                onPointerUp={(event) => finishWorkspaceSidebarResize(event)}
+                className={cn(
+                  "group/handle relative z-10 flex h-full w-1 shrink-0 touch-none cursor-ew-resize items-center justify-center bg-transparent outline-none [app-region:no-drag] focus:outline-none focus-visible:ring-0",
+                  "after:pointer-events-none after:absolute after:rounded-full after:bg-foreground-subtlest/50 after:opacity-0 after:transition-opacity after:content-[''] after:inset-y-[var(--workspace-panel-radius)] after:w-0.5",
+                  "hover:after:opacity-100 data-[separator=hover]:after:opacity-100 data-[separator=active]:after:opacity-100 focus-visible:after:opacity-100 [[data-workspace-sidebar-resizing=true]_&]:after:opacity-100",
+                  hasDesktopPanelInset && "after:inset-y-[var(--workspace-resize-handle-inset)]",
+                )}
+              />
+            ) : null}
+          </>
+        )}
         {/* 右侧主工作区：上方 header，下面左侧会话+终端，右侧共享 browser/code-viewer 槽位 */}
         <div
           data-panel=""
           id="content"
           className={cn(
-            "flex min-w-[320px] flex-1 flex-col",
+            "flex flex-1 flex-col",
+            isMobileRemote ? "min-w-0" : "min-w-[320px]",
             hasDesktopPanelInset ? "p-1 pl-0 pt-0" : "p-0",
           )}
         >
@@ -1645,6 +1738,66 @@ export const WorkspaceShellLayout = memo(function WorkspaceShellLayoutComponent(
               <div className="h-1 w-full [app-region:drag]" />
             ) /* 修复 macOS 顶部窗口控制按钮被 header 遮挡无法点击的问题 */
           }
+          {isMobileRemote && shouldRenderMainViewHeader ? (
+            <header
+              data-testid="mobile-remote-top-bar"
+              className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border/50 bg-background px-2"
+            >
+              <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={intl.formatMessage({ id: "workspaceSidebar.toggleSidebar" })}
+                  onClick={handleToggleSidebar}
+                >
+                  <Menu className="size-4" />
+                </Button>
+                <span className="min-w-0 truncate text-sm font-medium text-foreground">
+                  {activeTaskTitle || projectName}
+                </span>
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                <input
+                  ref={mobileRemoteUploadInputRef}
+                  type="file"
+                  multiple
+                  className="hidden"
+                  data-testid="mobile-remote-file-upload"
+                  onChange={handleMobileRemoteFileUpload}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Upload files"
+                  onClick={() => mobileRemoteUploadInputRef.current?.click()}
+                >
+                  <Upload className="size-4" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={intl.formatMessage({ id: "sidebar.newTask" })}
+                  onClick={() => handleCreateTaskInChat()}
+                >
+                  <MessageCirclePlus className="size-4" />
+                </Button>
+                {!isSidePaneOpen ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Toggle side panel"
+                    onClick={handleToggleSidePane}
+                  >
+                    <PanelRightOpen className="size-4" />
+                  </Button>
+                ) : null}
+              </div>
+            </header>
+          ) : null}
           <ResizablePanelGroup
             layoutId="workspace-body-layout"
             panelIds={WORKSPACE_BODY_PANEL_IDS}
@@ -1934,40 +2087,42 @@ export const WorkspaceShellLayout = memo(function WorkspaceShellLayoutComponent(
             {sidePanePanel}
           </ResizablePanelGroup>
         </div>
-        <ScopedErrorBoundary
-          scope="desktop-top-overlay"
-          resetKeys={workspaceSidebarVisibilityResetKeys}
-          variant="silent"
-        >
-          <DesktopTopOverlay
-            newTaskDisabledReason={workspaceReadOnlyReason}
-            workspaceAbsPath={workspaceAbsPath}
-            isMacDesktop={isMacDesktop}
-            isMacFullscreen={isMacFullscreen}
-            macWindowControlsLeftPaddingPx={macWindowControlsLeftPaddingPx}
-            windowsWindowControlsRightPaddingPx={windowsWindowControlsRightPaddingPx}
-            isWindowsDesktop={isWindowsDesktop}
-            isDesktop={isDesktop}
-            isSidebarVisible={isSidebarVisible}
-            updateReadyVersion={updateReadyVersion}
-            updateState={updateState}
-            toggleSidebarShortcutLabel={toggleSidebarShortcutLabel}
-            newTaskShortcutLabel={newTaskShortcutLabel}
-            goBackShortcutLabel={goBackShortcutLabel}
-            goForwardShortcutLabel={goForwardShortcutLabel}
-            canTaskNavBack={canPrimaryNavigationBack}
-            canTaskNavForward={canTaskNavForward}
-            canGoBack={canGoBack}
-            canGoForward={canGoForward}
-            showNewTaskButton={showTopOverlayNewTaskButton}
-            appLogoUrl={appLogoUrl}
-            platform={platform}
-            onToggleSidebar={handleToggleSidebar}
-            onCreateTask={handleCreateTaskInChat}
-            onGoBack={primaryNavigationBack}
-            onGoForward={handleTaskNavForward}
-          />
-        </ScopedErrorBoundary>
+        {!isMobileRemote ? (
+          <ScopedErrorBoundary
+            scope="desktop-top-overlay"
+            resetKeys={workspaceSidebarVisibilityResetKeys}
+            variant="silent"
+          >
+            <DesktopTopOverlay
+              newTaskDisabledReason={workspaceReadOnlyReason}
+              workspaceAbsPath={workspaceAbsPath}
+              isMacDesktop={effectiveIsMacDesktop}
+              isMacFullscreen={isMacFullscreen}
+              macWindowControlsLeftPaddingPx={macWindowControlsLeftPaddingPx}
+              windowsWindowControlsRightPaddingPx={windowsWindowControlsRightPaddingPx}
+              isWindowsDesktop={effectiveIsWindowsDesktop}
+              isDesktop={effectiveIsDesktop}
+              isSidebarVisible={isSidebarVisible}
+              updateReadyVersion={updateReadyVersion}
+              updateState={updateState}
+              toggleSidebarShortcutLabel={toggleSidebarShortcutLabel}
+              newTaskShortcutLabel={newTaskShortcutLabel}
+              goBackShortcutLabel={goBackShortcutLabel}
+              goForwardShortcutLabel={goForwardShortcutLabel}
+              canTaskNavBack={canPrimaryNavigationBack}
+              canTaskNavForward={canTaskNavForward}
+              canGoBack={canGoBack}
+              canGoForward={canGoForward}
+              showNewTaskButton={showTopOverlayNewTaskButton}
+              appLogoUrl={appLogoUrl}
+              platform={platform}
+              onToggleSidebar={handleToggleSidebar}
+              onCreateTask={handleCreateTaskInChat}
+              onGoBack={primaryNavigationBack}
+              onGoForward={handleTaskNavForward}
+            />
+          </ScopedErrorBoundary>
+        ) : null}
       </div>
     </DesktopWindowFrame>
   );

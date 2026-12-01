@@ -135,8 +135,11 @@ export function validateModelSelectionOptions(
   },
   selection: ModelSelection,
 ): ModelSelectionValidation {
+  const reasoningSpec = model.config.optionSpecs?.reasoningLevel;
+  if (!reasoningSpec || !reasoningSpec.values || reasoningSpec.values.length === 0) {
+    return { ok: true };
+  }
   const reasoningLevel = selection.options?.reasoningLevel;
-  const reasoningSpec = model.config.optionSpecs.reasoningLevel;
   if (reasoningLevel === undefined) {
     return {
       ok: false,

@@ -4,6 +4,9 @@ import { basename } from "node:path";
 import { existsSync } from "node:fs";
 import { logger } from "../logger.js";
 
+import { join } from "node:path";
+import { app } from "electron";
+
 export interface GGUFServerStatus {
   running: boolean;
   port: number | null;
@@ -12,6 +15,8 @@ export interface GGUFServerStatus {
   gpuLayers: number;
   contextSize: number;
   endpoint: string | null;
+  mmprojPath?: string | null;
+  isVisionReady?: boolean;
   error?: string;
 }
 
@@ -21,6 +26,7 @@ export interface GGUFLaunchOptions {
   gpuLayers?: number;
   contextSize?: number;
   binaryPath?: string;
+  mmprojPath?: string;
 }
 
 export class GGUFSupervisor {
@@ -34,6 +40,8 @@ export class GGUFSupervisor {
     gpuLayers: 99,
     contextSize: 8192,
     endpoint: null,
+    mmprojPath: null,
+    isVisionReady: false,
   };
 
   private constructor() {}
@@ -62,7 +70,29 @@ export class GGUFSupervisor {
     if (result.canceled || result.filePaths.length === 0) {
       return null;
     }
-    return result.filePaths[0];
+    return result.filePaths[0] ?? null;
+  }
+
+  public async selectMmprojFile(win?: BrowserWindow): Promise<string | null> {
+    const result = await dialog.showOpenDialog(win!, {
+      title: "Select Vision Projector File (mmproj)",
+      filters: [
+        { name: "GGUF Vision Projector", extensions: ["gguf"] },
+        { name: "All Files", extensions: ["*"] },
+      ],
+      properties: ["openFile"],
+    });
+
+    if (result.canceled || result.filePaths.length === 0) {
+      return null;
+    }
+    return result.filePaths[0] ?? null;
+  }
+
+  private resolvePlatformKey(): string {
+    const arch = process.arch === "arm64" ? "arm64" : "x64";
+    const os = process.platform === "win32" ? "win32" : process.platform === "darwin" ? "darwin" : "linux";
+    return `${os}-${arch}`;
   }
 
   private resolveBinaryPath(customPath?: string): string {
@@ -72,7 +102,31 @@ export class GGUFSupervisor {
     if (process.env.LLAMA_SERVER_PATH && existsSync(process.env.LLAMA_SERVER_PATH)) {
       return process.env.LLAMA_SERVER_PATH;
     }
-    // Default fallback to PATH binary
+
+    const binaryName = process.platform === "win32" ? "llama-server.exe" : "llama-server";
+    const platformKey = this.resolvePlatformKey();
+
+    // 1. Packaged Electron app extraResources
+    if (app.isPackaged && process.resourcesPath) {
+      const packagedPath = join(process.resourcesPath, "tools", "llama", binaryName);
+      if (existsSync(packagedPath)) {
+        return packagedPath;
+      }
+    }
+
+    // 2. Dev bundled-tools location
+    const devBundledCandidates = [
+      join(app.getAppPath(), "bundled-tools", platformKey, "llama", binaryName),
+      join(import.meta.dirname, "../../../bundled-tools", platformKey, "llama", binaryName),
+      join(process.cwd(), "bundled-tools", platformKey, "llama", binaryName),
+    ];
+    for (const candidate of devBundledCandidates) {
+      if (existsSync(candidate)) {
+        return candidate;
+      }
+    }
+
+    // 3. System PATH fallback
     return "llama-server";
   }
 
@@ -87,6 +141,7 @@ export class GGUFSupervisor {
       gpuLayers = 99,
       contextSize = 8192,
       binaryPath: userBinary,
+      mmprojPath,
     } = options;
 
     if (!existsSync(modelPath)) {
@@ -95,8 +150,9 @@ export class GGUFSupervisor {
 
     const binary = this.resolveBinaryPath(userBinary);
     const modelName = basename(modelPath, ".gguf");
+    const isVision = Boolean(mmprojPath && existsSync(mmprojPath));
 
-    logger.info(`[GGUF] Launching llama-server with model=${modelName} on port=${port}`);
+    logger.info(`[GGUF] Launching llama-server with model=${modelName} mmproj=${mmprojPath ?? "none"} on port=${port}`);
 
     const args = [
       "-m",
@@ -112,6 +168,10 @@ export class GGUFSupervisor {
       "--alias",
       modelName,
     ];
+
+    if (isVision && mmprojPath) {
+      args.push("--mmproj", mmprojPath);
+    }
 
     return new Promise((resolve, reject) => {
       let resolved = false;
@@ -140,8 +200,10 @@ export class GGUFSupervisor {
                 gpuLayers,
                 contextSize,
                 endpoint: `http://127.0.0.1:${port}/v1`,
+                mmprojPath: isVision ? mmprojPath : null,
+                isVisionReady: isVision,
               };
-              logger.info(`[GGUF] llama-server online at ${this.currentStatus.endpoint}`);
+              logger.info(`[GGUF] llama-server online at ${this.currentStatus.endpoint} (vision: ${isVision})`);
               resolve(this.getStatus());
             }
           }
@@ -163,8 +225,10 @@ export class GGUFSupervisor {
                 gpuLayers,
                 contextSize,
                 endpoint: `http://127.0.0.1:${port}/v1`,
+                mmprojPath: isVision ? mmprojPath : null,
+                isVisionReady: isVision,
               };
-              logger.info(`[GGUF] llama-server online at ${this.currentStatus.endpoint}`);
+              logger.info(`[GGUF] llama-server online at ${this.currentStatus.endpoint} (vision: ${isVision})`);
               resolve(this.getStatus());
             }
           }
@@ -191,6 +255,8 @@ export class GGUFSupervisor {
             gpuLayers: 99,
             contextSize: 8192,
             endpoint: null,
+            mmprojPath: null,
+            isVisionReady: false,
             error: code !== 0 ? `Process exited with code ${code}` : undefined,
           };
           if (!resolved) {
@@ -228,8 +294,10 @@ export class GGUFSupervisor {
                 gpuLayers,
                 contextSize,
                 endpoint: `http://127.0.0.1:${port}/v1`,
+                mmprojPath: isVision ? mmprojPath : null,
+                isVisionReady: isVision,
               };
-              logger.info(`[GGUF] llama-server verified healthy via /health`);
+              logger.info(`[GGUF] llama-server verified healthy via /health (vision: ${isVision})`);
               resolve(this.getStatus());
             }
           } catch {

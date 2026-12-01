@@ -4,6 +4,7 @@ import type { ModelSelection } from "@oorty/contracts";
 import {
   oortyProviderTestModelConnectivityParamsSchema,
   oortyWorkspaceReadPresentationParamsSchema,
+  oortyWorkspaceSetOrchestratorConfigParamsSchema,
   type OortyWorkspaceRef,
 } from "@oorty/shared";
 import type { OortyApp, OortyAppOptions } from "../app/types.js";
@@ -15,6 +16,8 @@ import {
 } from "./server-types.js";
 import { runSessionModelConfigMutation } from "../oorty-protocol-v4/model-config-mutation.js";
 import { createProviderRuntimeHeadersPort } from "./provider-runtime-headers.js";
+import { projectIdFromDirectory } from "../app/paths.js";
+import { asLocalSettingStore, readProjectOrchestratorConfig } from "../app/session-store.js";
 
 export async function readWorkspacePresentation(
   context: OortyProtocolAgentServerContext,
@@ -24,6 +27,10 @@ export async function readWorkspacePresentation(
   return {
     workspace: params.workspace,
     mode: "build" as const,
+    orchestrator: readProjectOrchestratorConfig(
+      asLocalSettingStore(context.deps.sessionStore),
+      projectIdFromDirectory(params.workspace.workspacePath),
+    ),
     slashCommands: await listProtocolSlashCommands({
       // 灰度门是 Host 判定的 workspace 级事实，目录装配读进程缓存。
       dynamicWorkflowEnabled: context.appRuntimePreferences.dynamicWorkflowEnabled,
@@ -32,6 +39,71 @@ export async function readWorkspacePresentation(
       workingDirectory: params.workspace.workspacePath,
     }),
   };
+}
+
+function assertOrchestratorSelectionAvailable(
+  app: OortyApp,
+  selection: ModelSelection | null,
+  role: "leader" | "subagent",
+): void {
+  if (!selection) return;
+  const option =
+    app.getModelOption?.(selection) ??
+    app
+      .listModels()
+      .find(
+        (candidate) =>
+          candidate.ref.providerId === selection.providerId &&
+          candidate.ref.modelId === selection.modelId &&
+          candidate.ref.options?.reasoningLevel === selection.options?.reasoningLevel,
+      );
+  if (!option) {
+    throw new Error(
+      `Orchestrator ${role} model is unavailable: ${selection.providerId}/${selection.modelId}`,
+    );
+  }
+  if (option.disabledReason) {
+    throw new Error(`Orchestrator ${role} model is unavailable: ${option.disabledReason}`);
+  }
+}
+
+export async function setWorkspaceOrchestratorConfig(
+  context: OortyProtocolAgentServerContext,
+  rawParams: unknown,
+) {
+  const params = parseParams(oortyWorkspaceSetOrchestratorConfigParamsSchema, rawParams);
+  const projectID = projectIdFromDirectory(params.workspace.workspacePath);
+  const store = asLocalSettingStore(context.deps.sessionStore);
+  if (!store || typeof store.saveProjectOrchestratorConfig !== "function") {
+    throw new Error("Session store does not support Orchestrator config");
+  }
+  const active = Array.from(context.sessions.values()).find(
+    (record) => record.workspace.workspaceKey === params.workspace.workspaceKey,
+  );
+  const app =
+    active?.app ??
+    (await createWorkspaceOortyApp(context, params.workspace, {
+      env: context.deps.env,
+      eventStore: createInMemorySessionEventStore(),
+      runtimeConfig: { workingDirectory: params.workspace.workspacePath },
+      sessionStore: context.deps.sessionStore,
+      version: context.deps.version,
+    }));
+  try {
+    assertOrchestratorSelectionAvailable(app, params.config.leader, "leader");
+    for (const selection of params.config.subagents) {
+      assertOrchestratorSelectionAvailable(app, selection, "subagent");
+    }
+  } finally {
+    if (!active) await app.close?.();
+  }
+  await store.saveProjectOrchestratorConfig({ config: params.config, projectID });
+  for (const record of context.sessions.values()) {
+    if (record.workspace.workspaceKey === params.workspace.workspaceKey) {
+      record.app.setOrchestratorConfig(params.config);
+    }
+  }
+  return { workspace: params.workspace, config: params.config };
 }
 
 export async function testProviderModelConnectivity(

@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -53,28 +54,33 @@ fun SedniumTopBar(
     onExportClick: () -> Unit = {},
     onClearClick: () -> Unit,
     onSettingsClick: () -> Unit,
-    onSessionConfigClick: () -> Unit = {}
+    onSessionConfigClick: () -> Unit = {},
+    onOortDeckClick: (() -> Unit)? = null
 ) {
     val isDark = LocalSedniumIsDark.current
     val accentColor = if (isDark) SedniumColors.DarkOrange else SedniumColors.Orange
-    val topBarBg = if (isDark) Color(0xFF1E1E1E).copy(alpha = 0.96f) else SedniumColors.Milk.copy(alpha = 0.94f)
+    val topBarBg = if (isDark) SedniumColors.DarkBackground.copy(alpha = 0.98f) else SedniumColors.Milk.copy(alpha = 0.94f)
     val subtitleColor = if (isDark) SedniumColors.Gray400 else OrangeAlpha.a70
 
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(topBarBg)
             .statusBarsPadding()
-            .height(56.dp)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
     ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
         Row(
             modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onMenuClick) {
-                Icon(Icons.Filled.Menu, contentDescription = "Chats", tint = accentColor)
+                Icon(Icons.Filled.Menu, contentDescription = "Chats menu", tint = accentColor)
             }
             Column(
                 modifier = Modifier
@@ -142,7 +148,7 @@ fun SedniumTopBar(
                         Text("Cancel", color = accentColor)
                     }
                 },
-                containerColor = if (isDark) Color(0xFF262626) else SedniumColors.Milk
+                containerColor = if (isDark) SedniumColors.DarkSurface else SedniumColors.Milk
             )
         }
 
@@ -151,11 +157,17 @@ fun SedniumTopBar(
                 Icon(Icons.Filled.Delete, contentDescription = "Clear chat", tint = accentColor)
             }
         }
-        
 
+        if (onOortDeckClick != null) {
+            IconButton(onClick = onOortDeckClick) {
+                Icon(oorty.sednium.app.ui.theme.OortyIcons.Bot, contentDescription = "Oort Harness Deck", tint = accentColor)
+            }
+        }
 
         IconButton(onClick = onSettingsClick) {
             Icon(Icons.Filled.Settings, contentDescription = "Settings", tint = accentColor)
         }
     }
+    HorizontalDivider(thickness = 0.5.dp, color = if (isDark) Color(0x1AFFFFFF) else OrangeAlpha.a15)
+}
 }

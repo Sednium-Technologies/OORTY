@@ -3,7 +3,9 @@ package oorty.sednium.app.navigation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Text
@@ -33,6 +35,7 @@ import oorty.sednium.app.ui.screens.ChatListScreen
 import oorty.sednium.app.ui.screens.ChatScreen
 import oorty.sednium.app.ui.screens.RemoteControlScreen
 import oorty.sednium.app.ui.screens.SettingsScreen
+import oorty.sednium.app.pocket.PocketServerScreen
 import oorty.sednium.app.sync.OortyDeviceMigrationConsent
 import oorty.sednium.app.sync.OortyApiKeyConsent
 import oorty.sednium.app.sync.ApiKeyConsentStatus
@@ -43,6 +46,7 @@ import oorty.sednium.app.sync.RemoteConnectionState
 import oorty.sednium.app.sync.RemoteChatMessage
 import oorty.sednium.app.sync.RemoteChatTask
 import oorty.sednium.app.sync.RemoteSyncClient
+import oorty.sednium.app.sync.DeviceIdentityStore
 import java.time.Instant
 import android.provider.Settings
 import kotlinx.coroutines.launch
@@ -92,35 +96,47 @@ fun SedniumApp(
     onRetry: () -> Unit,
     isLoading: Boolean,
     onOpenPromptLab: () -> Unit = {},
-    onImportRemoteSections: (AndroidMigrationSections, Boolean) -> Unit = { _, _ -> },
-    onExportRemoteSections: (RemoteSyncClient, String, Boolean) -> Unit = { _, _, _ -> },
+    onImportRemoteSections: (AndroidMigrationSections, Boolean, Boolean) -> Unit = { _, _, _ -> },
+    onExportRemoteSections: (RemoteSyncClient, String, Boolean, Boolean) -> Unit = { _, _, _, _ -> },
     onBranchChat: ((ChatMessage) -> Unit)? = null,
     onSendToModel: ((ChatMessage, ModelProvider, String) -> Unit)? = null,
     onEditUserMessage: ((ChatMessage) -> Unit)? = null
 ) {
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    val isDark = oorty.sednium.app.ui.theme.LocalSedniumIsDark.current
 
     var isSettingsOpen by remember { mutableStateOf(false) }
     var showSessionConfig by remember { mutableStateOf(false) }
     var showVoiceMode by remember { mutableStateOf(false) }
     var isRemoteOpen by remember { mutableStateOf(false) }
+    var isPocketServerOpen by remember { mutableStateOf(false) }
+    var isOortDeckOpen by remember { mutableStateOf(false) }
+    var startupAvailableUpdate by remember { mutableStateOf<oorty.sednium.app.update.SelectedReleaseArtifact?>(null) }
+    var dismissedUpdateTag by remember { mutableStateOf<String?>(null) }
+    var isInstallingStartupUpdate by remember { mutableStateOf(false) }
+    var startupUpdateProgress by remember { mutableStateOf<Float?>(null) }
+    var startupUpdateError by remember { mutableStateOf<String?>(null) }
     var remoteState by remember { mutableStateOf(RemoteConnectionState.IDLE) }
     var remoteMessage by remember { mutableStateOf("Scan the PC QR code to pair this device.") }
+    var remoteSessionEstablished by remember { mutableStateOf(false) }
     var pairingCode by remember { mutableStateOf<String?>(null) }
     var remoteTasks by remember { mutableStateOf<List<RemoteChatTask>>(emptyList()) }
     var selectedRemoteTaskId by remember { mutableStateOf<String?>(null) }
     var remoteMessages by remember { mutableStateOf<List<RemoteChatMessage>>(emptyList()) }
     var remotePrompt by remember { mutableStateOf("") }
     var includeRemoteApiKeys by remember { mutableStateOf(false) }
-    val remoteClient = remember { RemoteSyncClient() }
+    var includeAifDeviceKey by remember { mutableStateOf(false) }
     val remoteContext = androidx.compose.ui.platform.LocalContext.current
+    val remoteClient = remember(remoteContext) {
+        RemoteSyncClient().apply { identityStore = DeviceIdentityStore(remoteContext) }
+    }
     val remoteDeviceId = remember(remoteContext) {
         Settings.Secure.getString(remoteContext.contentResolver, Settings.Secure.ANDROID_ID)
             ?: "android-device"
     }
     remoteClient.onMigrationSections = { sections ->
-        onImportRemoteSections(sections, includeRemoteApiKeys)
+        onImportRemoteSections(sections, includeRemoteApiKeys, includeAifDeviceKey)
     }
     remoteClient.onPairingChallenge = { code ->
         pairingCode = code
@@ -140,17 +156,25 @@ fun SedniumApp(
         if (type == "prompt-accepted" && taskId == selectedRemoteTaskId) {
             taskId?.let { remoteClient.requestRemoteChatSnapshot(it) }
         }
+        if (type == "created" && taskId != null) {
+            selectedRemoteTaskId = taskId
+            remoteMessages = emptyList()
+            remoteClient.requestRemoteChatSnapshot(taskId)
+            remoteClient.requestRemoteChatTasks()
+        }
     }
     remoteClient.onMigrationManifest = { manifest, manifestHash ->
         val selected = manifest.sections
             .map { it.sectionId }
             .filter { it != OortyDeviceMigrationSectionId.SECRETS_API_KEYS }
         val now = Instant.now()
-        val apiKeyConsent = if (includeRemoteApiKeys && remoteClient.migrationProviderIds.isNotEmpty()) {
+        val grantSecrets = (includeRemoteApiKeys && remoteClient.migrationProviderIds.isNotEmpty()) || includeAifDeviceKey
+        val apiKeyConsent = if (grantSecrets) {
             OortyApiKeyConsent(
                 status = ApiKeyConsentStatus.GRANTED,
-                providerIds = remoteClient.migrationProviderIds,
-                grantedAt = now.toString()
+                providerIds = if (includeRemoteApiKeys) remoteClient.migrationProviderIds else emptyList(),
+                grantedAt = now.toString(),
+                includeAifDeviceKey = includeAifDeviceKey
             )
         } else {
             OortyApiKeyConsent(ApiKeyConsentStatus.NOT_REQUESTED)
@@ -165,7 +189,8 @@ fun SedniumApp(
                 apiKeys = apiKeyConsent,
                 grantedAt = now.toString(),
                 expiresAt = now.plusSeconds(120).toString()
-            )
+            ),
+            includeAifDeviceKey = includeAifDeviceKey
         )
     }
     androidx.compose.runtime.LaunchedEffect(remoteState) {
@@ -292,6 +317,34 @@ fun SedniumApp(
 
     val context = androidx.compose.ui.platform.LocalContext.current
     val contentResolver = context.contentResolver
+
+    androidx.compose.runtime.LaunchedEffect(
+        settings.updateConfig.autoCheck,
+        settings.updateConfig.repoSlug,
+        settings.updateConfig.channel
+    ) {
+        if (!settings.updateConfig.autoCheck) {
+            startupAvailableUpdate = null
+            return@LaunchedEffect
+        }
+        when (val outcome = oorty.sednium.app.update.AndroidAppUpdater.checkForUpdate(
+            config = settings.updateConfig,
+            currentVersion = oorty.sednium.app.BuildConfig.VERSION_NAME
+        )) {
+            is oorty.sednium.app.update.UpdateCheckOutcome.Available -> {
+                if (outcome.artifact.release.tagName != dismissedUpdateTag) {
+                    startupAvailableUpdate = outcome.artifact
+                    startupUpdateError = null
+                }
+            }
+            is oorty.sednium.app.update.UpdateCheckOutcome.UpToDate -> {
+                startupAvailableUpdate = null
+            }
+            is oorty.sednium.app.update.UpdateCheckOutcome.Error -> {
+                // Silent on startup auto-check; manual check in Settings surfaces network errors.
+            }
+        }
+    }
     
     val exportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/plain")
@@ -347,7 +400,33 @@ fun SedniumApp(
                     onRenameChat = onRenameChat,
                     onTogglePin = onTogglePin,
                     onOpenPromptLab = { onOpenPromptLab(); scope.launch { drawerState.close() } },
-                    onOpenRemote = { isRemoteOpen = true; scope.launch { drawerState.close() } }
+                    onOpenRemote = {
+                        isRemoteOpen = true
+                        scope.launch { drawerState.close() }
+                        if (remoteState != RemoteConnectionState.CONNECTED) {
+                            val savedLink = remoteClient.identityStore?.getSavedLink()
+                            if (savedLink != null) {
+                                remoteSessionEstablished = true
+                                remoteMessage = "Reconnecting to saved desktop…"
+                                remoteClient.reconnect(
+                                    savedLink,
+                                    onState = { state ->
+                                        remoteState = state
+                                        if (state == RemoteConnectionState.CONNECTED) {
+                                            remoteMessage = "Reconnected to desktop."
+                                        }
+                                        if (state == RemoteConnectionState.ERROR) {
+                                            remoteSessionEstablished = false
+                                            remoteMessage = "Saved desktop is offline. Scan the PC QR code to pair again."
+                                        }
+                                    },
+                                    onEvent = { event -> remoteMessage = event.type }
+                                )
+                            }
+                        }
+                    },
+                    onOpenPocketServer = { isPocketServerOpen = true; scope.launch { drawerState.close() } },
+                    onOpenOortDeck = { isOortDeckOpen = true; scope.launch { drawerState.close() } }
                 )
             }
         }
@@ -427,7 +506,8 @@ fun SedniumApp(
                 onClearClick = onClearCurrentChat,
                 onSettingsClick = { isSettingsOpen = true },
                 onSessionConfigClick = { showSessionConfig = true },
-                onImageClick = { url -> selectedImage = url }
+                onImageClick = { url -> selectedImage = url },
+                onOpenOortDeck = { isOortDeckOpen = true }
             )
 
             ImageViewerOverlay(
@@ -442,107 +522,197 @@ fun SedniumApp(
                 )
             }
 
+            val pendingStartupUpdate = startupAvailableUpdate
+            if (pendingStartupUpdate != null && pendingStartupUpdate.release.tagName != dismissedUpdateTag) {
+                val accentColor = if (isDark) oorty.sednium.app.ui.theme.SedniumColors.DarkOrange else oorty.sednium.app.ui.theme.SedniumColors.Orange
+                val dialogBg = if (isDark) oorty.sednium.app.ui.theme.SedniumColors.DarkSurface else oorty.sednium.app.ui.theme.SedniumColors.Milk
+                val notesScroll = androidx.compose.foundation.rememberScrollState()
+                val releaseNotes = pendingStartupUpdate.release.body.trim()
+                    .ifBlank { "New release available from ${settings.updateConfig.repoSlug}." }
+                val hasSha256 = pendingStartupUpdate.sha256Asset != null
+
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = {
+                        if (!isInstallingStartupUpdate) {
+                            dismissedUpdateTag = pendingStartupUpdate.release.tagName
+                            startupAvailableUpdate = null
+                        }
+                    },
+                    containerColor = dialogBg,
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(oorty.sednium.app.ui.theme.SedniumRadii.md),
+                    title = {
+                        Text(
+                            text = "Update Available · ${pendingStartupUpdate.release.tagName}",
+                            color = accentColor,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                        )
+                    },
+                    text = {
+                        Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "${pendingStartupUpdate.apkAsset.name} · " +
+                                    if (hasSha256) "SHA-256 + Signer Verified" else "Missing .sha256 digest",
+                                style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                                color = if (hasSha256) oorty.sednium.app.ui.theme.SedniumColors.Green500 else oorty.sednium.app.ui.theme.SedniumColors.Red500,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 220.dp)
+                                    .verticalScroll(notesScroll)
+                            ) {
+                                Text(
+                                    text = releaseNotes,
+                                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                                    color = if (isDark) oorty.sednium.app.ui.theme.SedniumColors.Gray200 else oorty.sednium.app.ui.theme.SedniumColors.Charcoal900
+                                )
+                            }
+                            startupUpdateProgress?.let { prog ->
+                                androidx.compose.material3.LinearProgressIndicator(
+                                    progress = { prog },
+                                    modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
+                                    color = accentColor
+                                )
+                            }
+                            startupUpdateError?.let { err ->
+                                Text(
+                                    text = err,
+                                    style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                                    color = oorty.sednium.app.ui.theme.SedniumColors.Red500
+                                )
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        Button(
+                            enabled = !isInstallingStartupUpdate && hasSha256,
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                containerColor = accentColor,
+                                contentColor = oorty.sednium.app.ui.theme.SedniumColors.Milk
+                            ),
+                            onClick = {
+                                isInstallingStartupUpdate = true
+                                startupUpdateProgress = 0f
+                                startupUpdateError = null
+                                scope.launch {
+                                    val res = oorty.sednium.app.update.AndroidAppUpdater.downloadVerifyAndInstall(
+                                        context = context,
+                                        artifact = pendingStartupUpdate,
+                                        config = settings.updateConfig,
+                                        onProgress = { startupUpdateProgress = it }
+                                    )
+                                    isInstallingStartupUpdate = false
+                                    startupUpdateProgress = null
+                                    res.onSuccess {
+                                        dismissedUpdateTag = pendingStartupUpdate.release.tagName
+                                        startupAvailableUpdate = null
+                                    }.onFailure { err ->
+                                        startupUpdateError = err.message ?: "Update verification/install failed"
+                                    }
+                                }
+                            }
+                        ) {
+                            Text(if (isInstallingStartupUpdate) "Installing..." else "Install Update")
+                        }
+                    },
+                    dismissButton = {
+                        androidx.compose.material3.TextButton(
+                            enabled = !isInstallingStartupUpdate,
+                            onClick = {
+                                dismissedUpdateTag = pendingStartupUpdate.release.tagName
+                                startupAvailableUpdate = null
+                            }
+                        ) {
+                            Text("Later", color = accentColor)
+                        }
+                    }
+                )
+            }
+
             if (isRemoteOpen) {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    if (remoteState == RemoteConnectionState.CONNECTED) {
-                        Column(
-                            modifier = Modifier.fillMaxSize().padding(24.dp),
-                            verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
-                            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
-                        ) {
-                            Text("PC remote control paired", style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
-                            Text(remoteMessage, modifier = Modifier.padding(top = 12.dp))
-                            Button(
-                                onClick = { includeRemoteApiKeys = !includeRemoteApiKeys },
-                                modifier = Modifier.padding(top = 12.dp)
-                            ) {
-                                Text(if (includeRemoteApiKeys) "API keys: included" else "API keys: excluded")
+                    RemoteControlScreen(
+                        onBack = {
+                            remoteClient.close()
+                            remoteState = RemoteConnectionState.IDLE
+                            remoteSessionEstablished = false
+                            isRemoteOpen = false
+                        },
+                        connectionState = remoteState,
+                        remoteTasks = remoteTasks,
+                        selectedRemoteTaskId = selectedRemoteTaskId,
+                        onSelectRemoteTaskId = { taskId ->
+                            selectedRemoteTaskId = taskId
+                            remoteClient.requestRemoteChatSnapshot(taskId)
+                        },
+                        remoteMessages = remoteMessages,
+                        remoteMessage = remoteMessage,
+                        includeRemoteApiKeys = includeRemoteApiKeys,
+                        onToggleApiKeys = { includeRemoteApiKeys = !includeRemoteApiKeys },
+                        includeAifDeviceKey = includeAifDeviceKey,
+                        onToggleAifDeviceKey = { includeAifDeviceKey = !includeAifDeviceKey },
+                        pairedDevice = remoteClient.identityStore?.getSavedLink(),
+                        onExportData = {
+                            remoteMessage = "Sending phone chats and settings…"
+                            onExportRemoteSections(remoteClient, remoteDeviceId, includeRemoteApiKeys, includeAifDeviceKey)
+                        },
+                        onImportData = {
+                            remoteMessage = "Requesting chats and settings…"
+                            remoteClient.requestMigration(remoteDeviceId, "3.5.0")
+                        },
+                        onSendPrompt = { prompt ->
+                            val taskId = selectedRemoteTaskId
+                            if (taskId != null && prompt.isNotBlank()) {
+                                remoteClient.sendRemoteChatPrompt(taskId, prompt)
                             }
-                            if (remoteTasks.isNotEmpty()) {
-                                Text("PC conversations", modifier = Modifier.padding(top = 16.dp))
-                                remoteTasks.take(5).forEach { task ->
-                                    Button(
-                                        onClick = {
-                                            selectedRemoteTaskId = task.taskId
-                                            remoteClient.requestRemoteChatSnapshot(task.taskId)
-                                        },
-                                        modifier = Modifier.padding(top = 4.dp)
-                                    ) { Text(task.title) }
-                                }
-                                remoteMessages.takeLast(20).forEach { message ->
-                                    Text(
-                                        "${message.role}: ${message.content}",
-                                        modifier = Modifier.padding(top = 6.dp)
-                                    )
-                                }
-                                androidx.compose.material3.OutlinedTextField(
-                                    value = remotePrompt,
-                                    onValueChange = { remotePrompt = it },
-                                    label = { Text("Message PC") },
-                                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
-                                )
-                                Button(
-                                    onClick = {
-                                        val taskId = selectedRemoteTaskId
-                                        if (taskId != null && remotePrompt.isNotBlank()) {
-                                            remoteClient.sendRemoteChatPrompt(taskId, remotePrompt)
-                                            remotePrompt = ""
-                                        }
-                                    },
-                                    enabled = selectedRemoteTaskId != null && remotePrompt.isNotBlank(),
-                                    modifier = Modifier.padding(top = 8.dp)
-                                ) { Text("Send") }
-                            }
-                            Button(
-                                onClick = {
-                                    remoteMessage = "Requesting chats and settings…"
-                                    remoteClient.requestMigration(remoteDeviceId, "3.0.0")
+                        },
+                        onStopPrompt = {
+                            selectedRemoteTaskId?.let { remoteClient.stopRemoteChat(it) }
+                        },
+                        onPairingPayload = { payload: OortyPairingPayload ->
+                            pairingCode = null
+                            remoteSessionEstablished = false
+                            remoteMessage = "Pairing with PC…"
+                            remoteClient.connect(
+                                payload,
+                                onState = { state ->
+                                    remoteState = state
+                                    if (state == RemoteConnectionState.CONNECTED) {
+                                        remoteSessionEstablished = true
+                                        remoteMessage = "Paired over secure Oorty sync."
+                                    }
+                                    if (state == RemoteConnectionState.ERROR) {
+                                        remoteSessionEstablished = false
+                                        remoteMessage = "Pairing failed. Refresh the PC QR code and try again."
+                                    }
                                 },
-                                modifier = Modifier.padding(top = 20.dp)
-                            ) { Text("Receive PC data") }
-                            Button(
-                                onClick = {
-                                    remoteMessage = "Sending phone chats and settings…"
-                                    onExportRemoteSections(remoteClient, remoteDeviceId, includeRemoteApiKeys)
-                                },
-                                modifier = Modifier.padding(top = 8.dp)
-                            ) { Text("Send phone data") }
-                            Button(
-                                onClick = {
-                                    remoteClient.close()
-                                    remoteState = RemoteConnectionState.IDLE
-                                    isRemoteOpen = false
-                                },
-                                modifier = Modifier.padding(top = 8.dp)
-                            ) { Text("Close") }
-                        }
-                    } else {
-                        RemoteControlScreen(
-                            onBack = {
-                                remoteClient.close()
-                                remoteState = RemoteConnectionState.IDLE
-                                isRemoteOpen = false
-                            },
-                            onPairingPayload = { payload: OortyPairingPayload ->
-                                pairingCode = null
-                                remoteMessage = "Pairing with PC…"
-                                remoteClient.connect(
-                                    payload,
-                                    onState = { state ->
-                                        remoteState = state
-                                        if (state == RemoteConnectionState.CONNECTED) remoteMessage = "Paired over trusted LAN WebSocket."
-                                        if (state == RemoteConnectionState.ERROR) remoteMessage = "Pairing failed. Refresh the PC QR code and try again."
-                                    },
-                                    onEvent = { event -> remoteMessage = event.type },
-                                    expectedDeviceId = remoteDeviceId
-                                )
-                            },
-                            pairingCode = pairingCode,
-                            onConfirmPairing = { code ->
-                                if (remoteClient.confirmPairing(code)) pairingCode = null
-                            }
-                        )
-                    }
+                                onEvent = { event -> remoteMessage = event.type },
+                                expectedDeviceId = remoteDeviceId,
+                                includeAifDeviceKey = includeAifDeviceKey
+                            )
+                        },
+                        pairingCode = pairingCode,
+                        onConfirmPairing = { code ->
+                            if (remoteClient.confirmPairing(code)) pairingCode = null
+                        },
+                        onRefreshTasks = {
+                            remoteClient.requestRemoteChatTasks()
+                        },
+                        onCreateTask = {
+                            remoteMessage = "Creating a new desktop task…"
+                            remoteClient.createRemoteChat()
+                        },
+                        sessionEstablished = remoteSessionEstablished
+                    )
+                }
+            }
+
+            if (isPocketServerOpen) {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    PocketServerScreen(
+                        onBack = { isPocketServerOpen = false }
+                    )
                 }
             }
         }
@@ -561,7 +731,7 @@ fun SedniumApp(
         ModalBottomSheet(
             onDismissRequest = { isSettingsOpen = false },
             sheetState = sheetState,
-            containerColor = oorty.sednium.app.ui.theme.SedniumColors.Milk,
+            containerColor = if (isDark) oorty.sednium.app.ui.theme.SedniumColors.DarkSurface else oorty.sednium.app.ui.theme.SedniumColors.Milk,
             modifier = Modifier.fillMaxSize(),
             shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
         ) {
@@ -639,7 +809,7 @@ fun SedniumApp(
         ModalBottomSheet(
             onDismissRequest = { showMcpServers = false },
             sheetState = mcpSheetState,
-            containerColor = oorty.sednium.app.ui.theme.SedniumColors.SedYellow,
+            containerColor = if (isDark) oorty.sednium.app.ui.theme.SedniumColors.DarkSurface else oorty.sednium.app.ui.theme.SedniumColors.Milk,
             modifier = Modifier.fillMaxSize(),
             shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
         ) {
@@ -750,6 +920,17 @@ fun SedniumApp(
                 showMcpDisclaimer = false
                 showAddMcpServer = true
             }
+        )
+    }
+
+    if (isOortDeckOpen) {
+        oorty.sednium.app.ui.components.OortsSwarmBottomSheet(
+            cards = emptyList(),
+            isVisible = isOortDeckOpen,
+            onDismiss = { isOortDeckOpen = false },
+            onResolvePermission = { _, _, _ -> },
+            onPauseSwarm = {},
+            onAbortSwarm = {}
         )
     }
 }

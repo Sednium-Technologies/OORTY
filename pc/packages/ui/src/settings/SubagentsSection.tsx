@@ -8,6 +8,7 @@ import {
   TID_SUBAGENT_BUILT_IN_MODEL_TRIGGER,
   TID_SUBAGENT_ROW,
   OORTY_AGENT_PROVIDER,
+  DEFAULT_ORCHESTRATOR_CONFIG,
   testId,
   type AgentColor,
   type AgentsCapability,
@@ -15,6 +16,7 @@ import {
   type AgentSummary,
   type BuiltInSubagentName,
   type ModelSelection,
+  type OrchestratorConfig,
   type SubAgentConfig,
 } from "@oorty/shared";
 import type { ModelSelectionView } from "@oorty/services";
@@ -43,6 +45,8 @@ import { useConfirmDialog } from "@/hooks/useConfirmDialog.js";
 import { useModelSelectionServiceView } from "@/hooks/useModelSelectionView.js";
 import { useBaseWorkspaceServices } from "@/hooks/useWorkspaceServices.js";
 import { useOortyIntl } from "@/i18n/IntlProvider.js";
+import { useOortySessionService } from "@/hooks/useOortySessionService.js";
+import { OrchestratorSettingsPanel } from "@/settings/OrchestratorSettingsPanel.js";
 import {
   buildRegistryModelSelectGroups,
   resolveModelDisplayName,
@@ -1303,14 +1307,24 @@ export function SubagentsSection({ onManageModels }: SubagentsSectionProps) {
   const [saving, setSaving] = useState(false);
   const [operatingAgentId, setOperatingAgentId] = useState<string | null>(null);
   const [selectedScopeKey, setSelectedScopeKey] = useState("user");
+  const [orchestratorConfig, setOrchestratorConfig] = useState<OrchestratorConfig>(
+    DEFAULT_ORCHESTRATOR_CONFIG,
+  );
+  const [orchestratorSaving, setOrchestratorSaving] = useState(false);
   const selectedWorkspace = workspaceTabs.find(
     (tab) => getPluginWorkspaceKey(tab) === selectedScopeKey,
   );
   const targetWorkspacePath = selectedWorkspace?.workspacePath ?? "";
   const targetWorkspaceIdentity = undefined;
+  const oortySessionService = useOortySessionService(
+    targetWorkspacePath || undefined,
+    undefined,
+    targetWorkspaceIdentity,
+  );
   const { pluginManagementService, subagentsService } = localHostServices;
   const activeScope = selectedWorkspace ? "workspace" : "user";
   const latestRequestIdRef = useRef(0);
+  const orchestratorSaveIdRef = useRef(0);
   const pluginInventoryWorkspacePath = targetWorkspacePath || workspaceTabs[0]?.workspacePath;
   const chatModelSelectGroups = useMemo(() => {
     if (!modelSelectionView) return [];
@@ -1327,6 +1341,54 @@ export function SubagentsSection({ onManageModels }: SubagentsSectionProps) {
     });
   }, [intl, modelSelectionView]);
   const subagentModelSelectGroups = chatModelSelectGroups;
+  useEffect(() => {
+    if (!targetWorkspacePath) {
+      setOrchestratorConfig(DEFAULT_ORCHESTRATOR_CONFIG);
+      return;
+    }
+    let cancelled = false;
+    void oortySessionService
+      .readWorkspacePresentation({ workspacePath: targetWorkspacePath })
+      .then((presentation) => {
+        if (!cancelled) {
+          setOrchestratorConfig(presentation.orchestrator ?? DEFAULT_ORCHESTRATOR_CONFIG);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setOrchestratorConfig(DEFAULT_ORCHESTRATOR_CONFIG);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [oortySessionService, targetWorkspacePath]);
+
+  const saveOrchestratorConfig = useCallback(
+    (next: OrchestratorConfig) => {
+      if (!targetWorkspacePath) return;
+      const saveId = ++orchestratorSaveIdRef.current;
+      setOrchestratorConfig(next);
+      setOrchestratorSaving(true);
+      void oortySessionService
+        .setWorkspaceOrchestratorConfig({
+          workspacePath: targetWorkspacePath,
+          config: next,
+        })
+        .catch(async (saveError) => {
+          toast(saveError instanceof Error ? saveError.message : String(saveError));
+          const presentation = await oortySessionService
+            .readWorkspacePresentation({ workspacePath: targetWorkspacePath })
+            .catch(() => undefined);
+          if (saveId === orchestratorSaveIdRef.current && presentation) {
+            setOrchestratorConfig(presentation.orchestrator ?? DEFAULT_ORCHESTRATOR_CONFIG);
+          }
+        })
+        .finally(() => {
+          if (saveId === orchestratorSaveIdRef.current) setOrchestratorSaving(false);
+        });
+    },
+    [oortySessionService, targetWorkspacePath],
+  );
+
   const loadAgents = useCallback(
     async (showBlockingLoading: boolean) => {
       setLoading(showBlockingLoading);
@@ -1738,6 +1800,15 @@ export function SubagentsSection({ onManageModels }: SubagentsSectionProps) {
           })}
         />
       </div>
+
+      {selectedWorkspace ? (
+        <OrchestratorSettingsPanel
+          config={orchestratorConfig}
+          disabled={orchestratorSaving || modelSelectionLoading}
+          groups={chatModelSelectGroups}
+          onChange={saveOrchestratorConfig}
+        />
+      ) : null}
 
       {error ? (
         <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-ui-base text-destructive">

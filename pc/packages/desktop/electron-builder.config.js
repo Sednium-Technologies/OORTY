@@ -460,10 +460,10 @@ export default {
   extraMetadata: {
     version: buildMetadata.appVersion,
     oortyProductFlavor: desktopProductIdentity.flavor,
-    homepage: "https://oorty.sednium.com",
+    homepage: "https://sednium.com",
     author: {
-      name: "Sednium Technologies",
-      email: "info@sednium.com",
+      name: "Ayush Pal",
+      email: "support@sednium.com",
     },
   },
   // macOS 签名阶段会对 Electron Framework 下每个语言包逐个 codesign。
@@ -652,9 +652,9 @@ export default {
   // OAuth deep link 协议注册（macOS 打包后需要 Info.plist 中声明 CFBundleURLTypes）
   protocols: [
     {
-      // Oorty is the public scheme; oorty remains as a compatibility alias for existing links.
+      // Oorty is the public scheme; zcode remains as a compatibility alias for existing links.
       name: desktopProductIdentity.productName,
-      schemes: ["oorty", "oorty"],
+      schemes: ["oorty", "zcode"],
     },
   ],
   mac: {
@@ -703,7 +703,7 @@ export default {
     // 与 /usr/share/icons/hicolor/*/apps/oorty.png 保持一致。
     executableName: desktopProductIdentity.linuxExecutableName,
     category: "Development",
-    maintainer: "Sednium Technologies <info@sednium.com>",
+    maintainer: "Ayush Pal <support@sednium.com>",
   },
   deb: {
     // 生产版与 Preview 必须是两个 dpkg package；只改可执行名仍会让安装器把另一版本当成升级替换。

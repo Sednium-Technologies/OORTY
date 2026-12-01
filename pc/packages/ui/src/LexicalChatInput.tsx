@@ -802,25 +802,88 @@ function KeyboardPlugin({
   return null;
 }
 
+const TEXT_CHANGE_DEBOUNCE_MS = 60;
+
 /**
  * 文本变化插件
  *
  * 直接用 Lexical 自带的 OnChangePlugin 时，第一次从空编辑器输入字符会被内部的
  * `prevEditorState.isEmpty()` 直接跳过，父组件的 input 状态拿不到首字符，发送按钮和输入内容会错位。
- * 这里改成自己监听 update，只在序列化后的 markdown 真正变化时同步，首字符输入也能稳定回传。
+ * 这里改成自己监听 update，并用 lastEmittedMarkdownRef 去重 + IME 组合态跳过 + 60ms 防抖合并，
+ * 避免每次按键都对当前和上一帧 EditorState 做两次全量序列化。
  */
 function TextContentPlugin({
   onChange,
   taskId,
+  flushRef,
 }: {
   onChange?: (text: string) => void;
   taskId?: string | null;
+  flushRef?: React.MutableRefObject<(() => void) | null>;
 }) {
   const [editor] = useLexicalComposerContext();
   // IME 组合态标记:不直接依赖 editor.isComposing(),因为它在 update listener 同步执行时
   // 是否已反映组合态存在时序不确定性,读不到 true 会把中文/日文长文本组合的高耗时误报成打字卡顿。
   // 改由 compositionstart/compositionend 事件自行维护,稳健可控。
   const composingRef = useRef(false);
+  const lastEmittedMarkdownRef = useRef<string | null>(null);
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearDebounceTimer = useCallback(() => {
+    if (debounceTimerRef.current !== null) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+  }, []);
+
+  const flushEditorChange = useCallback(
+    (meta: { isProgrammatic: boolean; isComposing: boolean; editorState?: EditorState }) => {
+      clearDebounceTimer();
+      if (!onChange) {
+        return;
+      }
+
+      // 输入卡顿计时:包住「全量序列化 + onChange 同步重渲染」这段处理热点。
+      const startedAt = performance.now();
+      const nextText = getEditorMarkdown(meta.editorState ?? editor.getEditorState());
+      if (nextText === lastEmittedMarkdownRef.current) {
+        return;
+      }
+
+      lastEmittedMarkdownRef.current = nextText;
+      onChange(nextText);
+
+      const lagMs = performance.now() - startedAt;
+      // 程序化改写与 IME 组合态不算打字卡顿(判定在 recordInputLag 内统一短路)。
+      recordInputLag({
+        lagMs,
+        textLength: nextText.length,
+        isProgrammatic: meta.isProgrammatic,
+        isComposing: meta.isComposing,
+        taskId: taskId ?? undefined,
+      });
+    },
+    [clearDebounceTimer, editor, onChange, taskId],
+  );
+
+  useEffect(() => {
+    if (!flushRef) {
+      return;
+    }
+
+    flushRef.current = () => {
+      if (debounceTimerRef.current !== null || composingRef.current) {
+        flushEditorChange({
+          isProgrammatic: false,
+          isComposing: composingRef.current,
+        });
+      }
+    };
+
+    return () => {
+      flushRef.current = null;
+    };
+  }, [flushEditorChange, flushRef]);
 
   useEffect(() => {
     const handleCompositionStart = () => {
@@ -829,55 +892,75 @@ function TextContentPlugin({
     const handleCompositionEnd = () => {
       // compositionend 触发时组合刚结束,但「组合提交」这一拍的 update listener 通常在同一轮
       // 任务里同步执行,若立即置 false,这次高耗时会被误判为打字卡顿。用 queueMicrotask 把置 false
-      // 延后到当前同步任务之后,确保组合提交那一拍仍按组合态短路,再恢复正常计入。
+      // 延后到当前同步任务之后,确保组合提交那一拍仍按组合态短路,并统一刷新一次完整序列化。
       queueMicrotask(() => {
         composingRef.current = false;
+        flushEditorChange({ isProgrammatic: false, isComposing: true });
       });
+    };
+    const handleBlur = () => {
+      if (debounceTimerRef.current !== null || composingRef.current) {
+        flushEditorChange({
+          isProgrammatic: false,
+          isComposing: composingRef.current,
+        });
+      }
     };
 
     // root 会重挂,用 registerRootListener 在新旧 root 上正确解绑/绑定。
     return editor.registerRootListener((rootElement, previousRootElement) => {
       previousRootElement?.removeEventListener("compositionstart", handleCompositionStart);
       previousRootElement?.removeEventListener("compositionend", handleCompositionEnd);
+      previousRootElement?.removeEventListener("blur", handleBlur);
       rootElement?.addEventListener("compositionstart", handleCompositionStart);
       rootElement?.addEventListener("compositionend", handleCompositionEnd);
+      rootElement?.addEventListener("blur", handleBlur);
     });
-  }, [editor]);
+  }, [editor, flushEditorChange]);
 
   useEffect(() => {
     if (!onChange) {
       return;
     }
 
-    return editor.registerUpdateListener(
-      ({ dirtyElements, dirtyLeaves, editorState, prevEditorState, tags }) => {
+    lastEmittedMarkdownRef.current = getEditorMarkdown(editor.getEditorState());
+
+    const unregister = editor.registerUpdateListener(
+      ({ dirtyElements, dirtyLeaves, editorState, tags }) => {
         if (dirtyElements.size === 0 && dirtyLeaves.size === 0) {
           return;
         }
 
-        // 输入卡顿计时:包住「全量序列化 + onChange 同步重渲染」这段处理热点。
-        const startedAt = performance.now();
-
-        const nextText = getEditorMarkdown(editorState);
-        const previousText = getEditorMarkdown(prevEditorState);
-        if (nextText === previousText) {
+        const isProgrammatic = tags.has(PROGRAMMATIC_UPDATE_TAG);
+        if (isProgrammatic || tags.has(HISTORY_NAVIGATION_UPDATE_TAG)) {
+          flushEditorChange({
+            isProgrammatic,
+            isComposing: composingRef.current,
+            editorState,
+          });
           return;
         }
 
-        onChange(nextText);
+        if (composingRef.current) {
+          return;
+        }
 
-        const lagMs = performance.now() - startedAt;
-        // 程序化改写与 IME 组合态不算打字卡顿(判定在 recordInputLag 内统一短路)。
-        recordInputLag({
-          lagMs,
-          textLength: nextText.length,
-          isProgrammatic: tags.has(PROGRAMMATIC_UPDATE_TAG),
-          isComposing: composingRef.current,
-          taskId: taskId ?? undefined,
-        });
+        clearDebounceTimer();
+        debounceTimerRef.current = setTimeout(() => {
+          debounceTimerRef.current = null;
+          flushEditorChange({
+            isProgrammatic: false,
+            isComposing: false,
+          });
+        }, TEXT_CHANGE_DEBOUNCE_MS);
       },
     );
-  }, [editor, onChange, taskId]);
+
+    return () => {
+      clearDebounceTimer();
+      unregister();
+    };
+  }, [clearDebounceTimer, editor, flushEditorChange, onChange]);
 
   return null;
 }
@@ -1423,8 +1506,10 @@ export function LexicalChatInput({
     workspaceIdentity,
     workspacePath,
   ]);
+  const flushPendingTextChangeRef = useRef<(() => void) | null>(null);
   const handleSubmit = useCallback(
     (text: string) => {
+      flushPendingTextChangeRef.current?.();
       const submitResult = onSubmit(text);
       requestAnimationFrame(() => {
         editorApiRef?.current?.focus();
@@ -1432,6 +1517,13 @@ export function LexicalChatInput({
       return submitResult;
     },
     [editorApiRef, onSubmit],
+  );
+  const handleModifiedSubmit = useCallback(
+    (text: string) => {
+      flushPendingTextChangeRef.current?.();
+      return onModifiedSubmit?.(text);
+    },
+    [onModifiedSubmit],
   );
   // Lexical 的 ContentEditable props 是一个互斥联合类型，
   // aria-placeholder 一旦出现就要求 placeholder 同时存在。
@@ -1483,10 +1575,14 @@ export function LexicalChatInput({
           <PlainTextPlugin contentEditable={contentEditable} ErrorBoundary={LexicalErrorBoundary} />
           <HistoryPlugin />
           <PromptClipboardPlugin />
-          <TextContentPlugin onChange={onChange} taskId={taskId} />
+          <TextContentPlugin
+            onChange={onChange}
+            taskId={taskId}
+            flushRef={flushPendingTextChangeRef}
+          />
           <KeyboardPlugin
             onSubmit={handleSubmit}
-            onModifiedSubmit={onModifiedSubmit}
+            onModifiedSubmit={onModifiedSubmit ? handleModifiedSubmit : undefined}
             disabled={disabled}
             submitDisabled={submitDisabled}
             allowSubmitWhenEmpty={allowSubmitWhenEmpty}

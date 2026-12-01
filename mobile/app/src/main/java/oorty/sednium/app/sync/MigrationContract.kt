@@ -156,7 +156,8 @@ enum class ApiKeyConsentStatus {
 data class OortyApiKeyConsent(
     val status: ApiKeyConsentStatus,
     val providerIds: List<String> = emptyList(),
-    val grantedAt: String? = null
+    val grantedAt: String? = null,
+    val includeAifDeviceKey: Boolean = false
 )
 
 @Serializable
@@ -431,7 +432,15 @@ data class OortyPortableProviderProjection(
 
 @Serializable
 data class OortyPortableSecretSection(
-    val apiKeys: Map<String, String> = emptyMap()
+    val apiKeys: Map<String, String> = emptyMap(),
+    val aifDeviceKeyHex: String? = null
+)
+
+@Serializable
+data class OortyRelayPairingInfo(
+    val url: String,
+    val roomId: String,
+    val token: String
 )
 
 @Serializable
@@ -442,8 +451,11 @@ data class OortyPairingPayload(
     val invitationId: String,
     val serviceId: String,
     val host: String,
+    val hosts: List<String> = emptyList(),
     val port: Int,
     val secret: String,
+    val fingerprint: String? = null,
+    val relay: OortyRelayPairingInfo? = null,
     val expiresAt: Long
 )
 
@@ -640,14 +652,30 @@ object OortyMigrationContract {
         consent.apiKeys.providerIds.forEach(::validateProviderId)
         when (consent.apiKeys.status) {
             ApiKeyConsentStatus.NOT_REQUESTED ->
-                if (consent.apiKeys.providerIds.isNotEmpty() || consent.apiKeys.grantedAt != null) {
+                if (consent.apiKeys.providerIds.isNotEmpty() ||
+                    consent.apiKeys.grantedAt != null ||
+                    consent.apiKeys.includeAifDeviceKey
+                ) {
                     throw OortyMigrationContractException("not-requested API keys must not carry grant metadata")
                 }
             ApiKeyConsentStatus.GRANTED ->
-                if (consent.apiKeys.providerIds.isEmpty() || consent.apiKeys.grantedAt == null) {
-                    throw OortyMigrationContractException("granted API keys require provider scope and timestamp")
+                if ((consent.apiKeys.providerIds.isEmpty() && !consent.apiKeys.includeAifDeviceKey) ||
+                    consent.apiKeys.grantedAt == null
+                ) {
+                    throw OortyMigrationContractException("granted API keys require provider scope or AIF key consent and timestamp")
                 }
         }
+    }
+
+    fun validateAifDeviceKeyHex(hex: String) {
+        val clean = hex.trim()
+        if (clean.length != 64 || !clean.all { it in "0123456789abcdefABCDEF" }) {
+            throw OortyMigrationContractException("aif_device.key must be 64 hex chars (32 bytes)")
+        }
+    }
+
+    fun validateSecretSection(secrets: OortyPortableSecretSection) {
+        secrets.aifDeviceKeyHex?.let { validateAifDeviceKeyHex(it) }
     }
 
     fun validateConflict(conflict: OortyDeviceMigrationConflictRecord) {
@@ -774,7 +802,7 @@ object OortyMigrationContract {
     }
 
     fun validatePairingPayload(payload: OortyPairingPayload, nowMillis: Long = System.currentTimeMillis()) {
-        if (payload.protocol != "oorty-sync" || payload.version != 1) {
+        if (payload.protocol != "oorty-sync" || (payload.version != 1 && payload.version != 2)) {
             throw OortyMigrationContractException("unknown pairing protocol")
         }
         if (payload.path != "/oorty-sync/v1") throw OortyMigrationContractException("invalid pairing path")
@@ -784,6 +812,36 @@ object OortyMigrationContract {
         if (payload.port !in 1..65535) throw OortyMigrationContractException("invalid pairing port")
         if (payload.expiresAt <= nowMillis) throw OortyMigrationContractException("pairing invitation expired")
         if (decodeBase64Url(payload.secret).size != 32) throw OortyMigrationContractException("invalid pairing secret")
+        payload.relay?.let { relay ->
+            val uri = runCatching { java.net.URI(relay.url) }.getOrNull()
+                ?: throw OortyMigrationContractException("invalid relay URL")
+            if (uri.scheme != "ws" && uri.scheme != "wss") {
+                throw OortyMigrationContractException("invalid relay URL scheme")
+            }
+            if (uri.host.isNullOrBlank() || uri.rawQuery != null || uri.rawFragment != null) {
+                throw OortyMigrationContractException("invalid relay URL")
+            }
+            if (uri.scheme == "ws" && !isPrivateRelayHost(uri.host)) {
+                throw OortyMigrationContractException("public relay must use wss")
+            }
+            if (!Regex("^[A-Za-z0-9_-]{16,128}$").matches(relay.roomId)) {
+                throw OortyMigrationContractException("invalid relay room")
+            }
+            if (!Regex("^[A-Za-z0-9_-]{32,256}$").matches(relay.token)) {
+                throw OortyMigrationContractException("invalid relay token")
+            }
+        }
+    }
+
+    private fun isPrivateRelayHost(host: String): Boolean {
+        if (host == "localhost" || host == "127.0.0.1" || host == "::1") return true
+        if (host.startsWith("10.") || host.startsWith("192.168.")) return true
+        val parts = host.split('.')
+        if (parts.size == 4 && parts[0] == "172") {
+            val second = parts[1].toIntOrNull() ?: return false
+            return second in 16..31
+        }
+        return false
     }
 
     fun validateFrame(frame: OortyEncryptedSectionChunk) {

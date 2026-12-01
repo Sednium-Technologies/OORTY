@@ -209,7 +209,7 @@ const firstStartupStateTimer =
           disk: [],
         };
         renderDatabaseStartup();
-      }, 30_000);
+      }, 120_000);
 
 function registerRemoteWorkspaceServicePort(params: RemoteWorkspaceServicePortRegistration) {
   if (!baseServicesForRemoteSessions) {

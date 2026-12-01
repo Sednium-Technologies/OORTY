@@ -1,58 +1,34 @@
-import { existsSync, readFileSync, writeFileSync, mkdirSync, unlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { randomBytes, createHash } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { logger } from "../logger.js";
+import {
+  DEFAULT_GOOGLE_CLIENT_ID,
+  type AntigravityModelInfo,
+  type AntigravityQuotaInfo,
+  type AntigravityStatus,
+  type AntigravityBridgeOptions,
+  type AntigravityCredential,
+  isRecord,
+  isExpiringSoon,
+  parseRateLimit,
+  parseModels,
+  unauthenticatedStatus,
+  renderAuthResultHtml,
+  parseTokenFile,
+  saveTokenFiles,
+  backupAndClearTokens,
+} from "./antigravityBridgeHelpers.js";
 
-export const DEFAULT_GOOGLE_CLIENT_ID =
-  "742776381457-q3930t5rg9n9mai79as12so7ft982poc.apps.googleusercontent.com";
-
-export interface AntigravityModelInfo {
-  id: string;
-  name: string;
-  displayName: string;
-  description: string;
-  inputTokenLimit: number;
-  outputTokenLimit: number;
-}
-
-export interface AntigravityQuotaInfo {
-  tier: string;
-  remainingRequests?: number;
-  remainingTokens?: number;
-  resetTime?: string;
-  lastUpdated: number;
-}
-
-export interface AntigravityStatus {
-  authenticated: boolean;
-  source: "local-gemini" | "local-antigravity" | "gcloud-adc" | "api-key" | "none";
-  models: AntigravityModelInfo[];
-  quota: AntigravityQuotaInfo;
-  error?: string;
-  userEmail?: string;
-  userName?: string;
-}
-
-export interface AntigravityBridgeOptions {
-  homeDir?: string;
-  env?: NodeJS.ProcessEnv;
-  fetchImpl?: typeof fetch;
-  openExternal?: (url: string) => Promise<void> | void;
-  clientId?: string;
-}
-
-interface AntigravityCredential {
-  token: string;
-  source: Exclude<AntigravityStatus["source"], "none">;
-  authType: "bearer" | "apikey";
-  refreshToken?: string;
-  expiry?: string;
-  userEmail?: string;
-  userName?: string;
-}
+export {
+  DEFAULT_GOOGLE_CLIENT_ID,
+  type AntigravityModelInfo,
+  type AntigravityQuotaInfo,
+  type AntigravityStatus,
+  type AntigravityBridgeOptions,
+};
 
 export class GoogleAntigravityBridge {
   private static instance: GoogleAntigravityBridge | null = null;
@@ -92,58 +68,6 @@ export class GoogleAntigravityBridge {
       return { token: this.customApiKey, source: "api-key", authType: "apikey" };
     }
 
-    const parseTokenFile = (filePath: string, source: AntigravityCredential["source"]): AntigravityCredential | null => {
-      if (!existsSync(filePath)) return null;
-      try {
-        const parsed: unknown = JSON.parse(readFileSync(filePath, "utf-8"));
-        if (!isRecord(parsed)) return null;
-
-        let tokenStr: string | null = null;
-        let refreshToken: string | null = null;
-        let expiry: string | null = null;
-        const userEmail: string | undefined =
-          typeof parsed.email === "string" ? parsed.email : undefined;
-        const userName: string | undefined =
-          typeof parsed.name === "string" ? parsed.name : undefined;
-
-        if (isRecord(parsed.token)) {
-          if (typeof parsed.token.access_token === "string" && parsed.token.access_token.trim()) {
-            tokenStr = parsed.token.access_token.trim();
-          }
-          if (typeof parsed.token.refresh_token === "string" && parsed.token.refresh_token.trim()) {
-            refreshToken = parsed.token.refresh_token.trim();
-          }
-          if (typeof parsed.token.expiry === "string") {
-            expiry = parsed.token.expiry;
-          }
-        } else if (typeof parsed.token === "string" && parsed.token.trim()) {
-          tokenStr = parsed.token.trim();
-        } else if (typeof parsed.access_token === "string" && parsed.access_token.trim()) {
-          tokenStr = parsed.access_token.trim();
-        } else if (typeof parsed.apiKey === "string" && parsed.apiKey.trim()) {
-          tokenStr = parsed.apiKey.trim();
-        }
-
-        if (tokenStr) {
-          return {
-            token: tokenStr,
-            source,
-            authType: "bearer",
-            refreshToken: refreshToken ?? undefined,
-            expiry: expiry ?? undefined,
-            userEmail: userEmail ?? this.cachedUserEmail,
-            userName: userName ?? this.cachedUserName,
-          };
-        }
-      } catch (error) {
-        logger.warn(
-          `[Antigravity] Failed reading ${filePath}: ${error instanceof Error ? error.message : "invalid JSON"}`,
-        );
-      }
-      return null;
-    };
-
-    // Check .antigravity paths first, then .gemini and desktop credentials
     const candidatePaths: Array<{ path: string; source: AntigravityCredential["source"] }> = [
       { path: join(this.homeDir, ".antigravity", "oauth-token"), source: "local-antigravity" },
       { path: join(this.homeDir, ".antigravity", "token.json"), source: "local-antigravity" },
@@ -154,7 +78,12 @@ export class GoogleAntigravityBridge {
     ];
 
     for (const candidate of candidatePaths) {
-      const cred = parseTokenFile(candidate.path, candidate.source);
+      const cred = parseTokenFile(
+        candidate.path,
+        candidate.source,
+        this.cachedUserEmail,
+        this.cachedUserName,
+      );
       if (cred) return cred;
     }
 
@@ -190,7 +119,7 @@ export class GoogleAntigravityBridge {
       const expiresIn = typeof data.expires_in === "number" ? data.expires_in : 3600;
 
       if (newAccessToken) {
-        this.saveToken({
+        saveTokenFiles(this.homeDir, {
           accessToken: newAccessToken,
           refreshToken,
           expiresIn,
@@ -242,16 +171,16 @@ export class GoogleAntigravityBridge {
 
         if (errorParam || !code || queryState !== state) {
           res.writeHead(400, { "Content-Type": "text/html; charset=utf-8" });
-          res.end(this.renderAuthResultHtml(false, errorParam ?? "Authentication failed or state mismatch."));
+          res.end(renderAuthResultHtml(false, errorParam ?? "Authentication failed or state mismatch."));
           safeResolve({
-            ...this.unauthenticatedStatus("none"),
+            ...unauthenticatedStatus("none"),
             error: errorParam ?? "Authentication state mismatch",
           });
           return;
         }
 
         res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-        res.end(this.renderAuthResultHtml(true));
+        res.end(renderAuthResultHtml(true));
 
         try {
           const redirectUri = `http://127.0.0.1:${port}/oauth/callback`;
@@ -271,7 +200,7 @@ export class GoogleAntigravityBridge {
             const errText = await tokenResp.text();
             logger.warn(`[Antigravity] Token exchange failed: ${errText}`);
             safeResolve({
-              ...this.unauthenticatedStatus("none"),
+              ...unauthenticatedStatus("none"),
               error: `Token exchange failed: HTTP ${tokenResp.status}`,
             });
             return;
@@ -280,7 +209,7 @@ export class GoogleAntigravityBridge {
           const tokenData: unknown = await tokenResp.json();
           if (!isRecord(tokenData)) {
             safeResolve({
-              ...this.unauthenticatedStatus("none"),
+              ...unauthenticatedStatus("none"),
               error: "Invalid token response format",
             });
             return;
@@ -314,7 +243,7 @@ export class GoogleAntigravityBridge {
           this.cachedUserEmail = userEmail;
           this.cachedUserName = userName;
 
-          this.saveToken({
+          saveTokenFiles(this.homeDir, {
             accessToken,
             refreshToken,
             expiresIn,
@@ -327,7 +256,7 @@ export class GoogleAntigravityBridge {
         } catch (e) {
           logger.error(`[Antigravity] OAuth exchange error: ${e instanceof Error ? e.message : String(e)}`);
           safeResolve({
-            ...this.unauthenticatedStatus("none"),
+            ...unauthenticatedStatus("none"),
             error: e instanceof Error ? e.message : "Exchange failed",
           });
         }
@@ -336,7 +265,7 @@ export class GoogleAntigravityBridge {
       let port = 0;
       const timeoutId = setTimeout(() => {
         safeResolve({
-          ...this.unauthenticatedStatus("none"),
+          ...unauthenticatedStatus("none"),
           error: "Google authentication timed out. Please try again.",
         });
       }, 120_000);
@@ -376,7 +305,7 @@ export class GoogleAntigravityBridge {
 
       server.on("error", (err) => {
         safeResolve({
-          ...this.unauthenticatedStatus("none"),
+          ...unauthenticatedStatus("none"),
           error: `Loopback server error: ${err.message}`,
         });
       });
@@ -388,29 +317,13 @@ export class GoogleAntigravityBridge {
     this.cachedUserEmail = undefined;
     this.cachedUserName = undefined;
 
-    const filesToClear = [
-      join(this.homeDir, ".gemini", "jetski-standalone-oauth-token"),
-      join(this.homeDir, ".antigravity", "token.json"),
-      join(this.homeDir, ".antigravity", "oauth-token"),
-    ];
-
-    for (const filePath of filesToClear) {
-      if (existsSync(filePath)) {
-        try {
-          const backupPath = `${filePath}.bak`;
-          writeFileSync(backupPath, readFileSync(filePath));
-          unlinkSync(filePath);
-        } catch (e) {
-          logger.warn(`[Antigravity] Failed to backup/remove ${filePath} on logout: ${e instanceof Error ? e.message : String(e)}`);
-        }
-      }
-    }
-    return this.unauthenticatedStatus("none");
+    backupAndClearTokens(this.homeDir);
+    return unauthenticatedStatus("none");
   }
 
   public async getStatus(): Promise<AntigravityStatus> {
     const credentials = this.detectLocalCredentials();
-    if (!credentials) return this.unauthenticatedStatus();
+    if (!credentials) return unauthenticatedStatus();
 
     if (
       (credentials.source === "local-gemini" || credentials.source === "local-antigravity") &&
@@ -442,7 +355,7 @@ export class GoogleAntigravityBridge {
       );
       if (!response.ok) {
         return {
-          ...this.unauthenticatedStatus(credentials.source),
+          ...unauthenticatedStatus(credentials.source),
           quota: { tier: "Unavailable", lastUpdated: Date.now() },
           error: `HTTP ${response.status}`,
           userEmail: credentials.userEmail ?? this.cachedUserEmail,
@@ -473,7 +386,7 @@ export class GoogleAntigravityBridge {
       };
     } catch (error) {
       return {
-        ...this.unauthenticatedStatus(credentials.source),
+        ...unauthenticatedStatus(credentials.source),
         quota: { tier: "Offline", lastUpdated: Date.now() },
         error: error instanceof Error ? error.message : "network error",
         userEmail: credentials.userEmail ?? this.cachedUserEmail,
@@ -494,191 +407,6 @@ export class GoogleAntigravityBridge {
       logger.warn(`[Antigravity] Could not launch system browser for URL: ${url}`);
     }
   }
-
-  private saveToken(params: {
-    accessToken: string;
-    refreshToken?: string;
-    expiresIn: number;
-    email?: string;
-    name?: string;
-  }): void {
-    const payload = {
-      token: {
-        access_token: params.accessToken,
-        token_type: "Bearer",
-        refresh_token: params.refreshToken ?? "",
-        expiry: new Date(Date.now() + params.expiresIn * 1000).toISOString(),
-      },
-      auth_method: "consumer",
-      ...(params.email ? { email: params.email } : {}),
-      ...(params.name ? { name: params.name } : {}),
-    };
-
-    const targetDirs = [
-      join(this.homeDir, ".gemini"),
-      join(this.homeDir, ".antigravity"),
-    ];
-
-    for (const dir of targetDirs) {
-      if (!existsSync(dir)) {
-        try {
-          mkdirSync(dir, { recursive: true });
-        } catch {}
-      }
-    }
-
-    // Save to .gemini/jetski-standalone-oauth-token
-    try {
-      const geminiTokenFile = join(this.homeDir, ".gemini", "jetski-standalone-oauth-token");
-      writeFileSync(geminiTokenFile, JSON.stringify(payload, null, 2), { mode: 0o600 });
-    } catch (e) {
-      logger.warn(`[Antigravity] Failed saving .gemini token: ${e instanceof Error ? e.message : String(e)}`);
-    }
-
-    // Save to .antigravity/token.json and .antigravity/oauth-token
-    try {
-      const antigravityTokenFile = join(this.homeDir, ".antigravity", "token.json");
-      writeFileSync(antigravityTokenFile, JSON.stringify(payload, null, 2), { mode: 0o600 });
-      const antigravityOAuthFile = join(this.homeDir, ".antigravity", "oauth-token");
-      writeFileSync(antigravityOAuthFile, JSON.stringify(payload, null, 2), { mode: 0o600 });
-    } catch (e) {
-      logger.warn(`[Antigravity] Failed saving .antigravity token: ${e instanceof Error ? e.message : String(e)}`);
-    }
-  }
-
-  private renderAuthResultHtml(success: boolean, message?: string): string {
-    const title = success ? "Authentication Complete" : "Authentication Failed";
-    const desc = success
-      ? "You have successfully signed in with your Google account. You may safely close this browser window and return to Oorty."
-      : `Google authentication could not be completed: ${message ?? "Unknown error"}. You may close this window and try again.`;
-    const icon = success ? "✓" : "✕";
-    const iconBg = success ? "#FFF2EB" : "#FEE2E2";
-    const iconColor = success ? "#EC5E27" : "#DC2626";
-
-    return `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <title>Oorty - ${title}</title>
-  <style>
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background-color: #FDFBF7;
-      color: #181818;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 100vh;
-      margin: 0;
-    }
-    .card {
-      background: #ffffff;
-      border: 1px solid #e5e5e5;
-      border-radius: 16px;
-      padding: 36px 32px;
-      max-width: 440px;
-      text-align: center;
-      box-shadow: 0 4px 20px rgba(0,0,0,0.06);
-    }
-    .icon {
-      display: inline-block;
-      width: 52px;
-      height: 52px;
-      border-radius: 50%;
-      background: ${iconBg};
-      color: ${iconColor};
-      font-size: 26px;
-      line-height: 52px;
-      margin-bottom: 16px;
-    }
-    h2 {
-      margin: 0 0 10px;
-      font-size: 20px;
-      font-weight: 700;
-      color: #181818;
-    }
-    p {
-      margin: 0 0 20px;
-      font-size: 14px;
-      color: #666;
-      line-height: 1.5;
-    }
-    .tag {
-      display: inline-block;
-      padding: 6px 14px;
-      background: #FFF2EB;
-      border-radius: 20px;
-      font-size: 12px;
-      font-weight: 600;
-      color: #EC5E27;
-    }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <div class="icon">${icon}</div>
-    <h2>${title}</h2>
-    <p>${desc}</p>
-    <div class="tag">Google Antigravity &amp; Gemini</div>
-  </div>
-</body>
-</html>`;
-  }
-
-  private unauthenticatedStatus(source: AntigravityStatus["source"] = "none"): AntigravityStatus {
-    return {
-      authenticated: false,
-      source,
-      models: [],
-      quota: { tier: "Unauthenticated", lastUpdated: Date.now() },
-    };
-  }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isExpiringSoon(expiry?: string): boolean {
-  if (!expiry) return false;
-  const expiryTime = new Date(expiry).getTime();
-  if (Number.isNaN(expiryTime)) return false;
-  return expiryTime - Date.now() < 300_000;
-}
-
-function parseRateLimit(value: string | null): number | undefined {
-  if (!value) return undefined;
-  const parsed = Number.parseInt(value, 10);
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
-}
-
-function parseModels(value: unknown): AntigravityModelInfo[] {
-  if (!isRecord(value) || !Array.isArray(value.models)) return [];
-  return value.models.flatMap((entry) => {
-    if (!isRecord(entry)) return [];
-    const methods = Array.isArray(entry.supportedGenerationMethods)
-      ? entry.supportedGenerationMethods.filter(
-          (method): method is string => typeof method === "string",
-        )
-      : [];
-    if (!methods.includes("generateContent")) return [];
-    const name = typeof entry.name === "string" ? entry.name : "";
-    const id = name.replace(/^models\//u, "");
-    if (!id) return [];
-    return [
-      {
-        id,
-        name,
-        displayName:
-          typeof entry.displayName === "string" && entry.displayName ? entry.displayName : id,
-        description: typeof entry.description === "string" ? entry.description : "",
-        inputTokenLimit:
-          typeof entry.inputTokenLimit === "number" ? entry.inputTokenLimit : 1048576,
-        outputTokenLimit:
-          typeof entry.outputTokenLimit === "number" ? entry.outputTokenLimit : 8192,
-      },
-    ];
-  });
 }
 
 export function createGoogleAntigravityBridge(

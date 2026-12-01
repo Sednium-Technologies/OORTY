@@ -3,8 +3,15 @@ import {
   type ProjectMemoryFileSummary,
   type ProjectMemoryWorkspaceSummary,
 } from "./memory.js";
+import {
+  isAifMemoryFileName,
+  listAifMemoryFiles,
+  readAifHeaderSummary,
+} from "./aifMemoryPreview.js";
+import { createHash } from "node:crypto";
+import type { Dirent } from "node:fs";
 import { lstat, readdir, realpath } from "node:fs/promises";
-import { basename, isAbsolute, join, relative, sep } from "node:path";
+import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { readProjectMemoryFileFromStableHandle } from "#src/memory/projectMemoryStableRead.js";
 import { getOortyDataRootDir } from "#src/paths.js";
 
@@ -99,28 +106,53 @@ async function assertContainedProjectMemoryPath(
   }
 }
 
+const PROJECT_MEMORY_KIND_ORDER: Record<ProjectMemoryFileSummary["kind"], number> = {
+  index: 0,
+  aif: 1,
+  item: 2,
+};
+
 function compareProjectMemoryFiles(
   left: ProjectMemoryFileSummary,
   right: ProjectMemoryFileSummary,
 ): number {
-  if (left.kind !== right.kind) {
-    return left.kind === "index" ? -1 : 1;
+  const kindOrder = PROJECT_MEMORY_KIND_ORDER[left.kind] - PROJECT_MEMORY_KIND_ORDER[right.kind];
+  if (kindOrder !== 0) {
+    return kindOrder;
   }
   return left.name.localeCompare(right.name, "en");
 }
 
+function sanitizeProjectSlug(value: string): string {
+  const slug = value
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48);
+  return slug.length > 0 ? slug : "project";
+}
+
+function workspaceIdForPath(workspacePath: string): string {
+  const normalizedPath = resolve(workspacePath);
+  const keySource = process.platform === "win32" ? normalizedPath.toLowerCase() : normalizedPath;
+  const hash = createHash("sha256").update(keySource).digest("hex").slice(0, 16);
+  return `${sanitizeProjectSlug(basename(normalizedPath) || "project")}-${hash}`;
+}
+
 export function createMemoryService(): IMemoryService {
-  async function listProjectMemories(): Promise<ProjectMemoryWorkspaceSummary[]> {
+  async function listProjectMemories(params?: {
+    workspacePaths?: readonly string[];
+  }): Promise<ProjectMemoryWorkspaceSummary[]> {
     let projectsRoot: string;
-    let projectEntries;
+    let projectEntries: Dirent[] = [];
     try {
       projectsRoot = await requireProjectMemoriesRoot();
       projectEntries = await readdir(projectsRoot, { withFileTypes: true });
     } catch (error) {
-      if (isNotFoundError(error)) {
-        return [];
+      if (!isNotFoundError(error)) {
+        throw error;
       }
-      throw error;
+      projectsRoot = "";
     }
 
     const workspaces: ProjectMemoryWorkspaceSummary[] = [];
@@ -140,7 +172,6 @@ export function createMemoryService(): IMemoryService {
       try {
         memoryEntries = await readdir(memoryRoot, { withFileTypes: true });
       } catch (error) {
-        // 目录检查后 Memory Agent 仍可能删除目录；catalog 快照只跳过已消失的 workspace。
         if (isNotFoundError(error)) {
           continue;
         }
@@ -161,7 +192,6 @@ export function createMemoryService(): IMemoryService {
         try {
           fileMetadata = await lstat(filePath);
         } catch (error) {
-          // readdir 后事实文件可能被并发删除；它不再属于本次只读快照。
           if (isNotFoundError(error)) {
             continue;
           }
@@ -192,6 +222,40 @@ export function createMemoryService(): IMemoryService {
       });
     }
 
+    const workspacesById = new Map(workspaces.map((workspace) => [workspace.id, workspace]));
+    const seenWorkspacePaths = new Set<string>();
+    for (const rawWorkspacePath of params?.workspacePaths ?? []) {
+      const workspacePath = rawWorkspacePath.trim();
+      if (!workspacePath) continue;
+      const resolvedPath = resolve(workspacePath);
+      if (seenWorkspacePaths.has(resolvedPath)) continue;
+      seenWorkspacePaths.add(resolvedPath);
+
+      const aifFiles = await listAifMemoryFiles(resolvedPath);
+      if (aifFiles.length === 0) continue;
+
+      const workspaceId = workspaceIdForPath(resolvedPath);
+      const existing = workspacesById.get(workspaceId);
+      if (existing) {
+        existing.files.push(...aifFiles);
+        existing.files.sort(compareProjectMemoryFiles);
+        existing.updatedAt = Math.max(
+          existing.updatedAt,
+          ...aifFiles.map((file) => file.updatedAt),
+        );
+        continue;
+      }
+
+      const workspace: ProjectMemoryWorkspaceSummary = {
+        id: workspaceId,
+        label: resolveWorkspaceLabel(workspaceId),
+        updatedAt: Math.max(...aifFiles.map((file) => file.updatedAt)),
+        files: aifFiles.sort(compareProjectMemoryFiles),
+      };
+      workspaces.push(workspace);
+      workspacesById.set(workspaceId, workspace);
+    }
+
     workspaces.sort(
       (left, right) => right.updatedAt - left.updatedAt || left.id.localeCompare(right.id, "en"),
     );
@@ -201,7 +265,25 @@ export function createMemoryService(): IMemoryService {
   async function readProjectMemoryFile(params: {
     workspaceId: string;
     fileName: string;
+    workspacePaths?: readonly string[];
   }): Promise<{ content: string; updatedAt: number }> {
+    if (isValidPathSegment(params.workspaceId) && isAifMemoryFileName(params.fileName)) {
+      const baseName = params.fileName.startsWith(".oorty/")
+        ? params.fileName.slice(".oorty/".length)
+        : params.fileName;
+      if (!isValidPathSegment(baseName)) {
+        throw new Error("Invalid Project Memory path");
+      }
+      for (const rawWorkspacePath of params.workspacePaths ?? []) {
+        const workspaceRoot = resolve(rawWorkspacePath.trim());
+        if (!workspaceRoot || workspaceIdForPath(workspaceRoot) !== params.workspaceId) {
+          continue;
+        }
+        return readAifHeaderSummary({ workspaceRoot, fileName: params.fileName });
+      }
+      throw new Error("AIF memory file workspace not found");
+    }
+
     if (
       !isValidPathSegment(params.workspaceId) ||
       !isValidPathSegment(params.fileName) ||
@@ -216,7 +298,6 @@ export function createMemoryService(): IMemoryService {
     await requirePlainDirectory(workspaceRoot);
     await requirePlainDirectory(memoryRoot);
 
-    // 大小写不敏感文件系统会让请求名称命中不同大小写的磁盘文件，绕过 catalog 白名单。
     const filePath = await requireExactProjectMemoryFile(memoryRoot, params.fileName);
     return readProjectMemoryFileFromStableHandle({
       fileName: params.fileName,

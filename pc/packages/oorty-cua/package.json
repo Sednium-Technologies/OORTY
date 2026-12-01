@@ -1,6 +1,6 @@
 {
   "name": "@oorty/oorty-cua",
-  "version": "3.14.0",
+  "version": "3.15.0",
   "private": true,
   "description": "API-compatible placeholder package for Computer Use. This build ships without Computer Use: every runtime surface reports unavailable and fails closed.",
   "license": "Apache-2.0",

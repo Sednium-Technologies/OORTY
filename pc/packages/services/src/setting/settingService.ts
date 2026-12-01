@@ -183,9 +183,10 @@ async function readSettingsWithMeta(): Promise<ReadSettingsResult> {
   }
 }
 
-async function readSettings(): Promise<AppSettings> {
+export async function readSettings(): Promise<AppSettings> {
   return (await readSettingsWithMeta()).settings;
 }
+
 
 async function writeSettings(
   settings: AppSettings,

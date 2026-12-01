@@ -1,5 +1,5 @@
-const DEEP_LINK_SCHEMES = new Set(["oorty", "oorty"]);
-const DEEP_LINK_RE = /\b(?:oorty|oorty):(?:\/\/|\/)?[^\s"'<>]+/i;
+const DEEP_LINK_SCHEMES = new Set(["oorty", "zcode"]);
+const DEEP_LINK_RE = /\b(?:oorty|zcode):(?:\/\/|\/)?[^\s"'<>]+/i;
 
 function isDeepLinkProtocol(parsedUrl: URL): boolean {
   return DEEP_LINK_SCHEMES.has(parsedUrl.protocol.slice(0, -1).toLowerCase());

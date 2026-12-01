@@ -7,6 +7,7 @@ import {
   generateMobileDeviceFingerprint,
   playTaskNotificationSound,
   setStreamClientId,
+  type SurfaceMode,
   type Theme,
 } from "@oorty/ui";
 import "@oorty/ui/styles.css";
@@ -28,7 +29,12 @@ import {
   isConversationSharePath,
   resolveConversationShareCodeFromPath,
 } from "./share/conversationShareRoute.js";
-import type { IPlatformService, RemoteTarget, ServerRemoteInfo } from "@oorty/shared";
+import {
+  SEDNIUM_BRAND,
+  type IPlatformService,
+  type RemoteTarget,
+  type ServerRemoteInfo,
+} from "@oorty/shared";
 import { WEB_DEFAULT_THEME, resolveWebInitialTheme } from "./webThemeSeed.js";
 
 function resolveWebThemePreference(defaultTheme: Theme = WEB_DEFAULT_THEME): Theme {
@@ -66,8 +72,8 @@ function resolveWebThemePreference(defaultTheme: Theme = WEB_DEFAULT_THEME): The
   document.documentElement.classList.toggle("theme-zai-dark", appliedTheme === "zai-dark");
 }
 
-async function resolveFeedbackUrl(): Promise<string | undefined> {
-  return (await resolveWebHelpConfig()).feedback_url;
+async function resolveFeedbackUrl(): Promise<string> {
+  return (await resolveWebHelpConfig()).feedback_url ?? SEDNIUM_BRAND.githubIssuesUrl;
 }
 
 const root = createRoot(document.getElementById("root")!);
@@ -80,11 +86,16 @@ const webAuthService = createWebAuthService();
 
 interface WebBootstrapResult {
   wsUrl: string;
+  surfaceMode: SurfaceMode;
   initialWorkspaceAbsPath?: string;
   initialWorkspaceIdentity?: string;
   initialTaskId?: string;
   restoreSession?: boolean;
   allowOpenWorkspace?: boolean;
+}
+
+function resolveSurfaceMode(params: URLSearchParams): SurfaceMode {
+  return params.get("surface") === "mobile-remote" ? "mobile-remote" : "desktop";
 }
 
 function isWebOAuthCallback(params: URLSearchParams): boolean {
@@ -236,17 +247,12 @@ function createWebPlatform(): IPlatformService {
     },
     openFeedback: async () => {
       const feedbackUrl = await resolveFeedbackUrl();
-      if (!feedbackUrl) {
-        return;
-      }
       window.open(feedbackUrl, "_blank", "noopener,noreferrer");
     },
     openCommunity: async () => {
       const locale = document.documentElement.lang === "en-US" ? "en-US" : "zh-CN";
-      const communityUrl = await resolveWebCommunityUrl(locale);
-      if (!communityUrl) {
-        return;
-      }
+      const communityUrl =
+        (await resolveWebCommunityUrl(locale)) ?? SEDNIUM_BRAND.githubDiscussionsUrl;
       window.open(communityUrl, "_blank", "noopener,noreferrer");
     },
     canOpenCommunity: async (locale) => {
@@ -358,13 +364,14 @@ function resolveDefaultWsOrigin(): string {
 
 async function resolveWebBootstrap(): Promise<WebBootstrapResult> {
   const params = new URLSearchParams(window.location.search);
+  const surfaceMode = resolveSurfaceMode(params);
   const remoteId = params.get("remote");
   const wsUrl = remoteId
     ? `${resolveDefaultWsOrigin()}/ws/remote/${remoteId}`
     : `${resolveDefaultWsOrigin()}/ws`;
 
   if (remoteId) {
-    return { wsUrl };
+    return { wsUrl, surfaceMode };
   }
 
   try {
@@ -372,19 +379,20 @@ async function resolveWebBootstrap(): Promise<WebBootstrapResult> {
       cache: "no-store",
     });
     if (!response.ok) {
-      return { wsUrl };
+      return { wsUrl, surfaceMode };
     }
     const serverInfo = (await response.json()) as Partial<ServerRemoteInfo>;
     const workspace = Array.isArray(serverInfo.workspaces) ? serverInfo.workspaces[0] : undefined;
     return {
       wsUrl,
+      surfaceMode,
       ...(workspace?.path ? { initialWorkspaceAbsPath: workspace.path } : {}),
       ...(workspace?.workspaceIdentity
         ? { initialWorkspaceIdentity: workspace.workspaceIdentity }
         : {}),
     };
   } catch {
-    return { wsUrl };
+    return { wsUrl, surfaceMode };
   }
 }
 
@@ -458,6 +466,7 @@ async function bootstrapWebApp() {
           <Root
             services={services}
             platform={platform}
+            surfaceMode={bootstrap.surfaceMode}
             initialWorkspaceAbsPath={bootstrap.initialWorkspaceAbsPath}
             initialWorkspaceIdentity={bootstrap.initialWorkspaceIdentity}
             initialTaskId={bootstrap.initialTaskId}

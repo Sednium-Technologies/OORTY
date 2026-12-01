@@ -5,26 +5,64 @@ import { createOortyMigrationLanController } from "./oortyMigrationLanController
 test("remote chat list and prompt use the PC task owner and return bounded messages", async () => {
   const sent: unknown[] = [];
   const prompts: Array<Record<string, unknown>> = [];
+  const createRequests: Array<Record<string, unknown>> = [];
   const listRequests: Array<Record<string, unknown>> = [];
   const snapshotRequests: Array<Record<string, unknown>> = [];
   const taskService = {
+    createTask: async (params: Record<string, unknown>) => {
+      createRequests.push(params);
+      return {
+        taskId: "task-2",
+        traceId: "trace-2",
+        title: "New task",
+        workspacePath: "/workspace",
+        createdAt: 3,
+        updatedAt: 3,
+        mode: "edit" as const,
+      };
+    },
     listTasks: async (params: Record<string, unknown>) => {
       listRequests.push(params);
-      return [{ taskId: "task-1", title: "Remote task", updatedAt: 2, status: "idle" }];
+      return [
+        {
+          taskId: "task-1",
+          traceId: "trace-1",
+          title: "Remote task",
+          workspacePath: "/workspace",
+          createdAt: 1,
+          updatedAt: 2,
+          mode: "edit" as const,
+        },
+      ];
     },
     getTaskSnapshot: async (params: Record<string, unknown>) => {
       snapshotRequests.push(params);
       return {
-        meta: { taskId: "task-1", title: "Remote task", updatedAt: 2 },
+        meta: {
+          taskId: "task-1",
+          traceId: "trace-1",
+          title: "Remote task",
+          workspacePath: "/workspace",
+          createdAt: 1,
+          updatedAt: 2,
+          mode: "edit" as const,
+        },
         messages: [
-          { id: "m1", role: "user", content: "Hello", timestamp: 1, tools: [{ secret: "hidden" }] },
-          { id: "m2", role: "assistant", content: "Hi", timestamp: 2, thought: "private" },
+          {
+            id: "m1",
+            role: "user" as const,
+            content: "Hello",
+            timestamp: 1,
+            tools: [{ input: { secret: "hidden" } }],
+          },
+          { id: "m2", role: "assistant" as const, content: "Hi", timestamp: 2, thought: "private" },
         ],
       };
     },
     sendPrompt: async (params: Record<string, unknown>) => {
       prompts.push(params);
     },
+    stopGeneration: async () => undefined,
   };
   const controller = createOortyMigrationLanController({
     sourceDeviceId: "pc",
@@ -50,6 +88,7 @@ test("remote chat list and prompt use the PC task owner and return bounded messa
     { type: "remote-chat-prompt", taskId: "task-1", content: "Continue" },
     client,
   );
+  await controller.handler({ type: "remote-chat-create" }, client);
 
   assert.equal(
     sent[0] && typeof sent[0] === "object" && "type" in sent[0] ? sent[0].type : "",
@@ -71,6 +110,13 @@ test("remote chat list and prompt use the PC task owner and return bounded messa
     byteBudget: 256 * 1024,
     toolLimit: 0,
   });
+  assert.deepEqual(createRequests[0], {
+    workspacePath: "/workspace",
+    workspaceIdentity: undefined,
+  });
+  const created = sent[3] as { type: string; taskId: string };
+  assert.equal(created.type, "remote-chat-created");
+  assert.equal(created.taskId, "task-2");
   const snapshot = sent[1] as { snapshot: { messages: Array<Record<string, unknown>> } };
   assert.equal(snapshot.snapshot.messages.length, 2);
   assert.equal(JSON.stringify(snapshot).includes("hidden"), false);

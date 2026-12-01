@@ -12,7 +12,9 @@ import {
 import { getAppConfigDir as resolveAppConfigDir } from "./paths.js";
 import {
   buildLocalMediaPreviewUrl,
+  buildCompanionPromptContribution,
   isProviderProvisioningAccountCredentialKey,
+  sanitizeOortyRuntimeEnvInPlace,
   type ProviderProvisioningTrigger,
 } from "@oorty/shared";
 
@@ -80,6 +82,8 @@ export {
   getFeedbackLogArchiveDir,
   getGitCheckpointIndexRootDir,
   copyDataDirectory,
+  copyZcodeDataDir,
+  resolveOrMigrateOortyDataRootDir,
   validateDataBaseDirTarget,
   OORTY_WINDOWS_APP_INSTALL_DIR_ENV,
 } from "./paths.js";
@@ -442,7 +446,11 @@ import type {
   RuntimeProcessLifecycleReporter,
   RuntimeTaskReporter,
 } from "#src/process/runtimeProcessLifecycle.js";
-import { initializeRuntimeProcessEnv } from "./runtime-tools/runtimeCommandEnv.js";
+import {
+  buildRuntimeProcessEnvPatch,
+  initializeRuntimeProcessEnv,
+} from "./runtime-tools/runtimeCommandEnv.js";
+import { refreshCachedLoginShellEnvSnapshotInBackground } from "./runtime-tools/runtimeLoginShellEnvCapture.js";
 import {
   buildAgentEndpointOriginEnv,
   buildAgentRuntimeEnv,
@@ -1390,6 +1398,18 @@ export function createLocalServices(options: {
   // 这里在所有本地服务启动前统一修正运行时环境，并顺带把内置 rg 注入 PATH，
   // 让 Oorty Agent、终端、认证 runtime 共用同一套命令解析结果。
   initializeRuntimeProcessEnv(options?.runtimeProcessEnvPatch);
+  if (!options?.runtimeProcessEnvPatch) {
+    // 未注入 runtimeProcessEnvPatch 时，initializeRuntimeProcessEnv 已同步命中本地缓存；
+    // 这里异步等待后台 1500ms 刷新结果并回补 process.env，不阻塞本地服务启动。
+    void refreshCachedLoginShellEnvSnapshotInBackground().then((snapshot) => {
+      if (!snapshot) {
+        return;
+      }
+      const refreshedPatch = buildRuntimeProcessEnvPatch(process.env, snapshot);
+      sanitizeOortyRuntimeEnvInPlace(process.env);
+      Object.assign(process.env, refreshedPatch);
+    });
+  }
 
   const desktopContextPromptEnabledRaw =
     process.env[OORTY_DESKTOP_CONTEXT_PROMPT_ENABLED_ENV]?.trim();
@@ -2276,7 +2296,14 @@ export function createLocalServices(options: {
               nativeSearchEnhancementsEnabled: settings.nativeSearchEnhancementsEnabled !== false,
               memoryEnabled: settings.memoryEnabled === true,
               modelContextBudgetStrategy,
-              ...(settings.customSystemPrompt ? { systemPrompt: settings.customSystemPrompt } : {}),
+              ...(() => {
+                const systemOnePrompt = buildCompanionPromptContribution(
+                  settings.systemOne,
+                  settings.pocketServer,
+                );
+                const effectiveSystemPrompt = [settings.customSystemPrompt, systemOnePrompt].filter(Boolean).join("");
+                return effectiveSystemPrompt ? { systemPrompt: effectiveSystemPrompt } : {};
+              })(),
               // user-execution 只消费 Shell；共享默认策略是统一 result schema 的兼容占位，
               // 不会覆盖 runtime-materialization 阶段已经固定的 strategy。
               ...(scope === "user-execution" && settings.integratedTerminalShell
@@ -2846,3 +2873,5 @@ export async function disposeServiceResourcesAndWait(services: ServiceCollection
     ?.disposeAndWait()
     .catch(() => {});
 }
+
+export * from "./ort/index.js";

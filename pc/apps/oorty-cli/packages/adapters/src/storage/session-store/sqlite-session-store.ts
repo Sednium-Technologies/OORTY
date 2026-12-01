@@ -899,6 +899,17 @@ export class SqliteSessionStore
     return localSettingsRepository.saveProjectPermissionMode(this.db, input);
   }
 
+  getProjectOrchestratorConfig(projectID: ProjectId): import("@oorty/shared").OrchestratorConfig | null {
+    return localSettingsRepository.getProjectOrchestratorConfig(this.db, projectID);
+  }
+
+  saveProjectOrchestratorConfig(input: {
+    config: import("@oorty/shared").OrchestratorConfig;
+    projectID: ProjectId;
+  }): import("@oorty/shared").OrchestratorConfig {
+    return localSettingsRepository.saveProjectOrchestratorConfig(this.db, input);
+  }
+
   async setRevert(input: {
     sessionID: SessionId;
     revert: SessionRevert;

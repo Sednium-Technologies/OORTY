@@ -1,5 +1,6 @@
 /* eslint-disable max-lines */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { SurfaceMode } from "@/root/types.js";
 import { createUuid } from "@oorty/shared";
 import type { EmbeddedBrowserOpenUrlRequest, IPlatformService } from "@oorty/shared";
 import type { CodeViewerSource } from "@/lib/codeViewer.js";
@@ -136,6 +137,7 @@ export function useAppPanels(options: {
   /** 草稿态与正式任务共用稳定 id，作为侧栏对话隔离边界。 */
   sidePaneOwnerId: string | null;
   isDesktop?: boolean;
+  surfaceMode?: SurfaceMode;
   /**
    * 展示语义：视图当前是否呈现给用户（设置页覆盖时为 false）。
    * 本 hook 刻意不消费它——Browser View 事件是 main 侧权威转发，订阅不能受可见性影响，
@@ -167,6 +169,7 @@ export function useAppPanels(options: {
     activeTaskId,
     sidePaneOwnerId,
     isDesktop,
+    surfaceMode,
     supportsEmbeddedBrowser: explicitSupportsEmbeddedBrowser,
     defaultWhiteboardNamePrefix,
     platform,
@@ -202,7 +205,7 @@ export function useAppPanels(options: {
   // 交互说明：侧栏显隐按钮放在 App 外层，而不是 Sidebar 内部。
   // 这样即使侧栏被隐藏，入口也仍然留在左上角，不会出现"收起后没有地方再展开"的问题；
   // 同时这里统一处理 macOS 红绿灯安全区，避免按钮和系统窗口控件重叠。
-  const [isSidebarVisible, setIsSidebarVisible] = useState(true);
+  const [isSidebarVisible, setIsSidebarVisible] = useState(surfaceMode !== "mobile-remote");
   const [browserNavigationRequest, setBrowserNavigationRequest] =
     useState<BrowserNavigationRequest | null>(null);
   const [allRecentClosedSidePaneTabs, setAllRecentClosedSidePaneTabs] = useState<

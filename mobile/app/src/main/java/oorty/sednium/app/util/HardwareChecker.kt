@@ -108,7 +108,8 @@ object HardwareChecker {
         val lower = modelName.lowercase()
         val isLarge = lower.contains("14b") || lower.contains("27b") || lower.contains("32b") || lower.contains("70b") || lower.contains("72b")
         val isMedium = lower.contains("7b") || lower.contains("8b") || lower.contains("9b")
-        val isSmall = lower.contains("0.5b") || lower.contains("1b") || lower.contains("1.5b") || lower.contains("2b") || lower.contains("3b") || lower.contains("mini")
+        val isUltraCompact = lower.contains("0.5b")
+        val isSmall = lower.contains("1b") || lower.contains("1.5b") || lower.contains("2b") || lower.contains("3b") || lower.contains("mini")
 
         return when {
             isLarge -> {
@@ -118,8 +119,11 @@ object HardwareChecker {
                 if (totalRamMb <= 6144) ModelSuitability.NOT_ABLE_TO_RUN
                 else ModelSuitability.MAY_OVERHEAT
             }
+            isUltraCompact -> {
+                if (totalRamMb >= 2048) ModelSuitability.RECOMMENDED else ModelSuitability.MAY_OVERHEAT
+            }
             isSmall -> {
-                ModelSuitability.RECOMMENDED
+                if (totalRamMb <= 4096) ModelSuitability.MAY_OVERHEAT else ModelSuitability.RECOMMENDED
             }
             else -> {
                 if (totalRamMb >= 8192) ModelSuitability.RECOMMENDED else ModelSuitability.MAY_OVERHEAT

@@ -155,11 +155,11 @@ export function AddMarketplaceSourceDialog({
             </button>
             <button
               type="button"
-              onClick={() => setSource("https://github.com/google-gemini/antigravity")}
+              onClick={() => setSource("https://github.com/Sednium-Technologies")}
               className="inline-flex items-center gap-1 rounded-md border border-border bg-surface px-2 py-1 text-xs text-foreground transition-colors hover:border-[#EC5E27]/50 hover:bg-surface-hover"
             >
               <Sparkles className="size-3 text-[#EC5E27]" />
-              <span>Antigravity Skills</span>
+              <span>Community Skills</span>
             </button>
             <button
               type="button"

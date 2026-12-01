@@ -210,6 +210,9 @@ import { OortyLANSyncServer } from "./sync/lanServer.js";
 import { createDesktopMigrationBridge } from "./sync/desktopMigrationBridge.js";
 import { createOortyMigrationLanController } from "./sync/oortyMigrationLanController.js";
 import { registerAntigravityIpcHandlers } from "./antigravity/antigravityIpc.js";
+import { registerCliAgentIpcHandlers } from "./cli-agents/cliAgentIpc.js";
+import { registerCliIpcHandlers } from "./cli/cliIpc.js";
+import { OpenCodeBridge } from "./cli/openCodeBridge.js";
 import {
   configureDesktopStabilityTelemetry,
   getStabilityLifecycleScene,
@@ -2194,7 +2197,7 @@ app.whenReady().then(async () => {
     listSSHConfigAliases,
   });
 
-  // Register Oorty Native Services: GGUF Supervisor, LAN QR Sync, and Antigravity Bridge
+  // Register Oorty Native Services: GGUF Supervisor and LAN QR Sync
   registerGGUFIpcHandlers();
   const resolveOortySyncRoute = (windowId: number) => {
     const publishedPaths = [...(windowWorkspaceMap.get(windowId) ?? [])].filter(Boolean);
@@ -2213,6 +2216,8 @@ app.whenReady().then(async () => {
     },
     getConnectionSecurity: (connectionId) =>
       OortyLANSyncServer.getInstance().getConnectionSecurity(connectionId),
+    broadcastToPairedClients: (payload) =>
+      OortyLANSyncServer.getInstance().broadcastToPairedClients(payload),
   });
   OortyLANSyncServer.getInstance().onMessage(migrationController.handler);
   app.on("before-quit", () => {
@@ -2221,6 +2226,14 @@ app.whenReady().then(async () => {
   });
   registerLANSyncIpcHandlers({ resolveRoute: resolveOortySyncRoute });
   registerAntigravityIpcHandlers();
+  registerCliAgentIpcHandlers();
+  registerCliIpcHandlers();
+
+  // Ensure OpenCodeBridge is started to translate OpenAI chat completions to OpenCode
+  void OpenCodeBridge.getInstance().start({ bridgePort: 4097, opencodePort: 4096 });
+  app.on("before-quit", () => {
+    void OpenCodeBridge.getInstance().stop();
+  });
 
   // 等待 ARMS 完成 init（含渲染进程注入监听），避免首窗 dom-ready 早于 SDK 注册导致无上报
   await armsInitPromise;

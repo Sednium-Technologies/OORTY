@@ -8,6 +8,7 @@ export {
   useAssistantCodeCommentFeatureEnabled,
 } from "./AssistantCodeCommentFeatureProvider.js";
 export { Root } from "./Root.js";
+export type { RootProps, SurfaceMode } from "./root/types.js";
 export { UpdateStatusWindowRoot } from "./UpdateStatusWindowRoot.js";
 export { ConfirmDialogHost } from "./ConfirmDialog.js";
 export { Terminal } from "./Terminal.js";
@@ -110,3 +111,11 @@ export { generateMobileDeviceFingerprint, setStreamClientId } from "./lib/stream
 export { GlobalDatabaseStartupLoading } from "./root/GlobalDatabaseStartupLoading.js";
 
 export { LocalTtftObserver, setLocalTtftObserver } from "@/v4/telemetry/localTtftObserver.js";
+export * from "./ort/index.js";
+export { AifInspectorModal } from "./components/aif/AifInspectorModal.js";
+export {
+  NyxSkeletalUnmaskLoader,
+  type NyxSkeletalUnmaskLoaderProps,
+} from "./components/nyx/NyxSkeletalUnmaskLoader.js";
+export { AgentLinkerButtonGroup } from "./AgentLinkerButtonGroup.js";
+

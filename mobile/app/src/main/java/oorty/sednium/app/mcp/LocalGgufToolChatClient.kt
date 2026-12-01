@@ -9,7 +9,8 @@ class LocalGgufToolChatClient(
     private val llamaHelper: LlamaHelper,
     private val systemInstruction: String = "",
     private val temperature: Float = 0.7f,
-    private val maxTokens: Int = 2048
+    private val maxTokens: Int = 2048,
+    private val needleEngine: oorty.sednium.app.pocket.NeedleToolEngine? = null
 ) : ToolCallingChatClient {
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -64,7 +65,15 @@ class LocalGgufToolChatClient(
 
         val responseText = responseBuilder.toString().trim()
 
-        // Inspect for tool invocation JSON
+        // Inspect for tool invocation via Needle or JSON parsing
+        val needleCalls = needleEngine?.parseToolCalls(responseText, tools)
+        if (!needleCalls.isNullOrEmpty()) {
+            return LlmTurnResult.ToolCalls(
+                calls = needleCalls,
+                assistantPreface = "Executing tool ${needleCalls.first().qualifiedName}..."
+            )
+        }
+
         val toolCall = parseToolCallJson(responseText, tools)
         return if (toolCall != null) {
             LlmTurnResult.ToolCalls(

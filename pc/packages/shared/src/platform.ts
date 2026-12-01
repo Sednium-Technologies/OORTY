@@ -28,11 +28,36 @@ import type {
 import type { BrowserViewportSize } from "./browser-use/command-metadata.js";
 import type {
   PostUpdateReleaseNotesPayload,
+  ReleaseUpdateConfig,
+  RuntimeBinaryStatus,
+  RuntimeEngineKind,
+  RuntimeInstallReceipt,
   UpdateCheckResultPayload,
   UpdateStatePayload,
 } from "./update.js";
+import type { NyxDiffusionFrame, NyxGenerateRequest } from "./nyx.js";
+import type { RosetteChatRequest, RosetteGatewayConfig, RosetteReply } from "./rosette.js";
+import type {
+  Harness2ExecutionResult,
+  Harness2RunOptions,
+  HarnessExperienceRecord,
+  HarnessTaskSpec,
+  ProbeReceipt,
+  ProposalCandidate,
+} from "./harness2.js";
+import type {
+  AifAppendNoteRequest,
+  AifDecryptedBlock,
+  AifInspectResult,
+  AifSearchMatch,
+} from "./aif.js";
 export type {
   PostUpdateReleaseNotesPayload,
+  ReleaseUpdateChannel,
+  ReleaseUpdateConfig,
+  RuntimeBinaryStatus,
+  RuntimeEngineKind,
+  RuntimeInstallReceipt,
   UpdateCheckResultPayload,
   UpdateStatePayload,
 } from "./update.js";
@@ -62,6 +87,23 @@ export interface OortyAntigravityStatus {
   userName?: string;
 }
 
+export interface CliAgentInfo {
+  id: string;
+  displayName: string;
+  binaryPath: string | null;
+  version: string | null;
+  installed: boolean;
+  status: "idle" | "running";
+}
+
+export interface CliAgentModelDefinition {
+  agentId: string;
+  modelId: string;
+  displayName: string;
+  contextWindow?: number;
+  maxOutputTokens?: number;
+}
+
 export interface OortyGGUFStatus {
   running: boolean;
   port: number | null;
@@ -70,6 +112,8 @@ export interface OortyGGUFStatus {
   modelName: string | null;
   gpuLayers: number;
   contextSize: number;
+  mmprojPath?: string | null;
+  isVisionReady?: boolean;
   error?: string;
 }
 
@@ -78,6 +122,32 @@ export interface OortyGGUFLaunchOptions {
   port?: number;
   contextSize?: number;
   gpuLayers?: number;
+  mmprojPath?: string;
+}
+
+export interface OortyHardwareProfile {
+  cpuCores: number;
+  totalRamGb: number;
+  gpuVendor: "nvidia" | "amd" | "intel" | "apple" | "cpu";
+  vulkanAvailable: boolean;
+  cudaAvailable: boolean;
+  recommendedGpuLayers: number;
+  recommendedThreads: number;
+}
+
+export interface OortyModelCapabilities {
+  vision: boolean;
+  toolCalling: boolean;
+  contextLength?: number;
+  architecture?: string;
+}
+
+export interface OortyLANSyncRelayStatus {
+  configured: boolean;
+  connected: boolean;
+  url: string | null;
+  roomId: string | null;
+  error?: string;
 }
 
 export interface OortyLANSyncStatus {
@@ -88,6 +158,59 @@ export interface OortyLANSyncStatus {
   connectedClients: number;
   expiresAt: number | null;
   pairingCode: string | null;
+  relay?: OortyLANSyncRelayStatus;
+}
+
+export interface RemoteGatewayConfig {
+  port?: number;
+  distDir?: string;
+  workspaceRoot?: string;
+  upstreamWsUrl?: string;
+  pairingSecret?: string;
+  aifHomeDir?: string;
+  authToken?: string;
+}
+
+export interface RemoteGatewayStatus {
+  active: boolean;
+  port: number;
+  localIp: string;
+  qrPayload: string;
+  connectedClients: number;
+  pairingCode: string | null;
+  pairingSecret?: string | null;
+  authToken?: string | null;
+  distDir?: string | null;
+  workspaceRoot?: string | null;
+  upstreamWsUrl?: string | null;
+}
+
+export type TunnelTransportMode = "quick_tunnel" | "user_sync_relay" | "lan_direct";
+export type QuickTunnelProvider = "cloudflared" | "bore";
+
+export interface TunnelStartRequest {
+  mode: TunnelTransportMode;
+  localPort: number;
+  quickProvider?: QuickTunnelProvider;
+  boreServer?: string;
+  userRelayUrl?: string;
+  relayRoomId?: string;
+  relayToken?: string;
+  lanHost?: string;
+  pairingSecret?: string;
+  gatewayAuthToken?: string;
+}
+
+export interface TunnelStatus {
+  active: boolean;
+  mode?: TunnelTransportMode;
+  provider?: QuickTunnelProvider;
+  publicUrl?: string;
+  localPort?: number;
+  relayRoomId?: string;
+  pairingUrl?: string;
+  binaryPath?: string;
+  lastError?: string;
 }
 
 export interface OortyNativePlatform {
@@ -95,14 +218,83 @@ export interface OortyNativePlatform {
   loginAntigravityWithGoogle(clientId?: string): Promise<OortyAntigravityStatus>;
   logoutAntigravity(): Promise<OortyAntigravityStatus>;
   setAntigravityApiKey(apiKey: string): Promise<OortyAntigravityStatus>;
+  listCliAgents?(): Promise<CliAgentInfo[]>;
+  startCliAgent?(
+    agentId: string,
+    args?: string[],
+  ): Promise<{ success: boolean; pid?: number; error?: string }>;
+  stopCliAgent?(agentId: string): Promise<{ success: boolean; error?: string }>;
+  getCliAgentModels?(): Promise<CliAgentModelDefinition[]>;
   getGGUFStatus(): Promise<OortyGGUFStatus>;
   selectGGUFModel(): Promise<string | null>;
+  selectMmproj(): Promise<string | null>;
+  getHardwareProfile(): Promise<OortyHardwareProfile>;
+  inspectModel(modelPath: string, mmprojPath?: string): Promise<OortyModelCapabilities>;
   startGGUFServer(options: OortyGGUFLaunchOptions): Promise<OortyGGUFStatus>;
   stopGGUFServer(): Promise<OortyGGUFStatus>;
   getLANSyncStatus(): Promise<OortyLANSyncStatus>;
-  startLANSync(port?: number): Promise<OortyLANSyncStatus>;
+  startLANSync(
+    port?: number,
+    workspacePath?: string,
+    workspaceIdentity?: string,
+  ): Promise<OortyLANSyncStatus>;
   stopLANSync(): Promise<OortyLANSyncStatus>;
-  refreshLANSync(): Promise<OortyLANSyncStatus>;
+  refreshLANSync(
+    workspacePath?: string,
+    workspaceIdentity?: string,
+  ): Promise<OortyLANSyncStatus>;
+  setLANSyncRelayUrl?(url: string | null): Promise<OortyLANSyncStatus>;
+  startRemoteGateway?(config?: RemoteGatewayConfig): Promise<RemoteGatewayStatus>;
+  stopRemoteGateway?(): Promise<RemoteGatewayStatus>;
+  getRemoteGatewayStatus?(): Promise<RemoteGatewayStatus>;
+  startRemoteTunnel?(request: TunnelStartRequest): Promise<TunnelStatus>;
+  stopRemoteTunnel?(): Promise<TunnelStatus>;
+  getReleaseUpdateConfig?(): Promise<ReleaseUpdateConfig>;
+  setReleaseUpdateConfig?(config: ReleaseUpdateConfig): Promise<ReleaseUpdateConfig>;
+  listRuntimeStatuses?(): Promise<RuntimeBinaryStatus[]>;
+  installRuntimeBinary?(
+    engine: RuntimeEngineKind,
+    version?: string,
+  ): Promise<RuntimeInstallReceipt>;
+  rollbackRuntimeBinary?(engine: RuntimeEngineKind): Promise<RuntimeBinaryStatus>;
+  generateNyxImage?(
+    request: NyxGenerateRequest,
+    onFrame?: (frame: NyxDiffusionFrame) => void,
+  ): Promise<NyxDiffusionFrame>;
+  nyxGenerateImage?(
+    request: NyxGenerateRequest,
+    onFrame?: (frame: NyxDiffusionFrame) => void,
+  ): Promise<NyxDiffusionFrame>;
+  nyxDetectModel?(modelPath: string): Promise<{
+    variant: import("./nyx.js").NyxModelVariant;
+    width: number;
+    height: number;
+  }>;
+  rosetteChat?(config: RosetteGatewayConfig, request: RosetteChatRequest): Promise<RosetteReply>;
+  aifInspect?(path: string): Promise<AifInspectResult>;
+  aifReadBlock?(path: string, blockId: string): Promise<AifDecryptedBlock>;
+  aifAppendNote?(request: AifAppendNoteRequest): Promise<AifInspectResult>;
+  aifSearch?(path: string, query: string): Promise<AifSearchMatch[]>;
+  inspectAifFile?(path: string): Promise<AifInspectResult>;
+  harness2Recall?(
+    workspace: string,
+    query: string,
+    topK?: number,
+  ): Promise<HarnessExperienceRecord[]>;
+  harness2Probe?(
+    workspace: string,
+    candidate: ProposalCandidate,
+    timeoutMs?: number,
+  ): Promise<ProbeReceipt[]>;
+  harness2Commit?(
+    workspace: string,
+    record: HarnessExperienceRecord,
+  ): Promise<AifInspectResult>;
+  runHarness2?(
+    spec: HarnessTaskSpec,
+    options?: Harness2RunOptions,
+  ): Promise<Harness2ExecutionResult>;
+  executeHarness2Task?(spec: HarnessTaskSpec): Promise<HarnessExperienceRecord>;
 }
 
 export interface TaskNotificationPayload {
@@ -758,7 +950,7 @@ export interface IPlatformService {
    */
   onPaymentCallback(callback: (url: string) => void): () => void;
 
-  /** 注册 `zcode://share/import?code=...` 导入意图。 */
+  /** 注册 `oorty://share/import?code=...` 导入意图（静默兼容 `zcode://`）。 */
   onShareImport?(callback: (payload: { shareCode: string }) => void): () => void;
 
   /** 通知 main process renderer 已就绪，触发缓存的冷启动 deep link 转发 */
@@ -909,7 +1101,7 @@ export interface IPlatformService {
   /** 注册用户点击系统通知后跳转到对应任务的回调，返回 disposer */
   onTaskNotificationClick(handler: (taskId: string) => void): () => void;
 
-  /** 导出日志：打包 ~/.zcode/v2 及外部 agent 日志为 zip 并在系统文件浏览器中显示 */
+  /** 导出日志：打包 ~/.oorty/v2 及外部 agent 日志为 zip 并在系统文件浏览器中显示 */
   exportLogs(): Promise<{ success: boolean; path?: string; error?: string }>;
 
   /** 截取当前窗口，用于错误反馈携带现场画面；Web fallback 可返回 null */
@@ -1021,6 +1213,9 @@ export interface IPlatformService {
 
   /** 用户确认重启安装更新 */
   quitAndInstallUpdate(): Promise<void>;
+
+  /** 主动检查应用更新 */
+  checkForUpdates?(): Promise<UpdateCheckResultPayload>;
 
   /** 获取系统中已安装的编辑器/终端列表（含图标） */
   getInstalledEditors(): Promise<EditorInfo[]>;

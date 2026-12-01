@@ -3,6 +3,7 @@ import { Cpu } from "lucide-react";
 import { Button } from "@/components/ui/button.js";
 import { ControlHintTooltip } from "@/ControlHintTooltip.js";
 import { WorkspaceEditorButtonGroup } from "@/WorkspaceEditorButtonGroup.js";
+import { AgentLinkerButtonGroup } from "@/AgentLinkerButtonGroup.js";
 import { WorkspaceSidePaneToggleButton } from "@/WorkspaceSidePaneToggleButton.js";
 import { WorkspaceTerminalToggleButton } from "@/WorkspaceTerminalToggleButton.js";
 import { cn } from "@/components/lib/utils.js";
@@ -66,13 +67,16 @@ export function WorkspaceHeaderActionSection({
       )}
 
       {variant === "task" ? (
-        <WorkspaceEditorButtonGroup
-          disabledReason={readOnlyReason}
-          workspaceAbsPath={workspaceAbsPath}
-          workspaceIdentity={workspaceIdentity}
-          remoteTarget={remoteTarget}
-          onSelectedEditorChange={onSelectedEditorChange}
-        />
+        <>
+          <WorkspaceEditorButtonGroup
+            disabledReason={readOnlyReason}
+            workspaceAbsPath={workspaceAbsPath}
+            workspaceIdentity={workspaceIdentity}
+            remoteTarget={remoteTarget}
+            onSelectedEditorChange={onSelectedEditorChange}
+          />
+          <AgentLinkerButtonGroup />
+        </>
       ) : null}
       {activeTaskId && user && isDesktop !== false ? (
         <ConversationShareMenu

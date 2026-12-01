@@ -1,21 +1,57 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Project specific ProGuard rules for Oorty Sednium
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Preserve line numbers and source files for meaningful crash logs
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Native JNI Bindings (llama.cpp, LiteRT, ONNX Runtime, MediaPipe, NDK)
+-keepclasseswithmembernames,includedescriptorclasses class * {
+    native <methods>;
+}
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+-keep class oorty.sednium.app.api.OortyNativeEngine { *; }
+-keep class oorty.sednium.app.api.LlamaHelper { *; }
+-keep class oorty.sednium.app.api.OnnxRuntimeHelper { *; }
+-keep class oorty.sednium.app.api.LiteRtHelper { *; }
+-keep class oorty.sednium.app.api.LiteRtLmHelper { *; }
+-keep class oorty.sednium.app.api.MediaPipeGenAiHelper { *; }
+-keep class org.tensorflow.lite.** { *; }
+-keep class ai.onnxruntime.** { *; }
+-keep class com.google.mediapipe.** { *; }
+-dontwarn com.google.mediapipe.**
+-dontwarn com.google.mediapipe.framework.image.**
+
+# Kotlinx Serialization
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
+-keepclassmembers class * {
+    @kotlinx.serialization.Serializable <fields>;
+}
+-keepclassmembers class * {
+    @kotlinx.serialization.SerialName <fields>;
+}
+-keep class kotlinx.serialization.** { *; }
+-keep class oorty.sednium.app.sync.** { *; }
+-keep class oorty.sednium.app.pocket.** { *; }
+-keep class oorty.sednium.app.api.models.** { *; }
+-keep class oorty.sednium.app.vault.** { *; }
+
+# NanoHTTPD / Pocket Local Web Server
+-keep class fi.iki.elonen.** { *; }
+-keep class oorty.sednium.app.pocket.PocketHttpServer** { *; }
+
+# OkHttp & Retrofit
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn retrofit2.**
+-dontwarn javax.annotation.**
+-keepattributes Exceptions
+
+# AndroidX Lifecycle & ViewModel
+-keepclassmembers class * extends androidx.lifecycle.ViewModel {
+    <init>(...);
+}
+
+# Coroutines & Flow
+-keepnames class kotlinx.coroutines.internal.MainDispatcherFactory {}
+-keepnames class kotlinx.coroutines.CoroutineExceptionHandler {}
+-dontwarn kotlinx.coroutines.**

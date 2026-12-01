@@ -7,6 +7,13 @@ import oorty.sednium.app.api.GenerateContentRequest
 import oorty.sednium.app.api.GenerationConfig
 import oorty.sednium.app.api.Part
 import oorty.sednium.app.api.RetrofitClient
+import oorty.sednium.app.api.RockyGatewayState
+import oorty.sednium.app.api.RosetteChatMessage
+import oorty.sednium.app.api.RosetteEndpointFlavor
+import oorty.sednium.app.api.RosetteGatewayClient
+import oorty.sednium.app.api.RosetteGatewayConfig
+import oorty.sednium.app.api.RosetteStateStore
+import oorty.sednium.app.api.adaptUrlForAndroid
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -362,8 +369,8 @@ class OpenAiCompatToolChatClient(
         val endpointUrl = if (baseUrl.endsWith("/")) "${baseUrl}chat/completions" else "$baseUrl/chat/completions"
         val headers = mutableMapOf("Authorization" to "Bearer ${apiKey.trim()}", "Content-Type" to "application/json")
         if (isOpenRouter) {
-            headers["HTTP-Referer"] = "https://github.com/sednium/localspaces"
-            headers["X-Title"] = "LocalSpaces AI"
+            headers["HTTP-Referer"] = oorty.sednium.app.brand.SedniumBrandConfig.GITHUB_REPO_URL
+            headers["X-Title"] = oorty.sednium.app.brand.SedniumBrandConfig.APP_DISPLAY_NAME
         }
 
         val responseText = RetrofitClient.genericService.postChatCompletions(endpointUrl, headers, requestBody).string()
@@ -382,6 +389,97 @@ class OpenAiCompatToolChatClient(
             LlmTurnResult.ToolCalls(calls, text.ifBlank { null })
         } else {
             LlmTurnResult.FinalText(text)
+        }
+    }
+}
+
+// =====================================================================
+// Sednium Rosette Gateway (vercel-gateway & rosette-server)
+// =====================================================================
+
+class RosetteToolChatClient(
+    private val apiKey: String,
+    private val scopedKey: String,
+    private val modelName: String,
+    private val baseUrl: String,
+    private val systemInstruction: String,
+    private val temperature: Float,
+    private val topP: Float,
+    private val maxTokens: Int,
+    private val flavor: RosetteEndpointFlavor = RosetteGatewayClient.resolveFlavor(baseUrl),
+    private val client: RosetteGatewayClient = RosetteGatewayClient()
+) : ToolCallingChatClient {
+
+    override suspend fun send(history: List<LlmChatTurn>, tools: List<LlmTool>): LlmTurnResult {
+        val resolvedBaseUrl = adaptUrlForAndroid(
+            baseUrl.ifBlank { oorty.sednium.app.brand.SedniumBrandConfig.ROSETTE_DEFAULT_BASE_URL }
+        )
+        val stateKey = "${resolvedBaseUrl}_${scopedKey.trim()}"
+        val messages = buildList {
+            if (systemInstruction.isNotBlank()) {
+                add(RosetteChatMessage("system", systemInstruction))
+            }
+            history.forEach { turn ->
+                when (turn) {
+                    is LlmChatTurn.User -> add(RosetteChatMessage("user", turn.text))
+                    is LlmChatTurn.Assistant -> add(RosetteChatMessage("assistant", turn.text))
+                    is LlmChatTurn.AssistantToolCalls -> {
+                        val toolCallsArr = buildJsonArray {
+                            turn.calls.forEach { call ->
+                                add(buildJsonObject {
+                                    put("id", JsonPrimitive(call.callId))
+                                    put("type", JsonPrimitive("function"))
+                                    put("function", buildJsonObject {
+                                        put("name", JsonPrimitive(qualifiedNameForWire(call.qualifiedName)))
+                                        put("arguments", JsonPrimitive(call.arguments.toString()))
+                                    })
+                                })
+                            }
+                        }
+                        add(
+                            RosetteChatMessage(
+                                role = "assistant",
+                                content = turn.text?.let { JsonPrimitive(it) } ?: JsonNull,
+                                toolCalls = toolCallsArr
+                            )
+                        )
+                    }
+                    is LlmChatTurn.ToolResult -> add(
+                        RosetteChatMessage(
+                            role = "tool",
+                            content = JsonPrimitive(turn.content),
+                            toolCallId = turn.callId
+                        )
+                    )
+                }
+            }
+        }
+
+        val config = RosetteGatewayConfig(
+            flavor = flavor,
+            baseUrl = resolvedBaseUrl,
+            apiKey = apiKey.trim(),
+            scopedKey = scopedKey.trim(),
+            rockyState = RosetteStateStore.get(stateKey)
+        )
+        val toolsParam = if (tools.isNotEmpty()) OpenAiToolSchema.buildToolsParam(tools) else null
+        val reply = client.chat(
+            config = config,
+            model = modelName,
+            messages = messages,
+            temperature = temperature,
+            topP = topP,
+            maxTokens = maxTokens,
+            tools = toolsParam
+        )
+        RosetteStateStore.put(stateKey, reply.rockyState)
+
+        val messageObj = reply.rawJson["choices"]?.jsonArray?.getOrNull(0)?.jsonObject?.get("message") as? JsonObject
+        val calls = if (messageObj != null) OpenAiToolSchema.parseToolCalls(messageObj) else null
+        return if (!calls.isNullOrEmpty()) {
+            LlmTurnResult.ToolCalls(calls, reply.content.ifBlank { null })
+        } else {
+            LlmTurnResult.FinalText(reply.content)
         }
     }
 }

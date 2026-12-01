@@ -30,6 +30,10 @@ export type V4VisibleSlashCommand =
       kind: "unsupportedGoal";
       action: string;
       displayText: string;
+    }
+  | {
+      kind: "openModelPicker";
+      displayText: string;
     };
 
 interface V4VisibleSlashCommandParseOptions {
@@ -78,6 +82,9 @@ export function parseV4VisibleSlashCommand(
 
   if (commandName === "compact" || commandName === "compress") {
     return { kind: "compact", displayText };
+  }
+  if (commandName === "model" || commandName === "models") {
+    return { kind: "openModelPicker", displayText };
   }
   if (commandName !== "goal" && commandName !== "target") {
     return null;

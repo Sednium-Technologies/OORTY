@@ -7,7 +7,7 @@ import {
   type MemorySample,
   type RendererHeapSample,
 } from "@oorty/shared";
-import { logMemoryDiagnostics } from "@/logger.js";
+import { logMemoryDiagnostics } from "../logger.js";
 
 /**
  * renderer 内存诊断计数器注册表。

@@ -1,10 +1,10 @@
-# Maintainer: Sednium Technologies <info@sednium.com>
+# Maintainer: Ayush Pal <support@sednium.com>
 pkgname=oorty
-pkgver=3.14.0
+pkgver=3.15.0
 pkgrel=1
-pkgdesc="Privacy-first, offline-capable Agentic Development Environment with local GGUF loader & Antigravity bridge"
+pkgdesc="Privacy-first, offline-capable Agentic Development Environment with local GGUF loader & terminal CLI agent frontend"
 arch=('x86_64')
-url="https://oorty.sednium.com"
+url="https://sednium.com"
 license=('Apache-2.0')
 depends=(
     'gtk3'

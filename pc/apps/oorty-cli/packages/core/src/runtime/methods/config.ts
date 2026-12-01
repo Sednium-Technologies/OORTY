@@ -47,7 +47,10 @@ export async function setExecutionState(
 
 export function updateConfig(
   this: AgentRuntimeInternal,
-  patch: Pick<AgentRuntimeConfig, "mode" | "planEnabled" | "language" | "outputStyle">,
+  patch: Pick<
+    AgentRuntimeConfig,
+    "mode" | "planEnabled" | "language" | "outputStyle" | "orchestrator"
+  >,
 ): void {
   if (patch.mode !== undefined || patch.planEnabled !== undefined) {
     const previous = resolveExecutionState(this.config);
@@ -64,6 +67,12 @@ export function updateConfig(
   }
   if ("outputStyle" in patch) {
     this.config.outputStyle = patch.outputStyle;
+    if (!this.activeTurn) {
+      rebuildContextPrefix(this);
+    }
+  }
+  if ("orchestrator" in patch) {
+    this.config.orchestrator = patch.orchestrator;
     if (!this.activeTurn) {
       rebuildContextPrefix(this);
     }

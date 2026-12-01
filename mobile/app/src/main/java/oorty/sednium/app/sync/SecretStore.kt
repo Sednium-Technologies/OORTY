@@ -35,8 +35,11 @@ interface SecretStore {
     fun write(values: Map<String, String>)
 }
 
-class AndroidKeystoreSecretStore(context: Context) : SecretStore {
-    private val prefs = context.applicationContext.getSharedPreferences(SECRET_PREFS_NAME, Context.MODE_PRIVATE)
+class AndroidKeystoreSecretStore(
+    context: Context,
+    prefsName: String = SECRET_PREFS_NAME
+) : SecretStore {
+    private val prefs = context.applicationContext.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
 
     override fun read(): Map<String, String> {
         val encoded = prefs.getString(SECRET_PAYLOAD_KEY, null) ?: return emptyMap()

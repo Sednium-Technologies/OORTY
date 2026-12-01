@@ -45,7 +45,10 @@ export function findOortyAgentRuntimeBinary(): string | null {
   const runtime = OORTY_AGENT_RUNTIME;
   const entrySegments = runtime.resolveEntrySegments(process.platform);
   const resourceSegments = [runtime.bundledResourceDir, ...entrySegments];
-  const envPath = process.env[runtime.binaryEnvVar];
+  const envPath =
+    process.env.OORTY_AGENT_BINARY_PATH ||
+    process.env.EXTERNAL_AGENT_BINARY_PATH ||
+    process.env[runtime.binaryEnvVar];
   if (envPath && existsSync(envPath)) {
     return envPath;
   }

@@ -243,12 +243,7 @@ fun ChatBubble(
                         }
                         if (thoughtExpanded) {
                             Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = msg.thought,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (isDark) SedniumColors.Gray400 else SedniumColors.Gray700,
-                                lineHeight = 16.sp
-                            )
+                            OrtThoughtReflection(reflectionText = msg.thought)
                         }
                     }
                 }

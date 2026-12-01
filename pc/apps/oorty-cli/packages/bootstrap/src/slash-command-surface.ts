@@ -7,6 +7,8 @@ import { BUILTIN_OORTY_SLASH_COMMAND_HELP_ENTRIES, type OortySlashCommand } from
  */
 export const APP_PROTOCOL_VISIBLE_BUILTIN_SLASH_COMMAND_NAMES = [
   "goal",
+  "zen-mode",
+  "swarm",
   "workflow",
   "compact",
   "init",

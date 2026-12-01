@@ -19,5 +19,11 @@ build/
 .env
 .env.*
 debug.keystore
+*.jks
+**/*.jks
+*.keystore
+**/*.keystore
+keystore.txt
+**/keystore.txt
 *.apk
 *.aab

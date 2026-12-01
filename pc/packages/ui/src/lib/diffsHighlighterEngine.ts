@@ -1,6 +1,21 @@
-import type { HighlighterTypes } from "@pierre/diffs";
+import {
+  RegisteredCustomLanguages,
+  registerCustomLanguage,
+  type HighlighterTypes,
+} from "@pierre/diffs";
 import type { WorkerInitializationRenderOptions } from "@pierre/diffs/react";
 import type { BundledTheme } from "shiki";
+
+// Web bundle 不含 Rust/Go/TOML；显式注册这三个 grammar，避免 diff 回退到完整 Shiki 语言表。
+if (!RegisteredCustomLanguages.has("rust")) {
+  registerCustomLanguage("rust", () => import("shiki/langs/rs.mjs"), ["rs"]);
+}
+if (!RegisteredCustomLanguages.has("go")) {
+  registerCustomLanguage("go", () => import("shiki/langs/go.mjs"), ["go"]);
+}
+if (!RegisteredCustomLanguages.has("toml")) {
+  registerCustomLanguage("toml", () => import("shiki/langs/toml.mjs"), ["toml"]);
+}
 
 /**
  * @pierre/diffs 默认使用 shiki 的 JavaScript 正则引擎（shiki-js）。该引擎把 TextMate

@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { CollaborationMode, PermissionRuleset, ProjectId } from "@oorty/contracts";
+import { parseOrchestratorConfig, type OrchestratorConfig } from "@oorty/shared";
 import { isCollaborationMode } from "../codecs.js";
 import { decodeJson } from "../json.js";
 import type { LocalSettingRow, PermissionRow } from "../rows.js";
@@ -83,6 +84,44 @@ export function saveProjectPermissionMode(
     value: JSON.stringify({ mode: input.mode }),
   });
   return input.mode;
+}
+
+export function getProjectOrchestratorConfig(
+  db: DatabaseSync,
+  projectID: ProjectId,
+): OrchestratorConfig | null {
+  const setting = readLocalSetting(db, {
+    key: "config",
+    namespace: "orchestrator",
+    scope: "project",
+    scopeID: projectID,
+  });
+  if (!setting) return null;
+  return parseOrchestratorConfig(decodeJson<unknown>(setting.value)) ?? null;
+}
+
+export function saveProjectOrchestratorConfig(
+  db: DatabaseSync,
+  input: {
+    config: OrchestratorConfig;
+    projectID: ProjectId;
+  },
+): OrchestratorConfig {
+  const parsed = parseOrchestratorConfig(input.config);
+  if (!parsed) {
+    throw new Error("Invalid orchestrator configuration");
+  }
+  const now = Date.now();
+  writeLocalSetting(db, {
+    key: "config",
+    namespace: "orchestrator",
+    schemaVersion: 1,
+    scope: "project",
+    scopeID: input.projectID,
+    time: now,
+    value: JSON.stringify(parsed),
+  });
+  return parsed;
 }
 
 function readLocalSetting(

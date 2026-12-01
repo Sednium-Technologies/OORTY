@@ -50,6 +50,7 @@ import { listChildProcesses } from "./process-child-processes.js";
 import { ProtocolRuntimeResources } from "./runtime-resources.js";
 import {
   readWorkspacePresentation,
+  setWorkspaceOrchestratorConfig,
   testProviderModelConnectivity,
 } from "./workspace-model-runtime.js";
 import {
@@ -604,6 +605,8 @@ export class OortyProtocolAgentServer {
         return await closeSession(this.context, request.params);
       case oortyProtocolMethods.workspaceReadPresentation:
         return await readWorkspacePresentation(this.context, request.params);
+      case oortyProtocolMethods.workspaceSetOrchestratorConfig:
+        return await setWorkspaceOrchestratorConfig(this.context, request.params);
       case oortyProtocolMethods.workspaceHookTrustGrant: {
         const grantResult = await grantWorkspaceHookTrustForProtocol(request.params, {
           appVersion: this.context.deps.version,

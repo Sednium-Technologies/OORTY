@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v3.5.0] - 2026-12-01
+
+### Added
+- **GitHub Release & Hotfix Auto-Tracking**:
+  - **Android (`v3.5.0`)**: Wired startup `AndroidAppUpdater.checkForUpdate(...)` against `Sednium-Technologies/OORTY` with an in-app update dialog displaying scrollable release notes, SHA-256 + signer verification status, download progress, and one-tap APK install.
+  - **Desktop Tauri (`v3.5.0`)**: Added background startup update check in `lib.rs` (with `silent` mode in `updater.rs` to suppress `UpToDate`/`Error` startup toast noise) and future-version guard on `emit_pending_release_notes_if_any`.
+- **GitHub Actions CI & Release Pipelines**:
+  - Added `.github/workflows/ci.yml` (Android unit tests, Tauri `cargo test` + Vite build, `pc` lint/typecheck) and `.github/workflows/release.yml` (automated signed APK + `.sha256`, multi-platform Tauri bundles + unified `latest.json`, and `SHA256SUMS.txt`).
+- **Website Upgrade (`website/`)**:
+  - Rebuilt product showcase with Sednium Design (`#EC5E27` / `#FDFBF7`, `Crimson Pro` + `Inter` + `JetBrains Mono`, hairline grids, subtle grain), `better-ui` polish, and full technical/on-page/schema SEO, linking Desktop (`v3.5.0`) and Android (`v3.5.0`) downloads directly to GitHub Releases.
+
+### Changed
+- **Android `ChatScreen.kt` Redesign**:
+  - Replaced the cramped `3.dp` local-model strip with a Sednium-styled status card/pill (`Loaded in RAM` / `Allocating RAM...` / `Idle`) and a prominent `"Resume in RAM"` button.
+  - Replaced the bare `"Ready to Chat"` placeholder with an `"Oorty Workspace"` hero, active model/runtime chip, and 4 clickable starter prompt chips.
+
+### Fixed
+- **Android Unit Tests**: Fixed Robolectric viewport clipping in `Tier1FeatureTests.kt` (`test34`, `test35`) and verified 100% pass rate (`./gradlew testDebugUnitTest --offline`).
+
+---
+
 ## [2.0.0] - 2026-09-04
 
 ### 🚀 Added

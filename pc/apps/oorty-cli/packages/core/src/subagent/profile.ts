@@ -7,10 +7,207 @@ import { filterSubagentChildToolNames } from "./tool-policy.js";
 import type { ModelSelection } from "@oorty/shared";
 import { resolveProfileModelSelection } from "./profile-model-selection.js";
 
+export { EXPLORE_AGENT_TYPE } from "./explore.js";
+export const IMPLEMENTATION_AGENT_TYPE = "implementation" as const;
+export const REVIEW_AGENT_TYPE = "review" as const;
+export const BROWSER_TESTER_AGENT_TYPE = "browser-tester" as const;
+
 export const DEFAULT_SUBAGENT_TYPE = GENERAL_PURPOSE_AGENT_TYPE;
 
+export const ROLE_DEFAULT_MODELS: Record<string, ModelSelection> = {
+  [EXPLORE_AGENT_TYPE]: { providerId: "nvidia-nim", modelId: "minimaxai/minimax-m3.1-flash" },
+  explore: { providerId: "nvidia-nim", modelId: "minimaxai/minimax-m3.1-flash" },
+  [IMPLEMENTATION_AGENT_TYPE]: { providerId: "opencode", modelId: "deepseek-v4.1-flash" },
+  [DEFAULT_SUBAGENT_TYPE]: { providerId: "opencode", modelId: "deepseek-v4.1-flash" },
+  [REVIEW_AGENT_TYPE]: { providerId: "openrouter", modelId: "baidu/ernie-5.5-flash-preview:free" },
+  [BROWSER_TESTER_AGENT_TYPE]: { providerId: "nvidia-nim", modelId: "minimaxai/minimax-m3.1-flash" },
+};
+
+export const ROLE_FALLBACK_CHAINS: Record<string, readonly ModelSelection[]> = {
+  [EXPLORE_AGENT_TYPE]: [
+    { providerId: "nvidia-nim", modelId: "minimaxai/minimax-m3.1-flash" },
+    { providerId: "opencode", modelId: "deepseek-v4.1-flash" },
+    { providerId: "openrouter", modelId: "baidu/ernie-5.5-flash-preview:free" },
+  ],
+  explore: [
+    { providerId: "nvidia-nim", modelId: "minimaxai/minimax-m3.1-flash" },
+    { providerId: "opencode", modelId: "deepseek-v4.1-flash" },
+    { providerId: "openrouter", modelId: "baidu/ernie-5.5-flash-preview:free" },
+  ],
+  [IMPLEMENTATION_AGENT_TYPE]: [
+    { providerId: "opencode", modelId: "deepseek-v4.1-flash" },
+    { providerId: "nvidia-nim", modelId: "minimaxai/minimax-m3.1-flash" },
+    { providerId: "openrouter", modelId: "baidu/ernie-5.5-flash-preview:free" },
+  ],
+  [DEFAULT_SUBAGENT_TYPE]: [
+    { providerId: "opencode", modelId: "deepseek-v4.1-flash" },
+    { providerId: "nvidia-nim", modelId: "minimaxai/minimax-m3.1-flash" },
+    { providerId: "openrouter", modelId: "baidu/ernie-5.5-flash-preview:free" },
+  ],
+  [REVIEW_AGENT_TYPE]: [
+    { providerId: "openrouter", modelId: "baidu/ernie-5.5-flash-preview:free" },
+    { providerId: "nvidia-nim", modelId: "minimaxai/minimax-m3.1-flash" },
+    { providerId: "opencode", modelId: "deepseek-v4.1-flash" },
+  ],
+  [BROWSER_TESTER_AGENT_TYPE]: [
+    { providerId: "nvidia-nim", modelId: "minimaxai/minimax-m3.1-flash" },
+    { providerId: "opencode", modelId: "deepseek-v4.1-flash" },
+  ],
+};
+
+export function getRoleDefaultModelSelection(
+  name: string,
+  agentType?: string,
+): ModelSelection | undefined {
+  const match =
+    ROLE_DEFAULT_MODELS[name] ??
+    (agentType ? ROLE_DEFAULT_MODELS[agentType] : undefined) ??
+    ROLE_DEFAULT_MODELS[name.toLowerCase()] ??
+    (agentType ? ROLE_DEFAULT_MODELS[agentType.toLowerCase()] : undefined);
+  return match ? { ...match } : undefined;
+}
+
+export function getRoleFallbackChain(
+  name: string,
+  agentType?: string,
+): ModelSelection[] {
+  const match =
+    ROLE_FALLBACK_CHAINS[name] ??
+    (agentType ? ROLE_FALLBACK_CHAINS[agentType] : undefined) ??
+    ROLE_FALLBACK_CHAINS[name.toLowerCase()] ??
+    (agentType ? ROLE_FALLBACK_CHAINS[agentType.toLowerCase()] : undefined);
+  return match ? match.map((m) => ({ ...m })) : [];
+}
+
+export interface SubagentExecutionBudget {
+  maxDurationMs?: number;
+  maxTotalTokens?: number;
+  maxToolCalls?: number;
+}
+
+export const ROLE_DEFAULT_BUDGETS: Record<string, SubagentExecutionBudget> = {
+  [EXPLORE_AGENT_TYPE]: { maxDurationMs: 300_000, maxTotalTokens: 250_000, maxToolCalls: 60 },
+  explore: { maxDurationMs: 300_000, maxTotalTokens: 250_000, maxToolCalls: 60 },
+  [IMPLEMENTATION_AGENT_TYPE]: { maxDurationMs: 600_000, maxTotalTokens: 500_000, maxToolCalls: 100 },
+  [DEFAULT_SUBAGENT_TYPE]: { maxDurationMs: 600_000, maxTotalTokens: 500_000, maxToolCalls: 100 },
+  [REVIEW_AGENT_TYPE]: { maxDurationMs: 180_000, maxTotalTokens: 150_000, maxToolCalls: 30 },
+  [BROWSER_TESTER_AGENT_TYPE]: { maxDurationMs: 300_000, maxTotalTokens: 200_000, maxToolCalls: 50 },
+};
+
+export function getRoleDefaultBudget(
+  name: string,
+  agentType?: string,
+): SubagentExecutionBudget | undefined {
+  const match =
+    ROLE_DEFAULT_BUDGETS[name] ??
+    (agentType ? ROLE_DEFAULT_BUDGETS[agentType] : undefined) ??
+    ROLE_DEFAULT_BUDGETS[name.toLowerCase()] ??
+    (agentType ? ROLE_DEFAULT_BUDGETS[agentType.toLowerCase()] : undefined);
+  return match ? { ...match } : undefined;
+}
+
+export function evaluateSubagentBudget(
+  budget: SubagentExecutionBudget | undefined,
+  current: { durationMs: number; totalTokens: number; toolCalls: number },
+): {
+  exceeded: boolean;
+  reason?: "max_duration" | "max_tokens" | "max_tool_calls";
+  limit?: number;
+  actual?: number;
+} {
+  if (!budget) return { exceeded: false };
+  if (budget.maxDurationMs && current.durationMs >= budget.maxDurationMs) {
+    return {
+      exceeded: true,
+      reason: "max_duration",
+      limit: budget.maxDurationMs,
+      actual: current.durationMs,
+    };
+  }
+  if (budget.maxTotalTokens && current.totalTokens >= budget.maxTotalTokens) {
+    return {
+      exceeded: true,
+      reason: "max_tokens",
+      limit: budget.maxTotalTokens,
+      actual: current.totalTokens,
+    };
+  }
+  if (budget.maxToolCalls && current.toolCalls >= budget.maxToolCalls) {
+    return {
+      exceeded: true,
+      reason: "max_tool_calls",
+      limit: budget.maxToolCalls,
+      actual: current.toolCalls,
+    };
+  }
+  return { exceeded: false };
+}
+
+export function compactSubagentTurnPrompt(
+  prompt: string,
+  turnNumber: number,
+  previousPrompt?: string,
+): string {
+  if (turnNumber <= 1 || !previousPrompt) return prompt;
+
+  if (prompt.trim() === previousPrompt.trim()) {
+    return "[Task specification retained from turn 1. Continue execution towards the specified goals.]";
+  }
+
+  const lines = prompt.split("\n");
+  const prevLines = previousPrompt.split("\n");
+  let commonPrefixCount = 0;
+  while (
+    commonPrefixCount < lines.length &&
+    commonPrefixCount < prevLines.length &&
+    lines[commonPrefixCount] === prevLines[commonPrefixCount]
+  ) {
+    commonPrefixCount++;
+  }
+
+  if (commonPrefixCount >= 5) {
+    const newContent = lines.slice(commonPrefixCount).join("\n").trim();
+    return `[Specification retained from Turn 1 (${commonPrefixCount} lines boilerplate deduplicated)...]\n\n${newContent}`;
+  }
+
+  return prompt;
+}
+
+export interface SubagentRunTelemetry {
+  effectiveModel: ModelSelection;
+  selectionReason: "explicit" | "role_default" | "inherited" | "override" | "failover";
+  retryAndFallbackLog: Array<{
+    model: ModelSelection;
+    error: unknown;
+    reason: string;
+    attempts: number;
+  }>;
+  tokenUsage: {
+    inputTokens: number;
+    outputTokens: number;
+    cacheReadTokens: number;
+    totalTokens: number;
+  };
+  estimatedCost: number;
+  toolCallsCount: number;
+  totalDurationMs: number;
+  budget?: SubagentExecutionBudget;
+  budgetHit?: {
+    reason: "max_duration" | "max_tokens" | "max_tool_calls";
+    limit: number;
+    actual: number;
+  };
+}
+
 export type BuiltInSubagentModelSelectionOverrides = Partial<
-  Record<typeof DEFAULT_SUBAGENT_TYPE | typeof EXPLORE_AGENT_TYPE, ModelSelection>
+  Record<
+    | typeof DEFAULT_SUBAGENT_TYPE
+    | typeof EXPLORE_AGENT_TYPE
+    | typeof IMPLEMENTATION_AGENT_TYPE
+    | typeof REVIEW_AGENT_TYPE
+    | typeof BROWSER_TESTER_AGENT_TYPE,
+    ModelSelection
+  >
 >;
 
 export type AgentPermissionMode = "auto" | "plan";
@@ -20,9 +217,11 @@ export type AgentMemoryScope = "user" | "project" | "local";
 
 export interface AgentProfile {
   background?: boolean;
+  budget?: SubagentExecutionBudget;
   color?: "red" | "blue" | "green" | "yellow" | "purple" | "orange" | "pink" | "cyan";
   description: string;
   disallowedTools?: readonly string[];
+  fallbackChain?: readonly ModelSelection[];
   injectAgentsMd?: boolean;
   maxTurns?: number;
   mcpServers?: readonly string[];
@@ -64,7 +263,11 @@ const VALID_PERMISSION_MODES = new Set<AgentPermissionMode>(["auto", "plan"]);
 const VALID_MEMORY_SCOPES = new Set<AgentMemoryScope>(["user", "project", "local"]);
 
 export function createBuiltInExploreAgentProfile(
-  options: { modelSelection?: ModelSelection } = {},
+  options: {
+    modelSelection?: ModelSelection;
+    fallbackChain?: readonly ModelSelection[];
+    budget?: SubagentExecutionBudget;
+  } = {},
 ): AgentProfile {
   return {
     name: EXPLORE_AGENT_TYPE,
@@ -72,7 +275,9 @@ export function createBuiltInExploreAgentProfile(
       'Read-only search agent for broad fan-out searches - when answering means sweeping many files, directories, or naming conventions and you only need the conclusion, not the file dumps. It reads excerpts rather than whole files, so it locates code; it doesn\'t review or audit it. Specify search breadth: "medium" for moderate exploration, "very thorough" for multiple locations and naming conventions.',
     color: "cyan",
     injectAgentsMd: false,
-    ...(options.modelSelection ? { modelSelection: options.modelSelection } : {}),
+    modelSelection: options.modelSelection ?? ROLE_DEFAULT_MODELS[EXPLORE_AGENT_TYPE],
+    fallbackChain: options.fallbackChain ?? ROLE_FALLBACK_CHAINS[EXPLORE_AGENT_TYPE],
+    budget: options.budget ?? ROLE_DEFAULT_BUDGETS[EXPLORE_AGENT_TYPE],
     source: "built-in",
     systemPrompt: "",
     tools: ["Bash", "Glob", "Grep", "Read", "WebFetch", "WebSearch", "TodoWrite"],
@@ -84,6 +289,80 @@ export function isBuiltInExploreAgentProfile(
 ): boolean {
   // 用户/项目 profile 可以同名覆盖内置 Explore，不能只按名称套用内置行为。
   return profile.name === EXPLORE_AGENT_TYPE && profile.source === "built-in";
+}
+
+export function createBuiltInImplementationAgentProfile(
+  options: {
+    modelSelection?: ModelSelection;
+    fallbackChain?: readonly ModelSelection[];
+    budget?: SubagentExecutionBudget;
+  } = {},
+): AgentProfile {
+  return {
+    name: IMPLEMENTATION_AGENT_TYPE,
+    description:
+      "Implementation agent for writing clean code, executing multi-step modifications, and implementing features according to specifications.",
+    color: "green",
+    injectAgentsMd: true,
+    modelSelection: options.modelSelection ?? ROLE_DEFAULT_MODELS[IMPLEMENTATION_AGENT_TYPE],
+    fallbackChain: options.fallbackChain ?? ROLE_FALLBACK_CHAINS[IMPLEMENTATION_AGENT_TYPE],
+    budget: options.budget ?? ROLE_DEFAULT_BUDGETS[IMPLEMENTATION_AGENT_TYPE],
+    source: "built-in",
+    systemPrompt: buildGeneralPurposeSystemPrompt(),
+    tools: ["*"],
+  };
+}
+
+export function createBuiltInReviewAgentProfile(
+  options: {
+    modelSelection?: ModelSelection;
+    fallbackChain?: readonly ModelSelection[];
+    budget?: SubagentExecutionBudget;
+  } = {},
+): AgentProfile {
+  return {
+    name: REVIEW_AGENT_TYPE,
+    description:
+      "Code review and verification specialist agent for auditing code quality, architecture compliance, test coverage, and security.",
+    color: "purple",
+    injectAgentsMd: true,
+    modelSelection: options.modelSelection ?? ROLE_DEFAULT_MODELS[REVIEW_AGENT_TYPE],
+    fallbackChain: options.fallbackChain ?? ROLE_FALLBACK_CHAINS[REVIEW_AGENT_TYPE],
+    budget: options.budget ?? ROLE_DEFAULT_BUDGETS[REVIEW_AGENT_TYPE],
+    source: "built-in",
+    systemPrompt:
+      "You are an expert code reviewer and verification specialist. Audit code changes, verify specifications, test coverage, and guardrail compliance. Report findings clearly with evidence.",
+    tools: ["*"],
+  };
+}
+
+export function createBuiltInBrowserTesterAgentProfile(
+  options: {
+    modelSelection?: ModelSelection;
+    fallbackChain?: readonly ModelSelection[];
+    budget?: SubagentExecutionBudget;
+  } = {},
+): AgentProfile {
+  return {
+    name: BROWSER_TESTER_AGENT_TYPE,
+    description:
+      "Safe headless browser testing agent for UI verification, end-to-end browser interactions, and frontend validation via official mcp__node_repl__js.",
+    color: "yellow",
+    injectAgentsMd: true,
+    modelSelection: options.modelSelection ?? ROLE_DEFAULT_MODELS[BROWSER_TESTER_AGENT_TYPE],
+    fallbackChain: options.fallbackChain ?? ROLE_FALLBACK_CHAINS[BROWSER_TESTER_AGENT_TYPE],
+    budget: options.budget ?? ROLE_DEFAULT_BUDGETS[BROWSER_TESTER_AGENT_TYPE],
+    source: "built-in",
+    systemPrompt:
+      "You are a safe headless browser testing specialist. Validate UI workflows, test web interactions in isolated headless Chromium contexts via the official node_repl JavaScript interface, and ensure user experiences work reliably.",
+    tools: ["mcp__node_repl__js", "Read", "Bash", "Glob", "Grep", "TodoWrite"],
+  };
+}
+
+export function isBuiltInBrowserTesterAgentProfile(
+  profile: Pick<AgentProfile, "name" | "source">,
+): boolean {
+  return profile.name === BROWSER_TESTER_AGENT_TYPE && profile.source === "built-in";
 }
 
 export function normalizeAgentProfiles(
@@ -106,6 +385,24 @@ export function normalizeAgentProfiles(
       modelSelection: overrides[EXPLORE_AGENT_TYPE],
     }),
   );
+  active.set(
+    IMPLEMENTATION_AGENT_TYPE,
+    createBuiltInImplementationAgentProfile({
+      modelSelection: overrides[IMPLEMENTATION_AGENT_TYPE],
+    }),
+  );
+  active.set(
+    REVIEW_AGENT_TYPE,
+    createBuiltInReviewAgentProfile({
+      modelSelection: overrides[REVIEW_AGENT_TYPE],
+    }),
+  );
+  active.set(
+    BROWSER_TESTER_AGENT_TYPE,
+    createBuiltInBrowserTesterAgentProfile({
+      modelSelection: overrides[BROWSER_TESTER_AGENT_TYPE],
+    }),
+  );
   for (const profile of profiles) {
     active.set(profile.name, profile);
   }
@@ -113,7 +410,11 @@ export function normalizeAgentProfiles(
 }
 
 export function createBuiltInGeneralPurposeAgentProfile(
-  options: { modelSelection?: ModelSelection } = {},
+  options: {
+    modelSelection?: ModelSelection;
+    fallbackChain?: readonly ModelSelection[];
+    budget?: SubagentExecutionBudget;
+  } = {},
 ): AgentProfile {
   return {
     name: DEFAULT_SUBAGENT_TYPE,
@@ -122,7 +423,9 @@ export function createBuiltInGeneralPurposeAgentProfile(
     // 内置子智能体使用显式身份色，避免 UI 按名称 hash 后把 general-purpose 显示为红色。
     color: "blue",
     injectAgentsMd: true,
-    ...(options.modelSelection ? { modelSelection: options.modelSelection } : {}),
+    modelSelection: options.modelSelection ?? ROLE_DEFAULT_MODELS[DEFAULT_SUBAGENT_TYPE],
+    fallbackChain: options.fallbackChain ?? ROLE_FALLBACK_CHAINS[DEFAULT_SUBAGENT_TYPE],
+    budget: options.budget ?? ROLE_DEFAULT_BUDGETS[DEFAULT_SUBAGENT_TYPE],
     source: "built-in",
     systemPrompt: buildGeneralPurposeSystemPrompt(),
     tools: ["*"],

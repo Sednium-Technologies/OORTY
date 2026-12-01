@@ -11,6 +11,7 @@ import { cloneModelSelection } from "../model-selection.js";
 import { createRefreshRuntimeHeadersBeforeModelAttempt } from "./model-runtime-headers.js";
 import { createRuntimeModel, withModelInvocationContext } from "./runtime-model.js";
 import { applyRuntimeExecutionState } from "../execution-state.js";
+import { resolveOrchestratorTurnSelection } from "./orchestrator-selection.js";
 
 export function createTurnModel(
   runtime: AgentRuntimeInternal,
@@ -50,7 +51,7 @@ export async function applySubmissionExecutionState(
 
   if (selection) {
     model ??= createTurnModel(runtime, {
-      selection,
+      selection: resolveOrchestratorTurnSelection(runtime) ?? selection,
       requestDependencies: modelExecution?.requestDependencies,
     });
     if (modelExecution?.selectionScope !== "execution") {

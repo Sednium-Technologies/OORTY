@@ -2,84 +2,268 @@
 <html lang="en" dir="ltr" data-theme="dark">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta http-equiv="X-UA-Compatible" content="ie=edge">
-    
-    <!-- Primary Meta Tags -->
-    <title>Oorty by Sednium — Run Local AI & Multi-Cloud LLMs On-Device with Zero Data Lock-In</title>
-    <meta name="title" content="Oorty by Sednium — Run Local AI & Multi-Cloud LLMs On-Device with Zero Data Lock-In">
-    <meta name="description" content="Oorty is an ultra-fast, native Android local AI orchestrator. Run GGUF models on-device with zero lock-in, auto-sync Markdown to Obsidian, and orchestrate 8+ cloud providers seamlessly.">
-    <meta name="keywords" content="Oorty, Sednium, Local AI, GGUF, llama.cpp, Android LLM, LiteRT, Obsidian Vault, Markdown Frontmatter, MCP Agent, Model Context Protocol, On-Device AI, Android AI Assistant">
-    <meta name="author" content="Sednium Technologies">
-    <meta name="theme-color" content="#EC5E27">
 
-    <!-- Open Graph / Facebook -->
+    <!-- Primary Meta Tags -->
+    <title>Oorty v3.5.0: Local-First AI Workspace | Desktop &amp; Android</title>
+    <meta name="description" content="Run GGUF, LiteRT &amp; ONNX models offline in Oorty v3.5.0 — a local AI workspace for Desktop and Android with Markdown vaults and LAN sync. Download free →">
+    <meta name="keywords" content="Oorty, Sednium, local AI workspace, on-device AI, GGUF, llama.cpp, LiteRT, ONNX, Tauri, Rust, Android AI, desktop AI, Ollama, LM Studio, Obsidian Markdown, LAN sync, bring your own keys">
+    <meta name="author" content="Ayush Pal, Sednium Technologies">
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+    <meta name="color-scheme" content="dark light">
+    <meta name="theme-color" content="#0F0F10" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#FDFBF7" media="(prefers-color-scheme: light)">
+    <meta name="application-name" content="Oorty">
+    <meta name="apple-mobile-web-app-title" content="Oorty">
+    <meta name="format-detection" content="telephone=no">
+    <link rel="canonical" href="https://oorty.sednium.com/">
+    <link rel="alternate" hreflang="en" href="https://oorty.sednium.com/">
+
+    <!-- Open Graph -->
     <meta property="og:type" content="website">
-    <meta property="og:url" content="https://oorty.vercel.app/">
-    <meta property="og:title" content="Oorty by Sednium — Run Local AI & Multi-Cloud LLMs On-Device">
-    <meta property="og:description" content="Run local GGUF models on-device with zero lock-in, auto-sync Markdown to Obsidian, and orchestrate 8+ cloud providers seamlessly.">
-    <meta property="og:image" content="assets/oorty_icon.webp">
+    <meta property="og:site_name" content="Oorty by Sednium">
+    <meta property="og:locale" content="en_US">
+    <meta property="og:url" content="https://oorty.sednium.com/">
+    <meta property="og:title" content="Oorty v3.5.0: Local-First AI Workspace | Desktop &amp; Android">
+    <meta property="og:description" content="Run GGUF, LiteRT &amp; ONNX models offline in Oorty v3.5.0 — a local AI workspace for Desktop and Android with Markdown vaults and LAN sync. Download free →">
+    <meta property="og:image" content="https://oorty.sednium.com/assets/og-oorty.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Oorty by Sednium — local-first AI workspace for desktop and Android">
 
     <!-- Twitter -->
-    <meta property="twitter:card" content="summary_large_image">
-    <meta property="twitter:url" content="https://oorty.vercel.app/">
-    <meta property="twitter:title" content="Oorty by Sednium — Run Local AI & Multi-Cloud LLMs On-Device">
-    <meta property="twitter:description" content="Run local GGUF models on-device with zero lock-in, auto-sync Markdown to Obsidian, and orchestrate 8+ cloud providers seamlessly.">
-    <meta property="twitter:image" content="assets/oorty_icon.webp">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Oorty v3.5.0: Local-First AI Workspace | Desktop &amp; Android">
+    <meta name="twitter:description" content="Run GGUF, LiteRT &amp; ONNX models offline in Oorty v3.5.0 — a local AI workspace for Desktop and Android with Markdown vaults and LAN sync. Download free →">
+    <meta name="twitter:image" content="https://oorty.sednium.com/assets/og-oorty.png">
+    <meta name="twitter:image:alt" content="Oorty by Sednium — local-first AI workspace for desktop and Android">
 
-    <!-- Favicon -->
+    <!-- Icons & Manifest -->
     <link rel="icon" type="image/webp" href="assets/oorty_icon.webp">
-    <link rel="apple-touch-icon" href="assets/oorty_icon.webp">
+    <link rel="icon" type="image/png" sizes="512x512" href="assets/oorty_icon.png">
+    <link rel="apple-touch-icon" href="assets/oorty_icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
 
-    <!-- Google Fonts Preconnect -->
+    <!-- Typography Triad: Crimson Pro (Serif) + Inter (Sans) + JetBrains Mono (Mono) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400..900;1,400..900&family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <!-- Main Stylesheet -->
-    <link rel="stylesheet" href="css/styles.css?v=1.2.0">
+    <link rel="stylesheet" href="css/styles.css?v=3.5.0">
+
+    <!-- Structured Data -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://sednium.com/#organization",
+          "name": "Sednium Technologies",
+          "url": "https://sednium.com",
+          "email": "support@sednium.com",
+          "sameAs": [
+            "https://github.com/Sednium-Technologies",
+            "https://bhoid.sednium.com"
+          ],
+          "founder": {
+            "@type": "Person",
+            "name": "Ayush Pal",
+            "url": "https://bhoid.sednium.com"
+          }
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://oorty.sednium.com/#website",
+          "url": "https://oorty.sednium.com/",
+          "name": "Oorty",
+          "description": "A local-first AI workspace for Desktop and Android.",
+          "publisher": { "@id": "https://sednium.com/#organization" },
+          "inLanguage": "en"
+        },
+        {
+          "@type": "BreadcrumbList",
+          "@id": "https://oorty.sednium.com/#breadcrumb",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Oorty",
+              "item": "https://oorty.sednium.com/"
+            }
+          ]
+        },
+        {
+          "@type": "SoftwareApplication",
+          "@id": "https://oorty.sednium.com/#software-desktop",
+          "name": "Oorty Desktop",
+          "softwareVersion": "3.5.0",
+          "applicationCategory": "DeveloperApplication",
+          "operatingSystem": "Windows, macOS, Linux",
+          "description": "Oorty Desktop runs local GGUF models via llama.cpp, persists conversations in an Obsidian-compatible Markdown vault, attaches CLI coding agents over stdio, and syncs with Android over encrypted LAN WebSockets.",
+          "url": "https://oorty.sednium.com/",
+          "downloadUrl": "https://github.com/Sednium-Technologies/OORTY/releases/latest",
+          "license": "https://www.apache.org/licenses/LICENSE-2.0",
+          "author": {
+            "@type": "Person",
+            "name": "Ayush Pal",
+            "url": "https://bhoid.sednium.com"
+          },
+          "publisher": { "@id": "https://sednium.com/#organization" },
+          "offers": {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "USD"
+          },
+          "featureList": [
+            "Rust + Tauri v2 and Electron desktop shells",
+            "Local GGUF inference with llama.cpp",
+            "Markdown and Obsidian-compatible vault with AIF v4.1 memory",
+            "Encrypted LAN sync between desktop and Android",
+            "Terminal CLI agent frontend over stdio and PTY",
+            "Minisign-verified auto-updates from GitHub Releases"
+          ]
+        },
+        {
+          "@type": "SoftwareApplication",
+          "@id": "https://oorty.sednium.com/#software-android",
+          "name": "Oorty Android",
+          "softwareVersion": "3.5.0",
+          "applicationCategory": "DeveloperApplication",
+          "operatingSystem": "Android 8.0+",
+          "description": "Oorty Android runs local GGUF, Google LiteRT, and ONNX Runtime models offline on ARM64 hardware, stores conversations in an Obsidian-compatible Markdown vault, and syncs with Desktop over LAN.",
+          "url": "https://oorty.sednium.com/",
+          "downloadUrl": "https://github.com/Sednium-Technologies/OORTY/releases/latest",
+          "license": "https://www.apache.org/licenses/LICENSE-2.0",
+          "author": {
+            "@type": "Person",
+            "name": "Ayush Pal",
+            "url": "https://bhoid.sednium.com"
+          },
+          "publisher": { "@id": "https://sednium.com/#organization" },
+          "offers": {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "USD"
+          },
+          "featureList": [
+            "Local GGUF inference via llama.cpp JNI and GGML Vulkan",
+            "Google LiteRT and ONNX Runtime Mobile inference",
+            "Markdown and Obsidian-compatible vault with AIF v4.1 memory",
+            "Android Keystore credential storage",
+            "SHA-256 and signer-pinned APK self-updater"
+          ]
+        },
+        {
+          "@type": "FAQPage",
+          "@id": "https://oorty.sednium.com/#faq",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "What is the difference between Oorty Desktop Tauri and Electron?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Both share the React workspace and services model. Oorty Desktop Tauri (v3.5.0) replaces the Chromium/Node shell with a native Rust backend (oorty-core, oorty-services), OS WebView rendering, and Minisign-verified latest.json updates. Electron (v3.5.0) stays available for Node-native tooling and Arch Pacman builds."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Which model formats run locally?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Desktop supports .gguf models via the built-in llama-server supervisor plus Ollama and LM Studio endpoints. Android supports .gguf (ARM64 JNI + GGML Vulkan), Google LiteRT (.litertlm, .tflite, .task), and ONNX Runtime (.onnx, .ort with optional NNAPI)."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Do I need an account or internet connection?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "No account is required. Local models, Markdown vaults, terminal agents, and LAN sync work offline. Network access is only needed when downloading models, fetching signed releases from GitHub, or calling external cloud APIs with your own keys."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How does encrypted LAN sync work between PC and Android?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Desktop generates an ephemeral QR invitation containing your local WebSocket endpoint, pairing code, and pairing secret. After pairing, vault records and remote task commands flow directly across your LAN in SHA-256 verified chunks with zero Sednium relay."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Where are conversations and keys stored?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Conversations write to plain Markdown files with YAML frontmatter under Documents/Oorty/chats/ (plus AIF v4.1 orbital rings locally). API keys remain in Android Keystore and OS credential storage."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How are GitHub auto-updates verified?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Tauri Desktop reads latest.json and GitHub Releases and refuses updates from Sednium-Technologies/OORTY unless a valid Minisign .sig signature matches the embedded public key. Android verifies both the release .sha256 file and the APK signing certificate SHA-256 fingerprint before installation."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Where can I report bugs or security issues?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Open a bug report on GitHub Issues or email support@sednium.com. Include Security in the subject for private vulnerability reports."
+              }
+            }
+          ]
+        }
+      ]
+    }
+    </script>
 </head>
 <body>
-    <!-- Skip Link for Accessibility -->
+    <div class="grain-overlay" aria-hidden="true"></div>
     <a href="#main-content" class="skip-link">Skip to main content</a>
 
-    <!-- Top Navigation Bar -->
     <header class="navbar" id="navbar">
         <div class="nav-container">
-            <a href="#hero" class="logo" aria-label="Oorty Home">
-                <div class="logo-wrapper">
-                    <img src="assets/oorty_icon.webp" alt="Sednium Oorty logo" class="logo-img" width="38" height="38">
-                </div>
+            <div class="logo">
+                <a href="#hero" class="logo-link" aria-label="Oorty home">
+                    <div class="logo-wrapper">
+                        <img src="assets/oorty_icon.webp" alt="Oorty" class="logo-img" width="34" height="34">
+                    </div>
+                </a>
                 <div class="logo-text-group">
-                    <span class="logo-text">Oorty</span>
-                    <span class="logo-sub">By Sednium</span>
+                    <a href="#hero" class="logo-text" aria-label="Oorty home">Oorty</a>
+                    <a href="https://sednium.com" target="_blank" rel="noopener noreferrer" class="logo-sub" title="Visit Sednium Technologies">By Sednium ↗</a>
                 </div>
-            </a>
+            </div>
 
-            <nav class="nav-links" id="navLinks" aria-label="Primary Navigation">
-                <a href="#features" class="nav-link">Features</a>
-                <a href="#prompt-lab" class="nav-link">Prompt Lab</a>
-                <a href="#gguf-hub" class="nav-link">GGUF Hub</a>
-                <a href="#ram-watchdog" class="nav-link">RAM Watchdog</a>
-                <a href="#obsidian-vault" class="nav-link">Obsidian Vault</a>
-                <a href="#mcp-agents" class="nav-link">MCP Agents</a>
-                <a href="#architecture" class="nav-link">Architecture</a>
+            <nav class="nav-links" id="navLinks" aria-label="Primary navigation">
+                <a href="https://sednium.com" target="_blank" rel="noopener noreferrer" class="nav-link nav-link-sednium">Sednium ↗</a>
+                <a href="#showcase" class="nav-link">Showcase</a>
+                <a href="#inference" class="nav-link">Inference</a>
+                <a href="#vault" class="nav-link">Vault</a>
+                <a href="#sync" class="nav-link">LAN Sync</a>
+                <a href="#cli" class="nav-link">CLI Agent</a>
+                <a href="#updates" class="nav-link">Updates</a>
+                <a href="#install" class="nav-link">Install</a>
                 <a href="#faq" class="nav-link">FAQ</a>
             </nav>
 
             <div class="nav-actions">
-                <button id="themeToggle" class="btn-icon theme-toggle" aria-label="Toggle light/dark theme" title="Toggle theme">
-                    <svg class="sun-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
-                    <svg class="moon-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+                <button id="themeToggle" class="btn-icon theme-toggle" aria-label="Switch to light theme" title="Toggle theme">
+                    <svg class="sun-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+                    <svg class="moon-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
                 </button>
-                <a href="https://github.com/Sednium-Technologies/OORTY" target="_blank" rel="noopener noreferrer" class="btn-icon github-link" aria-label="GitHub Repository" title="View Source on GitHub">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path></svg>
+                <a href="https://github.com/Sednium-Technologies/OORTY" target="_blank" rel="noopener noreferrer" class="btn-icon github-link" aria-label="GitHub repository" title="View source on GitHub">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path></svg>
                 </a>
-                <a href="https://github.com/Sednium-Technologies/OORTY/releases/download/v1.0.0/app-release.apk" class="btn btn-primary btn-sm nav-cta pulse-button shine-effect" aria-label="Download APK Release">
-                    <svg class="download-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                    <span>Get APK</span>
+                <a href="#install" class="btn btn-primary btn-sm nav-cta btn-with-icon-end">
+                    <span>Download</span>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
                 </a>
-                <button class="hamburger" id="hamburger" aria-label="Open mobile navigation menu" aria-expanded="false">
+                <button class="hamburger" id="hamburger" aria-label="Open navigation menu" aria-expanded="false" aria-controls="mobileDrawer">
                     <span class="bar"></span>
                     <span class="bar"></span>
                     <span class="bar"></span>
@@ -88,804 +272,491 @@
         </div>
     </header>
 
-    <!-- Mobile Drawer Menu -->
-    <div class="mobile-drawer" id="mobileDrawer" aria-hidden="true">
+    <div class="mobile-drawer" id="mobileDrawer" aria-hidden="true" aria-label="Mobile navigation" role="dialog" aria-modal="true">
         <div class="mobile-drawer-content">
-            <div class="drawer-header">
-                <div class="logo">
-                    <img src="assets/oorty_icon.webp" alt="Oorty Logo" class="logo-img" width="34" height="34">
-                    <span class="logo-text">Oorty</span>
+            <div>
+                <div class="drawer-header">
+                    <div class="logo">
+                        <img src="assets/oorty_icon.webp" alt="Oorty" class="logo-img" width="32" height="32">
+                        <span class="logo-text">Oorty</span>
+                    </div>
+                    <button class="drawer-close" id="drawerClose" aria-label="Close menu">&times;</button>
                 </div>
-                <button class="drawer-close" id="drawerClose" aria-label="Close menu">&times;</button>
+                <nav class="drawer-links" aria-label="Mobile navigation links">
+                    <a href="https://sednium.com" target="_blank" rel="noopener noreferrer" class="drawer-link drawer-link-sednium">Sednium Lab ↗</a>
+                    <a href="#showcase" class="drawer-link">Product Showcase</a>
+                    <a href="#inference" class="drawer-link">Local Inference</a>
+                    <a href="#vault" class="drawer-link">Markdown Vault</a>
+                    <a href="#sync" class="drawer-link">Encrypted LAN Sync</a>
+                    <a href="#cli" class="drawer-link">Terminal CLI Frontend</a>
+                    <a href="#updates" class="drawer-link">Auto-Updates</a>
+                    <a href="#install" class="drawer-link">Install &amp; Releases</a>
+                    <a href="#changelog" class="drawer-link">Changelog</a>
+                    <a href="#faq" class="drawer-link">FAQ</a>
+                </nav>
             </div>
-            <nav class="drawer-links">
-                <a href="#features" class="drawer-link">Features</a>
-                <a href="#prompt-lab" class="drawer-link">Prompt Lab</a>
-                <a href="#gguf-hub" class="drawer-link">GGUF Hub</a>
-                <a href="#ram-watchdog" class="drawer-link">RAM Watchdog</a>
-                <a href="#obsidian-vault" class="drawer-link">Obsidian Vault</a>
-                <a href="#mcp-agents" class="drawer-link">MCP Agents</a>
-                <a href="#architecture" class="drawer-link">Architecture</a>
-                <a href="#faq" class="drawer-link">FAQ</a>
-            </nav>
             <div class="drawer-footer">
-                <a href="https://github.com/Sednium-Technologies/OORTY/releases/download/v1.0.0/app-release.apk" class="btn btn-primary btn-block shine-effect">
-                    <svg class="download-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                    <span>Download APK (v1.0.0)</span>
-                </a>
-                <p class="drawer-tagline">Native Kotlin & Android Jetpack Compose</p>
+                <a href="https://github.com/Sednium-Technologies/OORTY/releases/latest" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-block">Download Latest Release ↗</a>
+                <a href="https://sednium.com" target="_blank" rel="noopener noreferrer" class="drawer-sednium-link">sednium.com ↗</a>
+                <a href="mailto:support@sednium.com" class="drawer-support">support@sednium.com</a>
+                <p class="drawer-tagline">Zero telemetry. Desktop &amp; Android.</p>
             </div>
         </div>
     </div>
 
-    <!-- Main Content -->
     <main id="main-content">
-        <!-- Hero Section with In-Phone Simulator -->
-        <section class="section hero" id="hero">
-            <div class="hero-glow hero-glow-1"></div>
-            <div class="hero-glow hero-glow-2"></div>
+        <!-- HERO -->
+        <section class="hero" id="hero">
             <div class="container hero-grid">
-                
-                <!-- Hero Content Column -->
-                <div class="hero-content fade-in">
-                    <h1 class="hero-title">
-                        One Interface.<br>
-                        <span class="gradient-text">Every AI Model.</span><br>
-                        Zero Data Lock-In.
-                    </h1>
+                <div class="hero-content">
+                    <div class="runtime-meta">
+                        <span class="duo-tag"><span class="duo-tag-accent">[DESKTOP v3.5.0]</span><span>TAURI + RUST · ELECTRON</span></span>
+                        <span class="meta-sep">/</span>
+                        <span class="duo-tag"><span class="duo-tag-accent">[ANDROID v3.5.0]</span><span>ARM64</span></span>
+                    </div>
+
+                    <h1 class="hero-title">Local-first AI workspaces for the hardware <span class="word-highlight">you own</span>.</h1>
 
                     <p class="hero-subtitle">
-                        Run local GGUF models on-device with zero lock-in, auto-sync Markdown to Obsidian, and orchestrate 8+ cloud providers seamlessly.
+                        Open-source systems software from <a href="https://sednium.com" target="_blank" rel="noopener noreferrer" class="text-link">Sednium Technologies</a>.
+                        Execute GGUF, LiteRT, and ONNX models directly on CPU, GPU, or NPU, persist every conversation in an Obsidian-compatible Markdown vault,
+                        attach terminal CLI agents over stdio, and sync PC and phone over encrypted LAN WebSockets.
                     </p>
 
                     <div class="hero-actions">
-                        <a href="https://github.com/Sednium-Technologies/OORTY/releases/download/v1.0.0/app-release.apk" class="btn btn-primary btn-lg shine-effect pulse-button" id="heroDownloadBtn">
-                            <svg class="download-arrow" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                            <div>
-                                <span class="btn-label-main">Download APK (v1.0.0)</span>
-                                <span class="btn-label-sub">Android 8.0+ &bull; ~89 MB &bull; No Root Required</span>
-                            </div>
+                        <a href="https://github.com/Sednium-Technologies/OORTY/releases/latest" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-lg btn-with-icon-end">
+                            <span>Download Latest Release</span>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
                         </a>
-                        <a href="#demo" class="btn btn-outline btn-lg btn-explore" id="exploreDemoBtn">
-                            <span>Explore Interactive Demo</span>
-                            <svg class="arrow-right" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+                        <a href="#showcase" class="btn btn-outline btn-lg btn-with-icon-end">
+                            <span>Inspect Architecture</span>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
                         </a>
                     </div>
 
-                    <!-- Telemetry Stats Grid -->
                     <div class="hero-stats-grid">
                         <div class="stat-card">
-                            <div class="stat-value">100<span class="stat-unit">%</span></div>
-                            <div class="stat-desc">Offline GGUF Inference</div>
+                            <div class="stat-value tabular">v3.5.0</div>
+                            <div class="stat-desc">Desktop Tauri + Rust</div>
                         </div>
                         <div class="stat-card">
-                            <div class="stat-value">384<span class="stat-unit">D</span></div>
-                            <div class="stat-desc">Vector Memory Recall</div>
+                            <div class="stat-value tabular">v3.5.0</div>
+                            <div class="stat-desc">Android Kotlin + JNI</div>
                         </div>
                         <div class="stat-card">
-                            <div class="stat-value">&lt;10<span class="stat-unit">ms</span></div>
-                            <div class="stat-desc">LiteRT Title Generation</div>
+                            <div class="stat-value">3 ENGINES</div>
+                            <div class="stat-desc">GGUF · LiteRT · ONNX</div>
                         </div>
                         <div class="stat-card">
-                            <div class="stat-value">.md</div>
-                            <div class="stat-desc">Obsidian Vault Dual-Write</div>
+                            <div class="stat-value tabular">0 BYTES</div>
+                            <div class="stat-desc">Cloud Telemetry</div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Interactive Phone Simulator Column -->
-                <div class="hero-phone-wrap fade-in" id="demo"><span id="interactive-lab" style="display:none;"></span>
-                    <div class="phone-device" id="phoneSimulator" role="region" aria-label="Interactive Oorty Phone Demo">
-                        <!-- Dynamic Island / Top Bezel -->
-                        <div class="device-notch">
-                            <div class="camera-lens"></div>
-                            <div class="sensor-pill"></div>
+                <aside class="hero-panel" aria-label="Oorty dual-platform architecture diagram">
+                    <div class="hero-panel-inner">
+                        <div class="hero-panel-head">
+                            <span class="hero-panel-marker">
+                                <span class="hero-panel-square" aria-hidden="true"></span>
+                                <span>SYSTEM TOPOLOGY</span>
+                            </span>
+                            <span>NO RELAY</span>
                         </div>
-
-                        <!-- Inside Device Screen -->
-                        <div class="device-screen">
-                            <!-- Status Bar -->
-                            <div class="screen-status-bar">
-                                <span class="device-clock" id="deviceClock">19:42</span>
-                                <div class="status-icons">
-                                    <span class="signal-badge">5G</span>
-                                    <span class="battery-pill">
-                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" style="display:inline; vertical-align:middle; margin-right:2px;"><circle cx="12" cy="12" r="10"/></svg>
-                                        100%
-                                    </span>
-                                </div>
-                            </div>
-
-                            <!-- Screen App Bar -->
-                            <div class="screen-app-bar">
-                                <div class="app-bar-user">
-                                    <img src="assets/oorty_icon.webp" alt="Oorty" class="app-bar-img" width="28" height="28">
-                                    <div class="app-bar-info">
-                                        <span class="app-bar-name">Oorty Mobile</span>
-                                        <span class="app-bar-status" id="phoneStatusLabel">LOCAL_GGUF &bull; Quick Mode</span>
-                                    </div>
-                                </div>
-                                <div class="app-bar-actions">
-                                    <span class="app-bar-ram-tag" id="phoneRamTag">
-                                        <span class="ram-dot"></span>
-                                        <span>420MB / Safe</span>
-                                    </span>
-                                </div>
-                            </div>
-
-                            <!-- Mode Selector Tabs inside Phone -->
-                            <div class="phone-mode-tabs" role="tablist" aria-label="Phone Demonstration Modes">
-                                <button class="mode-tab-btn active" data-mode="gguf" role="tab" aria-selected="true">
-                                    <svg class="mode-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                                    <span>GGUF</span>
-                                </button>
-                                <button class="mode-tab-btn" data-mode="thinking" role="tab" aria-selected="false">
-                                    <svg class="mode-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a5 5 0 0 1 5 5c0 1.5-.7 2.8-1.7 3.7.8.6 1.4 1.4 1.7 2.3A4.5 4.5 0 0 1 12 18a4.5 4.5 0 0 1-5-5c.3-.9.9-1.7 1.7-2.3C7.7 9.8 7 8.5 7 7a5 5 0 0 1 5-5z"/><path d="M9 22h6"/></svg>
-                                    <span>Thinking</span>
-                                </button>
-                                <button class="mode-tab-btn" data-mode="vault" role="tab" aria-selected="false">
-                                    <svg class="mode-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-                                    <span>Vault</span>
-                                </button>
-                                <button class="mode-tab-btn" data-mode="mcp" role="tab" aria-selected="false">
-                                    <svg class="mode-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
-                                    <span>MCP</span>
-                                </button>
-                                <button class="mode-tab-btn" data-mode="cloud" role="tab" aria-selected="false">
-                                    <svg class="mode-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/></svg>
-                                    <span>Cloud</span>
-                                </button>
-                            </div>
-
-                            <!-- Phone Scrollable Messages Viewport -->
-                            <div class="phone-views-viewport">
-                                <!-- Mode 1: GGUF Token Stream View -->
-                                <div class="phone-view active" id="view-gguf">
-                                    <div class="chat-messages-container">
-                                        <div class="chat-message-bubble user-bubble">
-                                            <p>How do I implement a state-hoisted Compose counter with Flow?</p>
-                                            <span class="bubble-time">17:02</span>
-                                        </div>
-
-                                        <div class="chat-message-bubble bot-bubble">
-                                            <div class="bot-header">
-                                                <span class="model-badge">Qwen 2.5 (0.5B-Instruct)</span>
-                                                <span class="telemetry-pill">28.4 tok/s &bull; 0.72s TTFT</span>
-                                            </div>
-                                            <div class="code-snippet-box">
-                                                <div class="snippet-header">
-                                                    <span>Counter.kt</span>
-                                                    <button class="btn-copy-code" data-copy="@Composable&#10;fun CounterScreen(viewModel: CounterViewModel) {&#10;    val count by viewModel.counter.collectAsStateWithLifecycle()&#10;    Button(onClick = { viewModel.increment() }) {&#10;        Text(&quot;Count: $count&quot;)&#10;    }&#10;}">Copy</button>
-                                                </div>
-                                                <pre><code>@Composable
-fun CounterScreen(viewModel: CounterViewModel) {
-    val count by viewModel.counter.collectAsStateWithLifecycle()
-    Button(onClick = { viewModel.increment() }) {
-        Text("Count: $count")
-    }
-}</code></pre>
-                                            </div>
-                                            <div class="bot-footer">
-                                                <span class="vault-sync-tag">&check; Synced to Documents/Oorty/chats/</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <!-- Mode 2: Real-time Thinking Parsing View -->
-                                <div class="phone-view" id="view-thinking">
-                                    <div class="chat-messages-container">
-                                        <div class="chat-message-bubble user-bubble">
-                                            <p>Derive the time complexity of A* pathfinding on a grid.</p>
-                                            <span class="bubble-time">17:04</span>
-                                        </div>
-
-                                        <div class="chat-message-bubble bot-bubble">
-                                            <div class="bot-header">
-                                                <span class="model-badge">DeepSeek-R1 (1.5B Distill)</span>
-                                                <span class="telemetry-pill">Thinking: 1.84s</span>
-                                            </div>
-                                            <!-- Collapsible Thought Accordion -->
-                                            <details class="thought-accordion" open>
-                                                <summary class="thought-summary">
-                                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:inline-block; vertical-align:middle; margin-right:4px;"><path d="M12 2a5 5 0 0 1 5 5c0 1.5-.7 2.8-1.7 3.7.8.6 1.4 1.4 1.7 2.3A4.5 4.5 0 0 1 12 18a4.5 4.5 0 0 1-5-5c.3-.9.9-1.7 1.7-2.3C7.7 9.8 7 8.5 7 7a5 5 0 0 1 5-5z"/><path d="M9 22h6"/></svg>
-                                                    Thought Process (148 tokens)
-                                                </summary>
-                                                <div class="thought-body">
-                                                    &gt; Branching factor $b$, maximum depth $d$.<br>
-                                                    &gt; If heuristic $h(n)$ is consistent: $O(b^d)$.<br>
-                                                    &gt; PriorityQueue heap extraction cost: $O(\log V)$.
-                                                </div>
-                                            </details>
-                                            <p>The time complexity of $A^*$ in worst-case heuristic scenarios is <strong>$O(b^d)$</strong> where $b$ is the branching factor and $d$ is the shortest path depth.</p>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <!-- Mode 3: Obsidian Vault Raw / Frontmatter View -->
-                                <div class="phone-view" id="view-vault">
-                                    <div class="vault-split-preview">
-                                        <div class="vault-tab-header">
-                                            <span>Documents/Oorty/chats/2026-08-compose.md</span>
-                                            <span class="vault-tag-pill">#obsidian</span>
-                                        </div>
-                                        <div class="vault-code-wrap">
-<pre><code>---
-id: 8f4e2a1c
-title: Compose State Hoisting
-model: Qwen2.5-0.5B-Q4_K_M
-date: 2026-08-31T17:02:14
-tokens: 284
-tags: [compose, android, kotlin]
----
-
-### User
-How do I implement state-hoisted counter?
-
-### Assistant (Qwen 2.5)
-Use `collectAsStateWithLifecycle()`...</code></pre>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <!-- Mode 4: MCP Autonomous Agent Tool View -->
-                                <div class="phone-view" id="view-mcp">
-                                    <div class="mcp-terminal-container">
-                                        <div class="mcp-term-top">
-                                            <span class="term-dot red"></span>
-                                            <span class="term-dot yellow"></span>
-                                            <span class="term-dot green"></span>
-                                            <span class="term-title">ToolCallOrchestrator.kt</span>
-                                        </div>
-                                        <div class="mcp-term-logs">
-                                            <div class="term-row">&gt; [MCP] Server: <code>http://localhost:8080/mcp</code></div>
-                                            <div class="term-row">&gt; [CALL] <span class="hl-tool">vault_search</span>(query="compose state")</div>
-                                            <div class="term-row">&gt; [MATCH] Score 0.94 &rarr; <code>compose.md#L14</code></div>
-                                            <div class="term-row term-success">&gt; [ORCHESTRATION] Tool call resolved in 42ms</div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <!-- Mode 5: Cloud Multi-Provider Router View -->
-                                <div class="phone-view" id="view-cloud">
-                                    <div class="cloud-model-picker">
-                                        <div class="cloud-picker-header">Active Cloud Providers (BYOK)</div>
-                                        <div class="cloud-card-grid">
-                                            <div class="cloud-mini-item active">
-                                                <div class="provider-logo-tag" style="color: #3B82F6;">Gemini 2.5</div>
-                                                <div class="provider-model-title">Flash &bull; Pro</div>
-                                                <span class="provider-sub">Google AI Studio</span>
-                                            </div>
-                                            <div class="cloud-mini-item">
-                                                <div class="provider-logo-tag" style="color: #D97706;">Claude 3.7</div>
-                                                <div class="provider-model-title">Sonnet &bull; Haiku</div>
-                                                <span class="provider-sub">Anthropic API</span>
-                                            </div>
-                                            <div class="cloud-mini-item">
-                                                <div class="provider-logo-tag" style="color: #EF4444;">Groq LPU</div>
-                                                <div class="provider-model-title">Llama 3.3 70B</div>
-                                                <span class="provider-sub">500+ tok/s</span>
-                                            </div>
-                                            <div class="cloud-mini-item">
-                                                <div class="provider-logo-tag" style="color: #10B981;">NVIDIA NIM</div>
-                                                <div class="provider-model-title">DeepSeek R1</div>
-                                                <span class="provider-sub">GPU Accelerated</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Phone Bottom Input Bar -->
-                            <div class="phone-composer-bar">
-                                <button class="composer-btn-attach" aria-label="Add attachment">+</button>
-                                <div class="composer-fake-input">Ask local model anything...</div>
-                                <button class="composer-btn-send" aria-label="Send message">
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
-                                </button>
-                            </div>
+                        <pre class="hero-diagram"><code><span class="hl-accent">[OORTY DESKTOP]</span>  Rust + Tauri v3.5.0 &amp; Electron
+  ├─ crates/oorty-services  (SQLite, Git, PTY, FileWatcher)
+  ├─ GgufSupervisor         (llama-server -> 127.0.0.1:8080/v1)
+  ├─ CliAgentManager        (opencode, claude, codex, oorty-cli)
+  ├─ Obsidian Vault         (Documents/Oorty/chats/*.md)
+  └─ UpdaterManager         (latest.json + Minisign .sig)
+           │
+           │  ws://&lt;lan-ip&gt;:&lt;port&gt;/ws
+           │  QR pairing · capability token · SHA-256 chunks
+           ▼
+<span class="hl-accent">[OORTY ANDROID]</span>  Kotlin + Jetpack Compose v3.5.0
+  ├─ llama.cpp JNI          (ARM64 NEON + GGML Vulkan)
+  ├─ Google LiteRT / ONNX   (.tflite, .litertlm, .onnx, .ort)
+  ├─ AifV4Store + Vault     (INT16_CORE / INT8_RING / Markdown)
+  └─ AndroidAppUpdater      (GitHub APK + .sha256 + signer pin)</code></pre>
+                        <div class="hero-panel-foot">
+                            <span><strong>STATUS:</strong> LOCAL-FIRST</span>
+                            <span>KEYS IN OS KEYSTORE</span>
                         </div>
                     </div>
-                </div>
-
+                </aside>
             </div>
         </section>
 
-        <!-- Ecosystem Ticker / Ribbon -->
-        <div class="ecosystem-strip">
+        <!-- PRODUCT SHOWCASE -->
+        <section class="section section-surface" id="showcase">
             <div class="container">
-                <div class="strip-heading">UNIFYING NATIVE ON-DEVICE HARDWARE & CLOUD FRONTIER MODELS</div>
-                <div class="strip-items-marquee">
-                    <div class="marquee-track">
-                        <span class="eco-pill">
-                            <svg class="eco-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                            <span>llama.cpp GGUF Engine</span>
-                        </span>
-                        <span class="eco-pill">
-                            <svg class="eco-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
-                            <span>Google LiteRT (TensorFlow Lite)</span>
-                        </span>
-                        <span class="eco-pill">
-                            <svg class="eco-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-                            <span>Obsidian Markdown Vault</span>
-                        </span>
-                        <span class="eco-pill">
-                            <svg class="eco-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-                            <span>Model Context Protocol (MCP)</span>
-                        </span>
-                        <span class="eco-pill">
-                            <svg class="eco-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M4.93 19.07l14.14-14.14"/></svg>
-                            <span>Gemini 2.5 Flash / Pro</span>
-                        </span>
-                        <span class="eco-pill">
-                            <svg class="eco-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12h8"/></svg>
-                            <span>Anthropic Claude 3.7</span>
-                        </span>
-                        <span class="eco-pill">
-                            <svg class="eco-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                            <span>Groq Ultra-Fast LPU</span>
-                        </span>
-                        <span class="eco-pill">
-                            <svg class="eco-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="3"/><path d="M7 12h10M12 7v10"/></svg>
-                            <span>NVIDIA NIM Accelerated</span>
-                        </span>
-                        <!-- Marquee Duplicates for infinite seamless loop -->
-                        <span class="eco-pill">
-                            <svg class="eco-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                            <span>llama.cpp GGUF Engine</span>
-                        </span>
-                        <span class="eco-pill">
-                            <svg class="eco-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
-                            <span>Google LiteRT (TensorFlow Lite)</span>
-                        </span>
-                        <span class="eco-pill">
-                            <svg class="eco-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-                            <span>Obsidian Markdown Vault</span>
-                        </span>
-                        <span class="eco-pill">
-                            <svg class="eco-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-                            <span>Model Context Protocol (MCP)</span>
-                        </span>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Section: Interactive Prompt Lab Studio (PromptLabScreen.kt) -->
-        <section class="section section-prompt-lab" id="prompt-lab">
-            <div class="container">
-                <div class="section-header text-center fade-in">
-                    <span class="badge-sub">RAPID PRODUCTIVITY STUDIO</span>
-                    <h2 class="section-title">Interactive Prompt Lab</h2>
-                    <p class="section-desc">Single-turn precision tools implemented in <code>PromptLabScreen.kt</code>. Test real on-device transformations right here in your browser.</p>
-                </div>
-
-                <div class="prompt-lab-studio fade-in">
-                    <!-- Tool Selector -->
-                    <div class="lab-tool-selector" role="tablist">
-                        <button class="lab-tab active" data-tool="summarize" data-tab="summarize" role="tab" aria-selected="true">
-                            <div class="lab-tab-icon-box">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
-                            </div>
-                            <div class="lab-tab-text">
-                                <strong>Summarize</strong>
-                                <span>Key takeaway extraction</span>
-                            </div>
-                        </button>
-                        <button class="lab-tab" data-tool="improve" data-tab="improve" role="tab" aria-selected="false">
-                            <div class="lab-tab-icon-box">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-                            </div>
-                            <div class="lab-tab-text">
-                                <strong>Improve Writing</strong>
-                                <span>Clarity, flow & impact</span>
-                            </div>
-                        </button>
-                        <button class="lab-tab" data-tool="explain" data-tab="explain" role="tab" aria-selected="false">
-                            <div class="lab-tab-icon-box">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-                            </div>
-                            <div class="lab-tab-text">
-                                <strong>Explain Code</strong>
-                                <span>Deep architectural analysis</span>
-                            </div>
-                        </button>
-                    </div>
-
-                    <!-- Interactive Studio Workspace -->
-                    <div class="lab-workspace-grid">
-                        <!-- Input Workspace -->
-                        <div class="lab-panel lab-input-panel">
-                            <div class="panel-header">
-                                <span class="panel-title">Input Text / Code</span>
-                                <button class="btn btn-ghost btn-sm" id="labSampleBtn">Load Sample</button>
-                            </div>
-                            <textarea id="labInputText" class="lab-textarea" placeholder="Paste article, notes, or code snippet to process..." aria-label="Prompt Lab Input"></textarea>
-                            <div class="panel-footer">
-                                <span class="char-counter" id="labCharCounter">0 characters</span>
-                                <button class="btn btn-primary btn-sm shine-effect" id="labExecuteBtn">
-                                    <span>Run Transformation</span>
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-                                </button>
-                            </div>
-                        </div>
-
-                        <!-- Output Workspace -->
-                        <div class="lab-panel lab-output-panel">
-                            <div class="panel-header">
-                                <span class="panel-title">AI Output & Telemetry</span>
-                                <button class="btn btn-ghost btn-sm" id="labCopyOutputBtn">Copy Output</button>
-                            </div>
-                            <div class="lab-output-display" id="labOutputArea">
-                                <div class="output-placeholder">
-                                    <svg class="pulse-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
-                                    <p>Select a tool and click "Run Transformation" to view the generated output.</p>
-                                </div>
-                            </div>
-                            <div class="panel-footer lab-telemetry-footer">
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="display:inline; vertical-align:middle; margin-right:4px;"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                                <span>Mode: LOCAL_GGUF &bull; Temperature: 0.7</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Section: HuggingFace GGUF Hub Browser (HuggingFaceApi.kt) -->
-        <section class="section section-hf-hub" id="gguf-hub">
-            <div class="container">
-                <div class="section-header text-center fade-in">
-                    <span class="badge-sub">ON-DEVICE MODEL REPOSITORY</span>
-                    <h2 class="section-title">Built-In HuggingFace GGUF Hub</h2>
-                    <p class="section-desc">Search, inspect and stream-download quantized GGUF weights directly into <code>Documents/Oorty/models/</code> with live download speed telemetry.</p>
-                </div>
-
-                <!-- Model Cards Grid -->
-                <div class="hf-models-grid fade-in">
-                    <!-- Model Card 1 -->
-                    <div class="hf-card">
-                        <div class="hf-card-top">
-                            <span class="hf-tag tag-ultralight">Ultra-Light</span>
-                            <span class="hf-size">398 MB</span>
-                        </div>
-                        <h3 class="hf-name">Qwen 2.5 (0.5B-Instruct)</h3>
-                        <p class="hf-desc">Smallest high-efficiency model. Ideal for 4GB RAM phones. Highest generation speed (35+ tok/s).</p>
-                        <div class="hf-spec-row">
-                            <span>Quant: <code>Q4_K_M</code></span>
-                            <span>Context: 2,048</span>
-                        </div>
-                        <button class="btn btn-outline btn-block btn-download-model" data-model="Qwen2.5-0.5B-Instruct-Q4_K_M.gguf">
-                            <span>Download to Oorty</span>
-                            <svg class="download-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                        </button>
-                    </div>
-
-                    <!-- Model Card 2 (Recommended) -->
-                    <div class="hf-card featured">
-                        <div class="hf-badge-popular">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" style="display:inline; vertical-align:middle; margin-right:3px;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-                            Recommended
-                        </div>
-                        <div class="hf-card-top">
-                            <span class="hf-tag tag-balanced">Balanced</span>
-                            <span class="hf-size">780 MB</span>
-                        </div>
-                        <h3 class="hf-name">Llama 3.2 (1B-Instruct)</h3>
-                        <p class="hf-desc">The sweet spot for mobile instruction following, coding snippets, and concise explanations.</p>
-                        <div class="hf-spec-row">
-                            <span>Quant: <code>Q4_K_M</code></span>
-                            <span>Context: 4,096</span>
-                        </div>
-                        <button class="btn btn-primary btn-block btn-download-model shine-effect" data-model="Llama-3.2-1B-Instruct-Q4_K_M.gguf">
-                            <span>Download to Oorty</span>
-                            <svg class="download-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                        </button>
-                    </div>
-
-                    <!-- Model Card 3 -->
-                    <div class="hf-card">
-                        <div class="hf-card-top">
-                            <span class="hf-tag tag-power">Reasoning</span>
-                            <span class="hf-size">1.6 GB</span>
-                        </div>
-                        <h3 class="hf-name">Gemma 2 (2B-IT)</h3>
-                        <p class="hf-desc">Google's powerhouse compact architecture with superior knowledge synthesis and mathematical reasoning.</p>
-                        <div class="hf-spec-row">
-                            <span>Quant: <code>Q4_K_M</code></span>
-                            <span>Context: 4,096</span>
-                        </div>
-                        <button class="btn btn-outline btn-block btn-download-model" data-model="gemma-2-2b-it-Q4_K_M.gguf">
-                            <span>Download to Oorty</span>
-                            <svg class="download-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                        </button>
-                    </div>
-
-                    <!-- Model Card 4 -->
-                    <div class="hf-card">
-                        <div class="hf-card-top">
-                            <span class="hf-tag tag-autonomous">Autonomous MCP</span>
-                            <span class="hf-size">2.3 GB</span>
-                        </div>
-                        <h3 class="hf-name">Phi-3-Mini (3.8B-4k)</h3>
-                        <p class="hf-desc">Full agentic tool calling support with high JSON parsing reliability and deep multi-turn context retention.</p>
-                        <div class="hf-spec-row">
-                            <span>Quant: <code>Q4_K_M</code></span>
-                            <span>Context: 4,096</span>
-                        </div>
-                        <button class="btn btn-outline btn-block btn-download-model" data-model="Phi-3-mini-4k-instruct-q4.gguf">
-                            <span>Download to Oorty</span>
-                            <svg class="download-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- In-App Download Simulation Widget -->
-                <div class="download-simulation-card fade-in" id="downloadSimulationCard">
-                    <div class="sim-header">
-                        <div class="sim-title">
-                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="display:inline; vertical-align:middle; margin-right:4px;"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                            <span>In-App HuggingFace Download Pipeline (<code>HuggingFaceApi.kt</code>)</span>
-                        </div>
-                        <span class="sim-status" id="simStatus">Ready</span>
-                    </div>
-                    <div class="sim-meta-row">
-                        <span id="simModelName">Llama-3.2-1B-Instruct-Q4_K_M.gguf</span>
-                        <span id="simSpeed">0 MB/s</span>
-                    </div>
-                    <div class="sim-progress-bar-wrap">
-                        <div class="sim-progress-bar" id="simProgressBar"></div>
-                    </div>
-                    <div class="sim-footer-row">
-                        <span>Target: <code>Documents/Oorty/models/</code></span>
-                        <span id="simPercent">0%</span>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Section: Dynamic RAM Watchdog Calculator (HardwareChecker.kt) -->
-        <section class="section section-ram" id="ram-watchdog">
-            <div class="container">
-                <div class="section-header text-center fade-in">
-                    <span class="badge-sub">HARDWARE SAFETY</span>
-                    <h2 class="section-title">Dynamic RAM Watchdog & Fit Matrix</h2>
-                    <p class="section-desc">Implemented with <code>ActivityManager.MemoryInfo</code> in <code>HardwareChecker.kt</code>. Never worry about Out-Of-Memory system crashes.</p>
-                </div>
-
-                <div class="ram-calculator-box fade-in">
-                    <div class="ram-selector-bar" role="group" aria-label="Select Device RAM">
-                        <button class="ram-btn" data-ram="4" data-tab="4">4 GB RAM</button>
-                        <button class="ram-btn active" data-ram="6" data-tab="6">6 GB RAM</button>
-                        <button class="ram-btn" data-ram="8" data-tab="8">8 GB RAM</button>
-                        <button class="ram-btn" data-ram="12" data-tab="12">12 GB+ RAM</button>
-                    </div>
-
-                    <div class="ram-display-card">
-                        <div class="ram-card-header">
-                            <div>
-                                <h3 class="ram-title" id="calcModelTitle">Llama 3.2 (1B-Instruct)</h3>
-                                <span class="ram-quant-tag" id="calcQuantTag">Quant: Q4_K_M &bull; ~850 MB VRAM</span>
-                            </div>
-                            <div class="ram-safety-badge badge-safe" id="calcSafetyBadge">
-                                <span class="badge-dot-svg"></span>
-                                <span>Comfortable Fit</span>
-                            </div>
-                        </div>
-
-                        <p class="ram-explanation" id="calcExplanation">
-                            Optimal choice for 6GB devices. Delivers 25–35 tok/s decode speed with fast responses and low battery consumption. Leaves ample RAM for Android OS.
-                        </p>
-
-                        <div class="ram-gauge-container">
-                            <div class="gauge-labels">
-                                <span>Estimated VRAM Usage</span>
-                                <span id="calcGaugeVal">~850 MB / 6,144 MB (13.8%)</span>
-                            </div>
-                            <div class="gauge-bar-track">
-                                <div class="gauge-bar-fill fill-green" id="calcGaugeFill" style="width: 14%;"></div>
-                            </div>
-                        </div>
-
-                        <div class="ram-metrics-grid">
-                            <div class="metric-card">
-                                <span class="metric-label">Expected Speed</span>
-                                <strong class="metric-value" id="calcSpeedVal">~30 tok/s</strong>
-                            </div>
-                            <div class="metric-card">
-                                <span class="metric-label">Max Context</span>
-                                <strong class="metric-value" id="calcContextVal">4,096 Tokens</strong>
-                            </div>
-                            <div class="metric-card">
-                                <span class="metric-label">Agentic Rating</span>
-                                <strong class="metric-value" id="calcAgenticVal">Limited (Fast)</strong>
-                            </div>
-                            <div class="metric-card">
-                                <span class="metric-label">Crash Risk</span>
-                                <strong class="metric-value text-green" id="calcRiskVal">Zero (Safe)</strong>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Section: Features Grid -->
-        <section class="section section-features" id="features">
-            <div class="container">
-                <div class="section-header text-center fade-in">
-                    <span class="badge-sub">COMPLETE CAPABILITIES</span>
-                    <h2 class="section-title">Built Without Compromise</h2>
-                    <p class="section-desc">Designed from the ground up in native Kotlin with Jetpack Compose for uncompromising speed and privacy.</p>
-                </div>
-
-                <div class="features-card-grid fade-in">
-                    <div class="feat-card">
-                        <div class="feat-icon-box">
-                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                        </div>
-                        <h3>Native llama.cpp JNI Engine</h3>
-                        <p>Zero Python, zero Node.js daemon overhead. High-performance C++ bindings via <code>llamacpp-kotlin</code> executing direct ARM NEON & Vulkan instructions.</p>
-                    </div>
-
-                    <div class="feat-card">
-                        <div class="feat-icon-box">
-                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-                        </div>
-                        <h3>Obsidian Markdown Dual-Write</h3>
-                        <p>Every chat turn is automatically formatted into clean Markdown with YAML frontmatter tags and saved directly to your local documents folder.</p>
-                    </div>
-
-                    <div class="feat-card">
-                        <div class="feat-icon-box">
-                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
-                        </div>
-                        <h3>Model Context Protocol (MCP)</h3>
-                        <p>Run multi-server tool loops with strict JSON schema validation, human approval prompts, and local SQLite query execution.</p>
-                    </div>
-
-                    <div class="feat-card">
-                        <div class="feat-icon-box">
-                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                        </div>
-                        <h3>Zero Telemetry & 100% Offline</h3>
-                        <p>Your chats, memory embeddings, and API keys never leave your phone. Works seamlessly in airplane mode without internet connectivity.</p>
-                    </div>
-
-                    <div class="feat-card">
-                        <div class="feat-icon-box">
-                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-2.04z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-2.04z"/></svg>
-                        </div>
-                        <h3>Real-Time Reasoning Parser</h3>
-                        <p>Streaming <code>&lt;think&gt;</code> token parser dynamically hides/reveals model reasoning accordions without blocking generation flow.</p>
-                    </div>
-
-                    <div class="feat-card">
-                        <div class="feat-icon-box">
-                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/></svg>
-                        </div>
-                        <h3>Multi-Cloud Router (BYOK)</h3>
-                        <p>Bring your own API keys for Google Gemini 2.5, Claude 3.7, OpenAI, Groq, Mistral, and NVIDIA NIM with zero subscription fees.</p>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Section: Obsidian Markdown Storage (StorageHelper.kt) -->
-        <section class="section section-obsidian" id="obsidian-vault">
-            <div class="container obsidian-split-grid">
-                <div class="obsidian-info fade-in">
-                    <span class="badge-sub">ZERO LOCK-IN STORAGE</span>
-                    <h2 class="section-title">Your Chats Belong In Your Obsidian Vault</h2>
-                    <p class="obsidian-p">
-                        Unlike proprietary apps that trap your conversations inside locked SQLite databases, Oorty dual-writes every session as plain text Markdown.
+                <div class="section-header text-center">
+                    <span class="badge-sub">[01 // PRODUCT SHOWCASE]</span>
+                    <h2 class="section-title">Two desktop runtimes. One native mobile companion.</h2>
+                    <p class="section-desc">
+                        Choose the native Rust + Tauri v2 desktop binary, the cross-platform Electron workspace, or the ARM64 Android APK. Every target reads the same Markdown vault and speaks the same LAN sync protocol.
                     </p>
-                    
-                    <div class="obsidian-points-list">
-                        <div class="obsidian-point">
-                            <div class="point-icon">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-                            </div>
-                            <div>
-                                <h4>YAML Metadata Frontmatter</h4>
-                                <p>Includes session ID, model name, token timestamps, and auto-generated topic tags.</p>
+                </div>
+
+                <div class="showcase-controls">
+                    <div class="tab-group" role="tablist" aria-label="Oorty runtime platforms" data-tab-group="showcase">
+                        <button type="button" class="tab-btn active" role="tab" aria-selected="true" tabindex="0" data-tab-target="panel-tauri">
+                            <span>Desktop · Tauri + Rust</span>
+                            <span class="tab-btn-tag tabular">v3.5.0</span>
+                        </button>
+                        <button type="button" class="tab-btn" role="tab" aria-selected="false" tabindex="-1" data-tab-target="panel-electron">
+                            <span>Desktop · Electron</span>
+                            <span class="tab-btn-tag tabular">v3.5.0</span>
+                        </button>
+                        <button type="button" class="tab-btn" role="tab" aria-selected="false" tabindex="-1" data-tab-target="panel-android">
+                            <span>Android · Kotlin</span>
+                            <span class="tab-btn-tag tabular">v3.5.0</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="showcase-shell">
+                    <div class="showcase-surface">
+                        <div class="tab-panel" id="panel-tauri" role="tabpanel" data-tab-panel="showcase">
+                            <div class="showcase-grid">
+                                <div>
+                                    <div class="showcase-meta-row">
+                                        <span class="duo-tag"><span class="duo-tag-accent">TAURI v2</span><span>RUST BACKEND</span></span>
+                                        <span class="duo-tag"><span class="duo-tag-accent">REACT 19</span><span>VITE 8</span></span>
+                                    </div>
+                                    <h3 class="showcase-title">Oorty Desktop — Rust + Tauri v3.5.0</h3>
+                                    <p class="showcase-summary">
+                                        Native multi-threaded backend built on <code>oorty-core</code> and <code>oorty-services</code>. Runs bundled SQLite, vendored libgit2, PTY terminals, local GGUF process supervision, LAN WebSocket sync, and Minisign-verified GitHub auto-updates inside a lightweight OS WebView.
+                                    </p>
+                                    <ul class="feature-list">
+                                        <li><strong>Native process supervisors.</strong> Isolates <code>llama-server</code> crashes, tracks GPU offload and memory limits, and manages external CLI agents over stdio/PTY.</li>
+                                        <li><strong>Cross-platform bundles.</strong> Ships Linux (<code>.AppImage</code>, <code>.deb</code>, <code>.rpm</code>), macOS (<code>.app.tar.gz</code>, <code>.dmg</code>), and Windows (<code>-setup.exe</code>, <code>.msi</code>).</li>
+                                        <li><strong>Cryptographic auto-updates.</strong> Verifies downloaded payloads against <code>latest.json</code> and Minisign <code>.sig</code> sidecars before launching installers.</li>
+                                    </ul>
+                                    <div class="showcase-actions">
+                                        <a href="https://github.com/Sednium-Technologies/OORTY/releases/latest" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-with-icon-end">
+                                            <span>Download Tauri v3.5.0</span>
+                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                                        </a>
+                                        <a href="#updates" class="btn btn-outline">Inspect Update Contract →</a>
+                                    </div>
+                                </div>
+                                <div class="info-panel">
+                                    <h3>Tauri v3.5.0 Specification</h3>
+                                    <dl class="spec-list">
+                                        <div class="spec-row"><dt>Package</dt><dd><code>@oorty/desktop-tauri</code></dd></div>
+                                        <div class="spec-row"><dt>Bundle ID</dt><dd><code>com.sednium.oorty</code></dd></div>
+                                        <div class="spec-row"><dt>Rust Crates</dt><dd><code>oorty-core</code>, <code>oorty-services</code></dd></div>
+                                        <div class="spec-row"><dt>Targets</dt><dd>Linux, macOS (arm64/x64), Windows</dd></div>
+                                        <div class="spec-row"><dt>Updater Feed</dt><dd><code>releases/latest/download/latest.json</code></dd></div>
+                                        <div class="spec-row"><dt>Signature</dt><dd>Minisign (<code>.sig</code> required)</dd></div>
+                                    </dl>
+                                    <a href="https://github.com/Sednium-Technologies/OORTY/tree/main/pc/apps/oorty-desktop-tauri" target="_blank" rel="noopener noreferrer" class="text-link">Browse Tauri source on GitHub →</a>
+                                </div>
                             </div>
                         </div>
-                        <div class="obsidian-point">
-                            <div class="point-icon">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-                            </div>
-                            <div>
-                                <h4>Direct File System Access</h4>
-                                <p>Open <code>Documents/Oorty/chats/</code> directly in Obsidian, Logseq, VS Code, or Git.</p>
+
+                        <div class="tab-panel" id="panel-electron" role="tabpanel" data-tab-panel="showcase" hidden>
+                            <div class="showcase-grid">
+                                <div>
+                                    <div class="showcase-meta-row">
+                                        <span class="duo-tag"><span class="duo-tag-accent">ELECTRON 41</span><span>NODE >=24</span></span>
+                                        <span class="duo-tag"><span class="duo-tag-accent">PACMAN / NSIS</span><span>APPIMAGE</span></span>
+                                    </div>
+                                    <h3 class="showcase-title">Oorty Desktop — Electron Runtime v3.5.0</h3>
+                                    <p class="showcase-summary">
+                                        Full Node.js + Electron shell sharing the exact <code>@oorty/ui</code>, <code>@oorty/services</code>, and <code>@oorty/shared</code> TypeScript workspace packages. Built for workflows that require Node-native MCP servers, <code>node-pty</code> sessions, or Arch/Pacman packaging.
+                                    </p>
+                                    <ul class="feature-list">
+                                        <li><strong>Shared workspace core.</strong> Identical chat, diff viewer, terminal panes, and Markdown storage semantics as the Tauri shell.</li>
+                                        <li><strong>Native search &amp; PTY integration.</strong> Ships prebuilt <code>node-pty</code> and native search tools across Linux, macOS, and Windows.</li>
+                                        <li><strong>Differential auto-updates.</strong> Configured with <code>electron-updater</code> against official GitHub Release manifests.</li>
+                                    </ul>
+                                    <div class="showcase-actions">
+                                        <a href="https://github.com/Sednium-Technologies/OORTY/releases/latest" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-with-icon-end">
+                                            <span>Download Electron Builds</span>
+                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                                        </a>
+                                        <a href="https://github.com/Sednium-Technologies/OORTY/tree/main/pc/packages/desktop" target="_blank" rel="noopener noreferrer" class="btn btn-outline">View Electron Package →</a>
+                                    </div>
+                                </div>
+                                <div class="info-panel">
+                                    <h3>Electron v3.5.0 Specification</h3>
+                                    <dl class="spec-list">
+                                        <div class="spec-row"><dt>Package</dt><dd><code>@oorty/desktop</code></dd></div>
+                                        <div class="spec-row"><dt>Engine</dt><dd>Electron 41 + Node &ge;24</dd></div>
+                                        <div class="spec-row"><dt>Linux Formats</dt><dd>AppImage, Pacman, Deb</dd></div>
+                                        <div class="spec-row"><dt>Windows / macOS</dt><dd>NSIS x64, macOS App</dd></div>
+                                        <div class="spec-row"><dt>Updater</dt><dd><code>electron-updater</code> v6</dd></div>
+                                        <div class="spec-row"><dt>License</dt><dd>Apache-2.0</dd></div>
+                                    </dl>
+                                </div>
                             </div>
                         </div>
-                        <div class="obsidian-point">
-                            <div class="point-icon">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-                            </div>
-                            <div>
-                                <h4>Bi-directional Wikilinks</h4>
-                                <p>Link ideas across conversations with standard <code>[[note-title]]</code> syntax.</p>
+
+                        <div class="tab-panel" id="panel-android" role="tabpanel" data-tab-panel="showcase" hidden>
+                            <div class="showcase-grid">
+                                <div>
+                                    <div class="showcase-meta-row">
+                                        <span class="duo-tag"><span class="duo-tag-accent">KOTLIN 2.2</span><span>JETPACK COMPOSE</span></span>
+                                        <span class="duo-tag"><span class="duo-tag-accent">ARM64-V8A</span><span>VULKAN JNI</span></span>
+                                    </div>
+                                    <h3 class="showcase-title">Oorty Android — On-Device Companion v3.5.0</h3>
+                                    <p class="showcase-summary">
+                                        Native Kotlin + Jetpack Compose application targeting ARM64 hardware. Executes local <code>.gguf</code>, <code>.litertlm</code>, <code>.tflite</code>, <code>.onnx</code>, and <code>.ort</code> models offline with uncompressed mmap loading, SoC big-core thread pinning, and Android Keystore secrets.
+                                    </p>
+                                    <ul class="feature-list">
+                                        <li><strong>Three native inference stacks.</strong> Direct JNI bindings to <code>llama.cpp</code> with GGML Vulkan, Google LiteRT / MediaPipe, and ONNX Runtime Mobile with NNAPI.</li>
+                                        <li><strong>Zero fake fallbacks.</strong> Fails explicitly if native runtimes or weights are missing instead of fabricating output.</li>
+                                        <li><strong>Verified self-updater.</strong> Checks GitHub Releases, validates the <code>.sha256</code> asset and APK certificate SHA-256 pin, then installs via Android <code>PackageInstaller</code>.</li>
+                                    </ul>
+                                    <div class="showcase-actions">
+                                        <a href="https://github.com/Sednium-Technologies/OORTY/releases/latest" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-with-icon-end">
+                                            <span>Download Android APK v3.5.0</span>
+                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                                        </a>
+                                        <a href="https://github.com/Sednium-Technologies/OORTY/tree/main/mobile" target="_blank" rel="noopener noreferrer" class="btn btn-outline">Browse Android Source →</a>
+                                    </div>
+                                </div>
+                                <div class="info-panel">
+                                    <h3>Android v3.5.0 Specification</h3>
+                                    <dl class="spec-list">
+                                        <div class="spec-row"><dt>Application ID</dt><dd><code>oorty.sednium.app</code></dd></div>
+                                        <div class="spec-row"><dt>Version</dt><dd class="tabular">3.5.0 (code 350)</dd></div>
+                                        <div class="spec-row"><dt>Min / Target SDK</dt><dd class="tabular">API 26 (Android 8.0) / 35</dd></div>
+                                        <div class="spec-row"><dt>ABI</dt><dd><code>arm64-v8a</code> (armv8.2-a)</dd></div>
+                                        <div class="spec-row"><dt>Engines</dt><dd>GGUF, LiteRT, ONNX Runtime</dd></div>
+                                        <div class="spec-row"><dt>Verification</dt><dd>SHA-256 + Signer Pin</dd></div>
+                                    </dl>
+                                </div>
                             </div>
                         </div>
                     </div>
                 </div>
+            </div>
+        </section>
 
-                <!-- Interactive Markdown vs Rendered Viewer -->
-                <div class="obsidian-interactive-viewer fade-in">
-                    <div class="viewer-top-bar">
-                        <div class="viewer-tabs" role="tablist">
-                            <button class="v-tab active" id="btnRawMd" role="tab" aria-selected="true">Raw Markdown (.md)</button>
-                            <button class="v-tab" id="btnRenderedMd" role="tab" aria-selected="false">Obsidian Rendered</button>
+        <!-- LOCAL-FIRST NEURAL INFERENCE -->
+        <section class="section" id="inference">
+            <div class="container">
+                <div class="section-header text-center">
+                    <span class="badge-sub">[02 // LOCAL-FIRST NEURAL INFERENCE]</span>
+                    <h2 class="section-title">GGUF, LiteRT, and ONNX directly on your silicon.</h2>
+                    <p class="section-desc">
+                        Oorty runs models directly against local CPU, GPU, and mobile NPU hardware without routing prompts through a Sednium proxy. Attach existing Ollama or LM Studio servers, or bring your own API keys when you want external providers.
+                    </p>
+                </div>
+
+                <div class="features-card-grid features-grid-spaced">
+                    <article class="feat-card">
+                        <div class="card-index"><span>[ENGINE 01]</span><span>DESKTOP + ANDROID</span></div>
+                        <div class="feat-icon-box" aria-hidden="true">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
                         </div>
-                        <button class="btn btn-ghost btn-sm btn-copy-note" id="btnCopyNote">Copy Note</button>
+                        <h3>GGUF via llama.cpp</h3>
+                        <p>
+                            Desktop runs a managed <code>llama-server</code> supervisor exposing <code>127.0.0.1:8080/v1</code> with GPU offload and crash isolation. Android uses <code>llamacpp-kotlin</code> plus custom C++ JNI with ARMv8.2 dot-product and GGML Vulkan acceleration.
+                        </p>
+                    </article>
+
+                    <article class="feat-card">
+                        <div class="card-index"><span>[ENGINE 02]</span><span>ANDROID NPU / GPU</span></div>
+                        <div class="feat-icon-box" aria-hidden="true">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/></svg>
+                        </div>
+                        <h3>Google LiteRT &amp; MediaPipe</h3>
+                        <p>
+                            Native Android support for <code>.litertlm</code>, <code>.tflite</code>, and <code>.task</code> bundles stored uncompressed in APK/disk memory for zero-copy <code>mmap</code> inference via <code>litert</code> and <code>tasks-genai</code>.
+                        </p>
+                    </article>
+
+                    <article class="feat-card">
+                        <div class="card-index"><span>[ENGINE 03]</span><span>ONNX RUNTIME</span></div>
+                        <div class="feat-icon-box" aria-hidden="true">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/></svg>
+                        </div>
+                        <h3>ONNX Runtime Mobile &amp; Rust</h3>
+                        <p>
+                            Executes <code>.onnx</code> and <code>.ort</code> graphs via <code>onnxruntime-android</code> with optional NNAPI delegation on mobile, and dynamic <code>ort</code> execution inside Rust <code>oorty-services</code> for local generative and diffusion pipelines.
+                        </p>
+                    </article>
+                </div>
+
+                <div class="feature-split split-spaced">
+                    <div class="feature-copy">
+                        <ul class="feature-list">
+                            <li>
+                                <strong>Ollama &amp; LM Studio auto-discovery.</strong>
+                                Probes <code>127.0.0.1:11434</code> (Ollama) and <code>127.0.0.1:1234</code> (LM Studio) so existing local weights appear inside Oorty without duplication.
+                            </li>
+                            <li>
+                                <strong>Hardware memory watchdogs.</strong>
+                                Reads available system RAM via <code>OortyHardwareProfile</code> and Android memory managers before loading weights, warning before out-of-memory faults.
+                            </li>
+                            <li>
+                                <strong>Streaming thought separation.</strong>
+                                Streams tokens over SSE and separates model <code>&lt;think&gt;</code> reasoning traces from the final response cleanly.
+                            </li>
+                            <li>
+                                <strong>Optional BYO cloud providers.</strong>
+                                Configure your own API keys for Gemini, OpenAI, Anthropic, xAI, Groq, OpenRouter, DeepSeek, or NVIDIA NIM—held locally in OS keystores and sent straight to the provider.
+                            </li>
+                        </ul>
                     </div>
 
-                    <div class="viewer-content-viewport">
-                        <!-- Raw Markdown Pane -->
-                        <div class="viewer-pane active" id="paneRawMd">
-<pre><code>---
-id: a7f89b32-e1c4-4091-88f2
-title: Jetpack Compose Flow Lifecycle
-model: Qwen2.5-0.5B-Instruct-Q4_K_M
-date: 2026-08-31T17:02:14Z
-tokens_in: 42
-tokens_out: 186
-tok_per_sec: 28.4
-tags:
-  - #android
-  - #jetpack-compose
-  - #stateflow
----
+                    <div class="info-panel">
+                        <h3>Local Runtime Endpoints</h3>
+                        <p>Attach Oorty Desktop to local OpenAI-compatible inference servers.</p>
+                        <div class="cli-command-box">
+                            <code>llama-server -m model.gguf --port 8080</code>
+                            <button type="button" class="btn-copy-install" data-copy="llama-server -m model.gguf --port 8080" aria-label="Copy llama-server command">Copy</button>
+                        </div>
+                        <div class="cli-command-box">
+                            <code>ollama serve</code>
+                            <button type="button" class="btn-copy-install" data-copy="ollama serve" aria-label="Copy Ollama command">Copy</button>
+                        </div>
+                        <div class="cli-command-box">
+                            <code>lms server start</code>
+                            <button type="button" class="btn-copy-install" data-copy="lms server start" aria-label="Copy LM Studio command">Copy</button>
+                        </div>
+                        <p class="panel-note">No external inference servers required when running built-in supervisors.</p>
+                    </div>
+                </div>
 
-# Jetpack Compose Flow Lifecycle
+                <div id="models">
+                    <div class="model-grid">
+                        <article class="model-card">
+                            <div class="model-card-top">
+                                <span class="model-badge">Ultra-light</span>
+                                <span class="model-size tabular">4–6 GB RAM</span>
+                            </div>
+                            <h3 class="model-name">MiniCPM 1B / Qwen 3.5 0.5B</h3>
+                            <p class="model-desc">Compact instruct models suited for entry-level phones and fanless laptops.</p>
+                            <div class="model-specs"><span>GGUF Q4</span><span>LiteRT</span><span>Low RAM</span></div>
+                        </article>
+
+                        <article class="model-card featured">
+                            <div class="model-card-top">
+                                <span class="model-badge">Balanced</span>
+                                <span class="model-size tabular">6–12 GB RAM</span>
+                            </div>
+                            <h3 class="model-name">Qwen 3.5 1.5B–3B / LFM 3</h3>
+                            <p class="model-desc">Strong multilingual and code synthesis across mainstream Android and laptop hardware.</p>
+                            <div class="model-specs"><span>GGUF Q4</span><span>LiteRT</span><span>ONNX</span></div>
+                        </article>
+
+                        <article class="model-card">
+                            <div class="model-card-top">
+                                <span class="model-badge">Workstation</span>
+                                <span class="model-size tabular">12 GB+ RAM</span>
+                            </div>
+                            <h3 class="model-name">Qwen 3.5 7B–14B / MiniCPM 3</h3>
+                            <p class="model-desc">Larger context windows for repository analysis, tool calling, and diff synthesis on desktop GPUs.</p>
+                            <div class="model-specs"><span>GGUF Q4/Q5</span><span>CUDA / Vulkan / Metal</span></div>
+                        </article>
+                    </div>
+
+                    <div class="table-wrap">
+                        <table class="fit-table">
+                            <caption>Hardware Memory Sizing Reference</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Device RAM</th>
+                                    <th scope="col">Parameter Range</th>
+                                    <th scope="col">Format Targets</th>
+                                    <th scope="col">Example Families</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr><td class="tabular">4–6 GB</td><td class="tabular">0.5B–1B</td><td>GGUF Q4, LiteRT</td><td>MiniCPM 1B, Qwen 3.5 0.5B, LFM 3 1B</td></tr>
+                                <tr><td class="tabular">6–8 GB</td><td class="tabular">1B–2B</td><td>GGUF Q4, LiteRT, ONNX</td><td>Qwen 3.5 1.5B, LFM 3 1B, MiniCPM 1B</td></tr>
+                                <tr><td class="tabular">8–12 GB</td><td class="tabular">3B–4B</td><td>GGUF Q4, LiteRT, ONNX</td><td>Qwen 3.5 3B, MiniCPM 3 4B, LFM 3 3B</td></tr>
+                                <tr><td class="tabular">12 GB+</td><td class="tabular">7B–14B</td><td>GGUF Q4/Q5, ONNX</td><td>Qwen 3.5 7B–14B, MiniCPM 3 4B</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- OBSIDIAN-COMPATIBLE MARKDOWN VAULT -->
+        <section class="section section-surface" id="vault">
+            <div class="container">
+                <div class="section-header text-center">
+                    <span class="badge-sub">[03 // OBSIDIAN-COMPATIBLE MARKDOWN VAULT]</span>
+                    <h2 class="section-title">Plain files you can inspect, grep, and back up forever.</h2>
+                    <p class="section-desc">
+                        Conversations are never trapped inside an opaque SaaS database. Oorty dual-writes sessions as human-readable Markdown with YAML frontmatter alongside deterministic AIF v4.1 orbital memory rings.
+                    </p>
+                </div>
+
+                <div class="feature-split">
+                    <div class="feature-copy">
+                        <ul class="feature-list">
+                            <li>
+                                <strong>Obsidian &amp; Git ready.</strong>
+                                Sessions live under <code>Documents/Oorty/chats/</code> with structured YAML frontmatter for model ID, timestamps, token counts, and tags—open them directly in Obsidian, Logseq, or VS Code.
+                            </li>
+                            <li>
+                                <strong>Dual-write consistency.</strong>
+                                Android and Desktop keep fast SQLite / Room indices for instant search while flushing readable <code>.md</code> transcripts to your vault directory.
+                            </li>
+                            <li>
+                                <strong>AIF v4.1 orbital rings.</strong>
+                                Rust <code>AifStore</code> and Android <code>AifV4Store</code> organize persistent context across <code>INT16_CORE</code>, <code>INT8_RING</code>, and <code>INT2_CRUST</code> encrypted storage rings with HMAC verification.
+                            </li>
+                            <li>
+                                <strong>Zero lock-in.</strong>
+                                Delete a single note, archive a project folder with <code>git</code>, or migrate the entire vault manually at any time.
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div class="vault-frame">
+                        <div class="vault-surface">
+                            <div class="vault-top-bar">
+                                <div class="tab-group" role="tablist" aria-label="Vault format view" data-tab-group="vault">
+                                    <button type="button" class="tab-btn active" role="tab" aria-selected="true" tabindex="0" data-tab-target="vault-source">Markdown Source</button>
+                                    <button type="button" class="tab-btn" role="tab" aria-selected="false" tabindex="-1" data-tab-target="vault-rendered">Rendered Session</button>
+                                </div>
+                                <button type="button" class="btn-copy-note" data-copy-target="vaultRawSource" data-copy="true">Copy .md</button>
+                            </div>
+                            <div class="vault-viewport">
+                                <div class="tab-panel" id="vault-source" role="tabpanel" data-tab-panel="vault">
+<pre class="vault-pre"><code id="vaultRawSource">---
+id: oorty-2026-12-01-vulkan-offload
+title: Inspect GGML Vulkan layer tuning
+model: qwen3.5-3b-q4_k_m.gguf
+runtime: llama.cpp-jni
+created: 2026-12-01T08:15:00Z
+tokens_in: 412
+tokens_out: 184
+tags: [oorty, local-inference, vulkan]
+---
 
 ## User
-How do I implement a state-hoisted Compose counter with Flow?
+Verify whether Android arm64-v8a enables GGML_VULKAN in CMake.
 
-## Assistant (Qwen 2.5)
-Here is the production implementation:
-
-```kotlin
-@Composable
-fun CounterScreen(viewModel: CounterViewModel) {
-    val count by viewModel.counter.collectAsStateWithLifecycle()
-    Button(onClick = { viewModel.increment() }) {
-        Text("Count: $count")
-    }
-}
-```
-</code></pre>
-                        </div>
-
-                        <!-- Rendered Pane -->
-                        <div class="viewer-pane" id="paneRenderedMd">
-                            <div class="note-meta-pills">
-                                <span class="note-pill">#android</span>
-                                <span class="note-pill">#jetpack-compose</span>
-                                <span class="note-pill">#stateflow</span>
-                            </div>
-                            <h3 class="note-title">Jetpack Compose Flow Lifecycle</h3>
-                            
-                            <div class="note-user-section">
-                                <strong>User</strong> <span class="note-timestamp">17:02</span>
-                                <p>How do I implement a state-hoisted Compose counter with Flow?</p>
-                            </div>
-                            
-                            <hr class="note-divider">
-
-                            <div class="note-bot-section">
-                                <strong>Assistant (Qwen 2.5)</strong> <span class="note-timestamp">17:02</span>
-                                <p>Here is the production implementation:</p>
-                                <div class="code-snippet-box">
-<pre><code>@Composable
-fun CounterScreen(viewModel: CounterViewModel) {
-    val count by viewModel.counter.collectAsStateWithLifecycle()
-    Button(onClick = { viewModel.increment() }) {
-        Text("Count: $count")
-    }
-}</code></pre>
+## Assistant
+Yes. `mobile/app/src/main/cpp/CMakeLists.txt` enables
+`GGML_VULKAN=ON` and links `vulkan` + `log` for `arm64-v8a`
+with `-march=armv8.2-a+fp16+dotprod`.</code></pre>
+                                </div>
+                                <div class="tab-panel vault-rendered" id="vault-rendered" role="tabpanel" data-tab-panel="vault" hidden>
+                                    <div class="vault-meta-chips">
+                                        <span class="vault-chip">model: qwen3.5-3b-q4_k_m.gguf</span>
+                                        <span class="vault-chip">runtime: llama.cpp-jni</span>
+                                        <span class="vault-chip tabular">412 → 184 tokens</span>
+                                    </div>
+                                    <h3>Inspect GGML Vulkan layer tuning</h3>
+                                    <div class="vault-turn">
+                                        <div class="vault-turn-label">User · 08:15:00 UTC</div>
+                                        <p>Verify whether Android arm64-v8a enables GGML_VULKAN in CMake.</p>
+                                    </div>
+                                    <div class="vault-turn">
+                                        <div class="vault-turn-label">Assistant · Local GGUF</div>
+                                        <p>Yes. <code>mobile/app/src/main/cpp/CMakeLists.txt</code> enables <code>GGML_VULKAN=ON</code> and links <code>vulkan</code> + <code>log</code> for <code>arm64-v8a</code> with <code>-march=armv8.2-a+fp16+dotprod</code>.</p>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -894,294 +765,565 @@ fun CounterScreen(viewModel: CounterViewModel) {
             </div>
         </section>
 
-        <!-- Section: MCP Multi-Server Agents (ToolCallOrchestrator.kt) -->
-        <section class="section section-mcp" id="mcp-agents">
+        <!-- ENCRYPTED LAN SYNC -->
+        <section class="section" id="sync">
             <div class="container">
-                <div class="section-header text-center fade-in">
-                    <span class="badge-sub">MODEL CONTEXT PROTOCOL</span>
-                    <h2 class="section-title">Autonomous MCP Agent Workbench</h2>
-                    <p class="section-desc">Connect local tools and remote MCP servers through standard JSON-RPC contracts. Enable tool-calling on both local GGUF and frontier cloud models.</p>
+                <div class="section-header text-center">
+                    <span class="badge-sub">[04 // ENCRYPTED LAN SYNC]</span>
+                    <h2 class="section-title">Direct device-to-device transfer on your local network.</h2>
+                    <p class="section-desc">
+                        Desktop Rust <code>LANSyncService</code> and Android <code>RemoteSyncClient</code> pair over local Wi-Fi without touching a central Sednium server.
+                    </p>
                 </div>
 
-                <div class="mcp-agent-workbench fade-in">
-                    <!-- Controls Card -->
-                    <div class="mcp-controls-card">
-                        <h3>Registered MCP Servers</h3>
-                        <p>Configure authorized tools and permission boundaries.</p>
-
-                        <div class="mcp-server-list">
-                            <div class="mcp-server-item">
-                                <div class="server-header">
-                                    <strong>Local SQLite Tool</strong>
-                                    <span class="status-online">&bull; Active</span>
-                                </div>
-                                <span class="server-url">sqlite://app_vault.db</span>
-                                <div class="server-tools">
-                                    <label class="tool-checkbox"><input type="checkbox" checked disabled> <code>sqlite_query</code></label>
-                                    <label class="tool-checkbox"><input type="checkbox" checked disabled> <code>sqlite_schema</code></label>
-                                </div>
-                            </div>
-
-                            <div class="mcp-server-item">
-                                <div class="server-header">
-                                    <strong>Obsidian Vault Recall</strong>
-                                    <span class="status-online">&bull; Active</span>
-                                </div>
-                                <span class="server-url">mcp://localhost:8080/vault</span>
-                                <div class="server-tools">
-                                    <label class="tool-checkbox"><input type="checkbox" checked disabled> <code>recall_from_vault</code></label>
-                                    <label class="tool-checkbox"><input type="checkbox" checked disabled> <code>create_note</code></label>
-                                </div>
-                            </div>
+                <div class="sync-grid">
+                    <article class="sync-card">
+                        <div class="sync-icon" aria-hidden="true">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
                         </div>
+                        <h3>Ephemeral QR Pairing</h3>
+                        <p>Scan a desktop-generated QR payload carrying the local IP, port, pairing code, and short-lived secret to exchange scoped auth tokens.</p>
+                    </article>
 
-                        <button class="btn btn-primary btn-block shine-effect" id="btnSimulateMcpRun">
-                            <span>Execute Sample Agent Loop</span>
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-                        </button>
+                    <article class="sync-card">
+                        <div class="sync-icon" aria-hidden="true">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                        </div>
+                        <h3>SHA-256 Chunked Vault</h3>
+                        <p>Vault sections and tunnel payloads transfer in bounded chunks verified with canonical SHA-256 digests before commit.</p>
+                    </article>
+
+                    <article class="sync-card">
+                        <div class="sync-icon" aria-hidden="true">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                        </div>
+                        <h3>Secret Isolation</h3>
+                        <p>OS keystore credentials remain excluded from sync transfers unless you explicitly approve a wrapped provider-key transfer.</p>
+                    </article>
+
+                    <article class="sync-card">
+                        <div class="sync-icon" aria-hidden="true">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+                        </div>
+                        <h3>Remote Task Dispatch</h3>
+                        <p>Inspect live desktop agent runs and dispatch prompts from Android over <code>ws://&lt;ip&gt;:&lt;port&gt;/ws</code> while execution stays on your workstation.</p>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <!-- TERMINAL CLI AGENT FRONTEND -->
+        <section class="section section-surface" id="cli">
+            <div class="container">
+                <div class="section-header text-center">
+                    <span class="badge-sub">[05 // TERMINAL CLI AGENT FRONTEND]</span>
+                    <h2 class="section-title">One graphical shell over your local coding agents.</h2>
+                    <p class="section-desc">
+                        Oorty Desktop detects installed terminal agents and drives them over stdio and native PTY streams—rendering tool traces, file edits, and unified diffs beside a live terminal pane.
+                    </p>
+                </div>
+
+                <div class="feature-split">
+                    <div class="feature-copy">
+                        <ul class="feature-list">
+                            <li>
+                                <strong>Built-in CLI registry.</strong>
+                                Rust <code>CliAgentManager</code> discovers <code>opencode</code>, <code>commandcode</code>, <code>claude</code>, <code>codex</code>, <code>gemini</code>, <code>aider</code>, <code>pi</code>, <code>hermes</code>, and <code>oorty-cli</code> binaries directly from standard user paths.
+                            </li>
+                            <li>
+                                <strong>Multi-pane workstation.</strong>
+                                View streaming Markdown chat, xterm.js PTY shells powered by <code>portable-pty</code> / <code>node-pty</code>, git status, and file diffs in one split layout.
+                            </li>
+                            <li>
+                                <strong>Scoped MCP tool broker.</strong>
+                                Attach local Model Context Protocol servers with explicit per-tool permission gates before commands or file writes execute.
+                            </li>
+                            <li>
+                                <strong>Bundled Oorty CLI.</strong>
+                                Use <code>apps/oorty-cli</code> standalone in your terminal or attach it to Oorty Desktop as a structured agent server.
+                            </li>
+                        </ul>
                     </div>
 
-                    <!-- Live Trace Output -->
-                    <div class="mcp-trace-card">
-                        <div class="trace-header">
-                            <span>Agent Execution Trace</span>
-                            <span class="trace-badge-idle" id="traceBadge">Idle</span>
+                    <div class="info-panel">
+                        <h3>CLI Integration Commands</h3>
+                        <p>Launch compatible agents directly or inspect them inside Oorty Desktop.</p>
+                        <div class="cli-command-box">
+                            <code>opencode app-server --stdio</code>
+                            <button type="button" class="btn-copy-install" data-copy="opencode app-server --stdio" aria-label="Copy opencode stdio command">Copy</button>
                         </div>
-                        <div class="trace-logs-box" id="traceLogsBox">
-                            <div class="trace-item text-muted">// Click "Execute Sample Agent Loop" to view live tool execution...</div>
+                        <div class="cli-command-box">
+                            <code>oorty --help</code>
+                            <button type="button" class="btn-copy-install" data-copy="oorty --help" aria-label="Copy oorty CLI command">Copy</button>
                         </div>
+                        <div class="cli-command-box">
+                            <code>pnpm --filter @oorty/desktop-tauri tauri dev</code>
+                            <button type="button" class="btn-copy-install" data-copy="pnpm --filter @oorty/desktop-tauri tauri dev" aria-label="Copy Tauri dev command">Copy</button>
+                        </div>
+                        <p class="panel-note">Oorty reads process stdio without modifying your underlying agent binaries or credentials.</p>
                     </div>
                 </div>
             </div>
         </section>
 
-        <!-- Section: Architecture & Code Details -->
-        <section class="section section-arch" id="architecture">
+        <!-- LIVE AUTO-UPDATES FROM GITHUB -->
+        <section class="section" id="updates">
             <div class="container">
-                <div class="section-header text-center fade-in">
-                    <span class="badge-sub">NATIVE ARCHITECTURE</span>
-                    <h2 class="section-title">Under The Hood</h2>
-                    <p class="section-desc">Explore the exact Kotlin and JNI abstractions driving Oorty's on-device performance.</p>
+                <div class="section-header text-center">
+                    <span class="badge-sub">[06 // LIVE AUTO-UPDATES FROM GITHUB]</span>
+                    <h2 class="section-title">Signed updates straight from GitHub Releases.</h2>
+                    <p class="section-desc">
+                        Zero private update servers or tracking beacons. Desktop and Android clients query <code>github.com/Sednium-Technologies/OORTY/releases</code> directly and enforce cryptographic verification before installing.
+                    </p>
                 </div>
 
-                <div class="code-tabs-container fade-in">
-                    <div class="code-tab-nav" role="tablist">
-                        <button class="code-tab-btn active" data-code="llama" role="tab" aria-selected="true">LlamaHelper.kt</button>
-                        <button class="code-tab-btn" data-code="litert" role="tab" aria-selected="false">LiteRtTitleGen.kt</button>
-                        <button class="code-tab-btn" data-code="thought" role="tab" aria-selected="false">StreamingThoughtParser.kt</button>
-                        <button class="code-tab-btn" data-code="storage" role="tab" aria-selected="false">StorageHelper.kt</button>
-                    </div>
+                <div class="features-card-grid">
+                    <article class="feat-card">
+                        <div class="card-index"><span>[TAURI v3.5.0]</span><span>MINISIGN + LATEST.JSON</span></div>
+                        <h3>Tauri Desktop Updater</h3>
+                        <p>
+                            Consumes <code>releases/latest/download/latest.json</code> and GitHub Releases API in <code>updater.rs</code>. Official builds from <code>Sednium-Technologies/OORTY</code> strictly require valid Minisign <code>.sig</code> signatures—unsigned binaries are rejected automatically.
+                        </p>
+                    </article>
 
-                    <!-- Code Tab 1: LlamaHelper.kt -->
-                    <div class="code-tab-content active" id="tab-code-llama">
-                        <div class="code-header">
-                            <span>app/api/LlamaHelper.kt &bull; Native Token Flow</span>
-                            <button class="btn-copy-code" data-target="#codeLlama">Copy Snippet</button>
-                        </div>
-                        <pre><code id="codeLlama">// Native Coroutine Flow Stream from llama.cpp JNI
-fun generateStream(prompt: String, params: InferenceParams): Flow&lt;StreamChunk&gt; = callbackFlow {
-    val startTime = System.nanoTime()
-    var tokenCount = 0
-    
-    llamaEngine.streamTokens(prompt) { token ->
-        tokenCount++
-        val elapsedSec = (System.nanoTime() - startTime) / 1_000_000_000.0
-        val tokPerSec = if (elapsedSec &gt; 0) tokenCount / elapsedSec else 0.0
-        trySend(StreamChunk(text = token, tokPerSec = tokPerSec))
-    }
-    awaitClose { llamaEngine.cancel() }
-}.flowOn(Dispatchers.Default)</code></pre>
-                    </div>
+                    <article class="feat-card">
+                        <div class="card-index"><span>[ELECTRON v3.5.0]</span><span>GITHUB PROVIDER</span></div>
+                        <h3>Electron Desktop Updater</h3>
+                        <p>
+                            Uses <code>electron-updater</code> with Stable and Preview channels mapped to GitHub Releases metadata across Linux AppImage/Deb/Pacman, Windows NSIS, and macOS archives.
+                        </p>
+                    </article>
 
-                    <!-- Code Tab 2: LiteRtTitleGen.kt -->
-                    <div class="code-tab-content" id="tab-code-litert">
-                        <div class="code-header">
-                            <span>app/api/LiteRtTitleGen.kt &bull; Sub-10ms TF-IDF Title Generator</span>
-                            <button class="btn-copy-code" data-target="#codeLiteRt">Copy Snippet</button>
-                        </div>
-                        <pre><code id="codeLiteRt">// Sub-10ms Title Extraction without loading LLM
-fun extractTopicTitle(firstMessage: String): String {
-    val clean = firstMessage.replace(PUNCTUATION_REGEX, "")
-    val keywords = clean.split(" ")
-        .filter { it.length &gt; 3 &amp;&amp; !STOP_WORDS.contains(it.lowercase()) }
-        .take(4)
-        .joinToString(" ") { it.replaceFirstChar { c -&gt; c.uppercase() } }
-    return keywords.ifEmpty { "New Conversation" }
-}</code></pre>
-                    </div>
-
-                    <!-- Code Tab 3: StreamingThoughtParser.kt -->
-                    <div class="code-tab-content" id="tab-code-thought">
-                        <div class="code-header">
-                            <span>app/api/StreamingThoughtParser.kt &bull; Dynamic &lt;think&gt; Parser</span>
-                            <button class="btn-copy-code" data-target="#codeThought">Copy Snippet</button>
-                        </div>
-                        <pre><code id="codeThought">// Real-time parse of DeepSeek &lt;think&gt; reasoning tags
-class StreamingThoughtParser {
-    fun parseChunk(chunk: String): ParsedThoughtState {
-        val thinkStart = chunk.indexOf("&lt;think&gt;")
-        val thinkEnd = chunk.indexOf("&lt;/think&gt;")
-        
-        return when {
-            thinkStart != -1 &amp;&amp; thinkEnd != -1 -&gt;
-                ParsedThoughtState.Complete(thought = chunk.substring(thinkStart + 7, thinkEnd))
-            thinkStart != -1 -&gt;
-                ParsedThoughtState.Thinking(partial = chunk.substring(thinkStart + 7))
-            else -&gt; ParsedThoughtState.Output(response = chunk)
-        }
-    }
-}</code></pre>
-                    </div>
-
-                    <!-- Code Tab 4: StorageHelper.kt -->
-                    <div class="code-tab-content" id="tab-code-storage">
-                        <div class="code-header">
-                            <span>app/StorageHelper.kt &bull; Obsidian Markdown Dual-Write</span>
-                            <button class="btn-copy-code" data-target="#codeStorage">Copy Snippet</button>
-                        </div>
-                        <pre><code id="codeStorage">// Dual-write Markdown with YAML Frontmatter
-suspend fun writeChatToObsidian(session: ChatSession, messages: List&lt;ChatMessage&gt;) = withContext(Dispatchers.IO) {
-    val frontmatter = buildFrontmatter(session)
-    val body = messages.joinToString("
-
-") { "### ${it.sender}
-${it.content}" }
-    val file = File(vaultDir, "${session.id}.md")
-    file.writeText("$frontmatter
-
-$body")
-}</code></pre>
-                    </div>
+                    <article class="feat-card">
+                        <div class="card-index"><span>[ANDROID v3.5.0]</span><span>SHA-256 + SIGNER PIN</span></div>
+                        <h3>Android Self-Updater</h3>
+                        <p>
+                            <code>AndroidAppUpdater</code> resolves matching <code>arm64-v8a</code> APKs, verifies the release <code>.sha256</code> digest asset, and checks the APK signing certificate SHA-256 fingerprint before committing via <code>PackageInstaller</code>.
+                        </p>
+                    </article>
                 </div>
             </div>
         </section>
 
-        <!-- Section: FAQ Accordion -->
-        <section class="section section-faq" id="faq">
+        <!-- INSTALL & DOWNLOADS -->
+        <section class="section section-surface" id="install">
             <div class="container">
-                <div class="section-header text-center fade-in">
-                    <span class="badge-sub">FREQUENTLY ASKED QUESTIONS</span>
-                    <h2 class="section-title">Everything You Need To Know</h2>
-                    <p class="section-desc">Clear answers to your technical and architectural questions.</p>
+                <div class="section-header text-center">
+                    <span class="badge-sub">[07 // INSTALL &amp; RELEASES]</span>
+                    <h2 class="section-title">Download Oorty from GitHub Releases.</h2>
+                    <p class="section-desc">
+                        Official desktop installers, Tauri updater bundles (<code>latest.json</code> + <code>.sig</code>), and signed Android APKs (<code>.apk</code> + <code>.sha256</code>) are published on GitHub Releases.
+                    </p>
                 </div>
 
-                <!-- FAQ Search Box -->
-                <div class="faq-search-box fade-in">
-                    <input type="search" id="faqInput" placeholder="Search questions (e.g. GGUF, RAM, Obsidian, MCP)..." aria-label="Search FAQ">
+                <div class="download-grid">
+                    <article class="download-card">
+                        <div class="download-icon" aria-hidden="true">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                        </div>
+                        <h3>Oorty Desktop (Tauri &amp; Electron)</h3>
+                        <p>Linux (<code>.AppImage</code>, <code>.deb</code>, <code>.rpm</code>), macOS (<code>.dmg</code>, <code>.app.tar.gz</code>), and Windows (<code>-setup.exe</code>, <code>.msi</code>).</p>
+                        <div class="download-meta tabular">Tauri v3.5.0 · Electron v3.5.0</div>
+                        <a href="https://github.com/Sednium-Technologies/OORTY/releases/latest" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-block btn-with-icon-end">
+                            <span>Get Desktop Release</span>
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                        </a>
+                    </article>
+
+                    <article class="download-card">
+                        <div class="download-icon" aria-hidden="true">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+                        </div>
+                        <h3>Oorty Android</h3>
+                        <p>Native ARM64 APK for Android 8.0 (API 26) and newer with GGUF, LiteRT, ONNX Runtime, voice mode, and LAN sync.</p>
+                        <div class="download-meta tabular">Android v3.5.0 · arm64-v8a</div>
+                        <a href="https://github.com/Sednium-Technologies/OORTY/releases/latest" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-block btn-with-icon-end">
+                            <span>Get Android APK</span>
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                        </a>
+                    </article>
+
+                    <article class="download-card">
+                        <div class="download-icon" aria-hidden="true">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+                        </div>
+                        <h3>Verify Release Checksums</h3>
+                        <p>Every published release ships <code>.sha256</code> digests and Minisign <code>.sig</code> signatures alongside binaries.</p>
+                        <div class="cli-command-box">
+                            <code>sha256sum -c oorty-*-arm64-v8a-release.apk.sha256</code>
+                            <button type="button" class="btn-copy-install" data-copy="sha256sum -c oorty-*-arm64-v8a-release.apk.sha256" aria-label="Copy sha256sum command">Copy</button>
+                        </div>
+                        <a href="https://github.com/Sednium-Technologies/OORTY/releases/latest/download/latest.json" target="_blank" rel="noopener noreferrer" class="text-link">Inspect latest.json manifest ↗</a>
+                    </article>
                 </div>
 
-                <div class="faq-list fade-in">
+                <div class="info-panel install-note-panel">
+                    <h3>Release Archive &amp; Source Builds</h3>
+                    <p>
+                        Review release notes, SHA-256 checksums, and past checkpoints on GitHub, or compile directly from the root Cargo + pnpm monorepo.
+                    </p>
+                    <a href="https://github.com/Sednium-Technologies/OORTY/releases" target="_blank" rel="noopener noreferrer" class="text-link">Browse all releases on GitHub →</a>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECURITY -->
+        <section class="section" id="security">
+            <div class="container">
+                <div class="section-header text-center">
+                    <span class="badge-sub">[08 // SECURITY &amp; PRIVACY]</span>
+                    <h2 class="section-title">Local by default. Open to inspection.</h2>
+                    <p class="section-desc">
+                        Zero user accounts, zero analytics scripts, zero telemetry collectors, and cryptographic verification across sync and updates.
+                    </p>
+                </div>
+
+                <div class="features-card-grid">
+                    <article class="feat-card">
+                        <h3>No Account Gate</h3>
+                        <p>Desktop and Android open directly into local workspaces without registration or Sednium cloud logins.</p>
+                    </article>
+                    <article class="feat-card">
+                        <h3>OS Keystore Credentials</h3>
+                        <p>Cloud provider keys are held in Android Keystore and OS credential storage; outbound requests go directly to your chosen API endpoint.</p>
+                    </article>
+                    <article class="feat-card">
+                        <h3>Minisign &amp; APK Signer Pins</h3>
+                        <p>Desktop auto-updates enforce Minisign verification and Android enforces certificate SHA-256 pinning against Sednium release keys.</p>
+                    </article>
+                    <article class="feat-card">
+                        <h3>Plain File Ownership</h3>
+                        <p>Remove individual Markdown notes, purge AIF memory rings, or wipe all app data using standard filesystem tools.</p>
+                    </article>
+                    <article class="feat-card">
+                        <h3>Open Source Auditable</h3>
+                        <p>Full Rust, Kotlin, and TypeScript workspace sources are public on GitHub for line-by-line review.</p>
+                    </article>
+                    <article class="feat-card">
+                        <h3>Vulnerability Disclosure</h3>
+                        <p>Email <a href="mailto:support@sednium.com?subject=Security%20report" class="text-link inline-text-link">support@sednium.com</a> with “Security” in the subject line before public disclosure.</p>
+                    </article>
+                </div>
+
+                <div class="table-wrap comparison-table-wrap">
+                    <table class="fit-table">
+                        <caption>Oorty v3.5.0 vs Cloud AI Wrappers — Architecture Comparison</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Capability</th>
+                                <th scope="col">Oorty v3.5.0 (Local-First)</th>
+                                <th scope="col">Typical Cloud AI Wrapper</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>Privacy &amp; Telemetry</strong></td>
+                                <td>Zero telemetry, no account required, OS Keystore keys</td>
+                                <td>Account-gated, server-side logs &amp; analytics</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Offline Inference</strong></td>
+                                <td>GGUF (llama.cpp), Google LiteRT, ONNX Runtime</td>
+                                <td>None — requires active cloud API connection</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Vault Format</strong></td>
+                                <td>Plain Obsidian Markdown + YAML + AIF v4.1 rings</td>
+                                <td>Proprietary cloud database &amp; locked exports</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Device Sync</strong></td>
+                                <td>Direct encrypted LAN WebSocket (QR + SHA-256)</td>
+                                <td>Centralized vendor relay servers</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Cost &amp; License</strong></td>
+                                <td>Free, open source (Apache 2.0 / MIT)</td>
+                                <td>Monthly subscription or per-seat SaaS fees</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- CHANGELOG -->
+        <section class="section section-surface" id="changelog">
+            <div class="container">
+                <div class="section-header text-center">
+                    <span class="badge-sub">[09 // VERSION HISTORY]</span>
+                    <h2 class="section-title">Recent releases &amp; checkpoints.</h2>
+                    <p class="section-desc">Unified v3.5.0 releases across Desktop (Tauri + Electron) and Android inside the monorepo.</p>
+                </div>
+
+                <div class="changelog-timeline">
+                    <article class="changelog-item">
+                        <div class="changelog-badge-col">
+                            <span class="version-tag tag-latest tabular">v3.5.0</span>
+                            <span class="release-date">Desktop Tauri</span>
+                            <span class="platform-chip">Rust + Tauri v2</span>
+                        </div>
+                        <div class="changelog-content-card">
+                            <div class="card-head">
+                                <h3>Tauri v2 Native Desktop &amp; Signed Auto-Updater</h3>
+                                <a href="https://github.com/Sednium-Technologies/OORTY/releases/latest" class="asset-link" target="_blank" rel="noopener noreferrer">Latest Release ↗</a>
+                            </div>
+                            <ul class="changelog-list">
+                                <li><span class="chip-added">Added</span> Native <code>oorty-desktop-tauri</code> shell powered by Rust workspace crates <code>oorty-core</code> and <code>oorty-services</code>.</li>
+                                <li><span class="chip-added">Added</span> Minisign-verified auto-updater (<code>latest.json</code> + <code>.sig</code>) with Stable and Prerelease channel routing.</li>
+                                <li><span class="chip-added">Added</span> Local CLI agent registry (<code>CliAgentManager</code>), PTY multiplexing, AIF v4.1 memory store, and LAN WebSocket gateway.</li>
+                                <li><span class="chip-changed">Changed</span> React 19 + Vite 8 frontend unified across Tauri and Electron shells.</li>
+                            </ul>
+                        </div>
+                    </article>
+
+                    <article class="changelog-item">
+                        <div class="changelog-badge-col">
+                            <span class="version-tag tabular">v3.5.0</span>
+                            <span class="release-date">Desktop Electron</span>
+                            <span class="platform-chip">Electron 41</span>
+                        </div>
+                        <div class="changelog-content-card">
+                            <div class="card-head">
+                                <h3>Workspace &amp; GGUF Supervisor Improvements</h3>
+                                <a href="https://github.com/Sednium-Technologies/OORTY/releases" class="asset-link" target="_blank" rel="noopener noreferrer">Releases ↗</a>
+                            </div>
+                            <ul class="changelog-list">
+                                <li><span class="chip-added">Added</span> Managed local GGUF supervisor with GPU offload, context sizing, and crash isolation.</li>
+                                <li><span class="chip-added">Added</span> Unified remote task snapshots for paired Android companions.</li>
+                                <li><span class="chip-changed">Changed</span> Terminal CLI agent frontend renders structured tool traces, Markdown, and unified diffs.</li>
+                            </ul>
+                        </div>
+                    </article>
+
+                    <article class="changelog-item">
+                        <div class="changelog-badge-col">
+                            <span class="version-tag tabular">v3.5.0</span>
+                            <span class="release-date">Android Mobile</span>
+                            <span class="platform-chip">Kotlin + Compose</span>
+                        </div>
+                        <div class="changelog-content-card">
+                            <div class="card-head">
+                                <h3>GGUF, LiteRT, ONNX Runtime &amp; Verified Self-Updater</h3>
+                                <a href="https://github.com/Sednium-Technologies/OORTY/releases" class="asset-link" target="_blank" rel="noopener noreferrer">Release APK ↗</a>
+                            </div>
+                            <ul class="changelog-list">
+                                <li><span class="chip-added">Added</span> Native ARM64 <code>llama.cpp</code> (GGML Vulkan), Google LiteRT / MediaPipe, and ONNX Runtime Mobile (<code>.onnx</code> / <code>.ort</code>).</li>
+                                <li><span class="chip-added">Added</span> <code>AndroidAppUpdater</code> with mandatory <code>.sha256</code> verification and APK signer certificate pinning.</li>
+                                <li><span class="chip-added">Added</span> Dual-write Obsidian Markdown vault, AIF v4.1 encrypted orbital store, and on-device voice mode.</li>
+                            </ul>
+                        </div>
+                    </article>
+
+                    <article class="changelog-item">
+                        <div class="changelog-badge-col">
+                            <span class="version-tag tabular">v3.14.0</span>
+                            <span class="release-date">October 2026</span>
+                            <span class="platform-chip">Desktop + Android</span>
+                        </div>
+                        <div class="changelog-content-card">
+                            <div class="card-head">
+                                <h3>Unified Monorepo &amp; Encrypted LAN Sync</h3>
+                                <a href="https://github.com/Sednium-Technologies/OORTY/releases/tag/v3.14.0" class="asset-link" target="_blank" rel="noopener noreferrer">Tag Notes ↗</a>
+                            </div>
+                            <ul class="changelog-list">
+                                <li><span class="chip-added">Added</span> Consolidated desktop and Android codebases with QR pairing and SHA-256 chunked LAN sync.</li>
+                                <li><span class="chip-added">Added</span> Headless terminal CLI integration over stdio streams.</li>
+                            </ul>
+                        </div>
+                    </article>
+                </div>
+
+                <div class="archive-note">
+                    <a href="https://github.com/Sednium-Technologies/OORTY/releases" target="_blank" rel="noopener noreferrer" class="text-link">Browse complete release history on GitHub →</a>
+                </div>
+            </div>
+        </section>
+
+        <!-- FAQ -->
+        <section class="section" id="faq">
+            <div class="container">
+                <div class="section-header text-center">
+                    <span class="badge-sub">[10 // FAQ]</span>
+                    <h2 class="section-title">Straight answers.</h2>
+                    <p class="section-desc">Platform targets, inference engines, vault storage, sync security, and update verification.</p>
+                </div>
+
+                <div class="faq-search-box">
+                    <label class="sr-only" for="faqInput">Search questions</label>
+                    <input type="search" id="faqInput" placeholder="Filter FAQ (Tauri, Android, ONNX, LiteRT, LAN sync, Minisign)..." autocomplete="off">
+                </div>
+
+                <div class="faq-list" id="faqList">
                     <details class="faq-card" open>
-                        <summary class="faq-quest">What is Oorty and why is it unique?</summary>
-                        <div class="faq-ans">
-                            Oorty is a native Android application engineered in Kotlin with Jetpack Compose. It allows you to run local open-source GGUF AI models directly on your phone's processor using <code>llamacpp-kotlin</code>, with zero internet requirement, while automatically syncing every turn as an open Markdown document into an Obsidian vault.
-                        </div>
+                        <summary class="faq-quest">What is the difference between Oorty Desktop Tauri and Electron?</summary>
+                        <div class="faq-ans">Both share the React workspace and services model. Oorty Desktop Tauri (<code>v3.5.0</code>) replaces the Chromium/Node shell with a native Rust backend (<code>oorty-core</code>, <code>oorty-services</code>), OS WebView rendering, and Minisign-verified <code>latest.json</code> updates. Electron (<code>v3.5.0</code>) stays available for Node-native tooling and Arch Pacman builds.</div>
                     </details>
-
                     <details class="faq-card">
-                        <summary class="faq-quest">Which GGUF models are supported on my phone?</summary>
-                        <div class="faq-ans">
-                            Any GGUF quantization format (Q4_K_M, Q5_K_M, Q8_0) is supported. For phones with 4GB RAM, we recommend Qwen 2.5 (0.5B); for 6GB–8GB RAM, Llama 3.2 (1B) or Gemma 2 (2B); and for 12GB+ devices, Phi-3 Mini (3.8B) or Llama 3.1 (8B).
-                        </div>
+                        <summary class="faq-quest">Which model formats run locally?</summary>
+                        <div class="faq-ans">Desktop supports <code>.gguf</code> models via the built-in <code>llama-server</code> supervisor plus Ollama and LM Studio endpoints. Android supports <code>.gguf</code> (ARM64 JNI + GGML Vulkan), Google LiteRT (<code>.litertlm</code>, <code>.tflite</code>, <code>.task</code>), and ONNX Runtime (<code>.onnx</code>, <code>.ort</code> with optional NNAPI).</div>
                     </details>
-
                     <details class="faq-card">
-                        <summary class="faq-quest">How does the Obsidian vault dual-write work?</summary>
-                        <div class="faq-ans">
-                            Whenever you chat, Oorty persists the session to SQLite for instantaneous UI queries and simultaneously writes an open <code>.md</code> file with structured YAML frontmatter (session ID, model name, tokens/sec, and timestamp) directly into <code>Documents/Oorty/chats/</code>.
-                        </div>
+                        <summary class="faq-quest">Do I need an account or internet connection?</summary>
+                        <div class="faq-ans">No account is required. Local models, Markdown vaults, terminal agents, and LAN sync work offline. Network access is only needed when downloading models, fetching signed releases from GitHub, or calling external cloud APIs with your own keys.</div>
                     </details>
-
                     <details class="faq-card">
-                        <summary class="faq-quest">Can I use cloud frontier models as well?</summary>
-                        <div class="faq-ans">
-                            Yes. Oorty features a built-in Multi-Cloud Router allowing you to bring your own API keys (BYOK) for Google Gemini 2.5, Anthropic Claude 3.7, OpenAI, Groq, Mistral, and NVIDIA NIM. Your keys are encrypted locally on-device.
-                        </div>
+                        <summary class="faq-quest">How does encrypted LAN sync work between PC and Android?</summary>
+                        <div class="faq-ans">Desktop generates an ephemeral QR invitation containing your local WebSocket endpoint, pairing code, and pairing secret. After pairing, vault records and remote task commands flow directly across your LAN in SHA-256 verified chunks with zero Sednium relay.</div>
                     </details>
-
                     <details class="faq-card">
-                        <summary class="faq-quest">Does Oorty require root access or Termux?</summary>
-                        <div class="faq-ans">
-                            No. Oorty is a self-contained, native APK package that ships with pre-compiled ARM64 JNI binaries for llama.cpp. Simply install the APK on Android 8.0+ and start running models immediately.
-                        </div>
+                        <summary class="faq-quest">Where are conversations and keys stored?</summary>
+                        <div class="faq-ans">Conversations write to plain Markdown files with YAML frontmatter under <code>Documents/Oorty/chats/</code> (plus AIF v4.1 orbital rings locally). API keys remain in Android Keystore and OS credential storage.</div>
                     </details>
+                    <details class="faq-card">
+                        <summary class="faq-quest">How are GitHub auto-updates verified?</summary>
+                        <div class="faq-ans">Tauri Desktop reads <code>latest.json</code> and GitHub Releases and refuses updates from <code>Sednium-Technologies/OORTY</code> unless a valid Minisign <code>.sig</code> signature matches the embedded public key. Android verifies both the release <code>.sha256</code> file and the APK signing certificate SHA-256 fingerprint before installation.</div>
+                    </details>
+                    <details class="faq-card">
+                        <summary class="faq-quest">Where can I report bugs or security issues?</summary>
+                        <div class="faq-ans">Open a bug report on <a href="https://github.com/Sednium-Technologies/OORTY/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a> or email <a href="mailto:support@sednium.com">support@sednium.com</a>. Include “Security” in the subject for private vulnerability reports.</div>
+                    </details>
+                </div>
+                <p class="faq-empty" id="faqEmpty" hidden>No matching questions found.</p>
+            </div>
+        </section>
+
+        <!-- CONTACT -->
+        <section class="section section-surface" id="contact">
+            <div class="container">
+                <div class="section-header text-center">
+                    <span class="badge-sub">[11 // CONTACT]</span>
+                    <h2 class="section-title">Direct channels.</h2>
+                    <p class="section-desc">Support, bug tracking, security disclosures, and Sednium lab links.</p>
+                </div>
+
+                <div class="contact-grid">
+                    <article class="contact-card">
+                        <h3>Support</h3>
+                        <p>Installation, model sizing, LAN pairing, and build guidance.</p>
+                        <a href="mailto:support@sednium.com" class="contact-link">support@sednium.com</a>
+                    </article>
+                    <article class="contact-card">
+                        <h3>Issues</h3>
+                        <p>Report bugs with OS/device target, app version, and reproduction steps.</p>
+                        <a href="https://github.com/Sednium-Technologies/OORTY/issues" target="_blank" rel="noopener noreferrer" class="contact-link">GitHub Issues ↗</a>
+                    </article>
+                    <article class="contact-card">
+                        <h3>Security</h3>
+                        <p>Disclose security vulnerabilities privately via email before public filing.</p>
+                        <a href="mailto:support@sednium.com?subject=Security%20report" class="contact-link">Security Report →</a>
+                    </article>
+                    <article class="contact-card">
+                        <h3>Sednium Technologies</h3>
+                        <p>Designed and built by Ayush Pal (Bhoid) and the Sednium engineering team.</p>
+                        <div class="contact-links-group">
+                            <a href="https://sednium.com" target="_blank" rel="noopener noreferrer" class="contact-link">sednium.com ↗</a>
+                            <a href="https://bhoid.sednium.com" target="_blank" rel="noopener noreferrer" class="contact-link">bhoid.sednium.com ↗</a>
+                        </div>
+                    </article>
                 </div>
             </div>
         </section>
 
-        <!-- Final CTA Banner -->
+        <!-- FINAL CTA -->
         <section class="section section-cta">
             <div class="container">
-                <div class="cta-banner fade-in">
-                    <span class="cta-badge">EXPERIENCE FREEDOM</span>
-                    <h2 class="cta-headline">Take Full Ownership of Your AI Today</h2>
-                    <p class="cta-sub">Download the native Android APK or inspect the complete open-source codebase on GitHub.</p>
+                <div class="cta-banner">
+                    <span class="badge-sub">[READY LOCAL]</span>
+                    <h2 class="cta-headline">Bring your models. Keep your files.</h2>
+                    <p class="cta-sub">Install Oorty Desktop or Android from GitHub Releases, or audit the full repository before running a single binary.</p>
                     <div class="cta-buttons">
-                        <a href="https://github.com/Sednium-Technologies/OORTY/releases/download/v1.0.0/app-release.apk" class="btn btn-primary btn-lg shine-effect pulse-button">
-                            <svg class="download-arrow" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                            <span>Download APK (v1.0.0)</span>
+                        <a href="https://github.com/Sednium-Technologies/OORTY/releases/latest" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-lg btn-with-icon-end">
+                            <span>Download Latest Release</span>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
                         </a>
-                        <a href="https://github.com/Sednium-Technologies/OORTY" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-lg">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path></svg>
-                            <span>Star on GitHub</span>
-                        </a>
+                        <a href="https://github.com/Sednium-Technologies/OORTY" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-lg">Inspect Source on GitHub ↗</a>
                     </div>
                 </div>
             </div>
         </section>
     </main>
 
-    <!-- Footer -->
+    <!-- FOOTER (Sednium Architectural Blueprint) -->
     <footer class="footer">
         <div class="container footer-grid">
-            <div class="footer-brand">
-                <div class="logo">
-                    <img src="assets/oorty_icon.webp" alt="Oorty Logo" class="logo-img" width="34" height="34">
-                    <span class="logo-text">Oorty</span>
+            <div class="footer-col">
+                <div class="footer-brand-header">
+                    <a href="https://sednium.com" target="_blank" rel="noopener noreferrer" class="footer-brand-link" title="Sednium Technologies">
+                        <img src="assets/sedniumlight.png" alt="Sednium Technologies" class="sednium-emblem sednium-emblem-light" width="30" height="30" loading="lazy" decoding="async">
+                        <img src="assets/sednium.png" alt="Sednium Technologies" class="sednium-emblem sednium-emblem-dark" width="30" height="30" loading="lazy" decoding="async">
+                        <span class="footer-brand-title">SEDNIUM TECHNOLOGIES</span>
+                    </a>
                 </div>
-                <p class="footer-tagline">On-Device Local AI & Multi-Cloud Assistant with Zero Data Lock-In.</p>
-                <div class="footer-social-links">
-                    <a href="https://github.com/Sednium-Technologies/OORTY" target="_blank" rel="noopener noreferrer">GitHub</a>
-                    <a href="https://github.com/Sednium-Technologies/OORTY/releases" target="_blank" rel="noopener noreferrer">Releases</a>
-                    <a href="https://github.com/Sednium-Technologies/OORTY/blob/main/PROJECT.md" target="_blank" rel="noopener noreferrer">Roadmap</a>
+                <p class="footer-mission">
+                    Open-source systems lab building local-first developer runtimes and sovereign edge tooling. Zero telemetry, zero user accounts, 100% free software.
+                </p>
+                <div class="footer-brand-cta">
+                    <a href="https://sednium.com" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-xs footer-sednium-btn">Visit sednium.com ↗</a>
                 </div>
             </div>
 
             <div class="footer-col">
-                <h4>Architecture</h4>
-                <a href="#gguf-hub">llama.cpp Engine</a>
-                <a href="#architecture">LiteRT Keyword Extractor</a>
-                <a href="#architecture">Streaming Thought Parser</a>
-                <a href="#ram-watchdog">RAM Safety Watchdog</a>
+                <h3>Deployed Projects</h3>
+                <a href="https://kryptonide.sednium.com" target="_blank" rel="noopener noreferrer">Kryptonide Android IDE ↗</a>
+                <a href="https://onyxchat.sednium.com" target="_blank" rel="noopener noreferrer">OnyxChat P2P Mesh ↗</a>
+                <a href="https://rosette.sednium.com" target="_blank" rel="noopener noreferrer">Rosette AI Gateway ↗</a>
+                <a href="https://ai.sednium.com" target="_blank" rel="noopener noreferrer">AIF Context Engine ↗</a>
+                <a href="https://sednium.com" target="_blank" rel="noopener noreferrer">Sednium News &amp; Lab ↗</a>
+                <a href="https://github.com/Sednium-Technologies/OORTY" target="_blank" rel="noopener noreferrer">OORTY Repository →</a>
             </div>
 
             <div class="footer-col">
-                <h4>Storage & MCP</h4>
-                <a href="#obsidian-vault">Obsidian Vault Dual-Write</a>
-                <a href="#obsidian-vault">YAML Frontmatter Spec</a>
-                <a href="#mcp-agents">Model Context Protocol</a>
-                <a href="#prompt-lab">Prompt Lab Studio</a>
+                <h3>Dispatches &amp; Credits</h3>
+                <a href="#showcase">Desktop &amp; Android Targets</a>
+                <a href="#inference">Inference Engines</a>
+                <a href="#vault">Markdown Vault &amp; AIF</a>
+                <a href="#updates">Signed Update Spec</a>
+                <a href="#changelog">Release History</a>
+                <div class="footer-crew">
+                    <span class="crew-label">Core Crew</span>
+                    <span class="crew-names">
+                        <a href="https://bhoid.sednium.com" target="_blank" rel="noopener noreferrer">Ayush Pal (Bhoid)</a> · Ankush Das (Loid) · Ayush Rudra (RevealYT) · Debraj Chandra
+                    </span>
+                    <span class="footer-oss-note">Built atop Rust, Tauri, Electron, Kotlin, llama.cpp, LiteRT &amp; ONNX Runtime.</span>
+                </div>
             </div>
 
             <div class="footer-col">
-                <h4>Resources</h4>
-                <a href="https://github.com/Sednium-Technologies/OORTY/releases/download/v1.0.0/app-release.apk">Download APK</a>
-                <a href="#faq">FAQ</a>
-                <a href="https://github.com/Sednium-Technologies/OORTY/issues" target="_blank" rel="noopener noreferrer">Issue Tracker</a>
-                <a href="https://github.com/Sednium-Technologies/OORTY/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">Apache 2.0 License</a>
+                <h3>Support &amp; Backing</h3>
+                <p class="footer-inquiries-label">Direct inquiries:</p>
+                <a href="mailto:support@sednium.com" class="footer-support-email">support@sednium.com</a>
+                <p class="footer-backing-note">
+                    Personal savings cover infrastructure. Voluntary community backing keeps Sednium software free and zero-telemetry.
+                </p>
+                <a href="https://www.sednium.com/donate" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-xs footer-sponsor-btn">Support / Donate ↗</a>
+                <div class="footer-legal-inline">
+                    <a href="terms.html">Terms of Service</a>
+                    <span class="telemetry-sep">|</span>
+                    <a href="privacy.html">Privacy Policy</a>
+                </div>
             </div>
         </div>
 
         <div class="container footer-bottom-bar">
-            <span>&copy; <span id="currentYear">2026</span> Sednium Technologies. Open-source under Apache 2.0.</span>
-            <span>Crafted with native Android precision.</span>
+            <div class="telemetry-left">
+                <span class="telemetry-chip">SEDNIUM // OORTY v3.5.0 · ANDROID v3.5.0</span>
+                <span class="telemetry-sep">|</span>
+                <span>&copy; <span id="currentYear">2026</span> SEDNIUM TECHNOLOGIES. ALL RIGHTS RESERVED.</span>
+            </div>
+            <div class="telemetry-right">
+                <span class="telemetry-link">ZERO TELEMETRY</span>
+                <span class="telemetry-sep">|</span>
+                <a href="terms.html" class="telemetry-link">TERMS OF SERVICE</a>
+                <span class="telemetry-sep">|</span>
+                <a href="privacy.html" class="telemetry-link">PRIVACY POLICY</a>
+                <span class="telemetry-sep">|</span>
+                <a href="https://github.com/Sednium-Technologies/OORTY/blob/main/pc/LICENSE" target="_blank" rel="noopener noreferrer" class="telemetry-link">APACHE 2.0 / MIT</a>
+            </div>
         </div>
     </footer>
 
-    <!-- Toast Notification Container -->
     <div class="toast-container" id="toast-container" aria-live="polite"></div>
-
-    <!-- Main Controller Script -->
-    <script src="js/script.js?v=1.2.0"></script>
+    <script src="js/script.js?v=3.5.0" defer></script>
 </body>
 </html>

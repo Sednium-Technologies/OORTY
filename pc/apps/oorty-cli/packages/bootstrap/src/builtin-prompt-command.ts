@@ -3,8 +3,15 @@ import {
   BUILTIN_WORKFLOW_COMMAND_NAME,
   expandBuiltinWorkflowCommandPrompt,
 } from "./builtin-workflow-command.js";
+import {
+  BUILTIN_SWARM_COMMAND_NAME,
+  expandBuiltinSwarmCommandPrompt,
+} from "./builtin-swarm-command.js";
+import { BUILTIN_ZEN_COMMAND_NAME, expandBuiltinZenCommandPrompt } from "./builtin-zen-command.js";
 
 const BUILTIN_PROMPT_COMMAND_PATTERN = /^\/([^\s]+)(?:\s+([\s\S]*))?$/;
+const BUILTIN_MODE_MENTION_PATTERN = /(?:^|\s)\/(swarm|zen-mode)(?=\s|$|[.,!?;:])/iu;
+const NEGATED_MODE_MENTION_PATTERN = /\b(?:not|never|avoid|without|don'?t)\b[^.!?\n]*$/iu;
 const INIT_COMMAND_NAME = "init";
 
 interface ResolveOortyBuiltinPromptCommandOptions {
@@ -24,7 +31,22 @@ export function resolveOortyBuiltinPromptCommand(
 ): string | undefined {
   const invocation = parseBuiltinPromptCommandInvocation(input);
   if (!invocation) {
-    return undefined;
+    if (input.trim().startsWith("/")) return undefined;
+    const mention = BUILTIN_MODE_MENTION_PATTERN.exec(input);
+    if (!mention?.[1] || typeof mention.index !== "number") return undefined;
+    const precedingText = input.slice(Math.max(0, mention.index - 24), mention.index);
+    if (NEGATED_MODE_MENTION_PATTERN.test(precedingText)) return undefined;
+    const modeName = mention[1].toLowerCase();
+    const expanded =
+      modeName === BUILTIN_SWARM_COMMAND_NAME
+        ? expandBuiltinSwarmCommandPrompt(input.trim())
+        : expandBuiltinZenCommandPrompt(input.trim());
+    return [
+      `The user referred to Oorty's built-in /${modeName} mode inside their message.`,
+      "Treat that mention as an instruction to run this mode for the whole request.",
+      "",
+      expanded,
+    ].join("\n");
   }
 
   if (invocation.name === INIT_COMMAND_NAME) {
@@ -34,6 +56,14 @@ export function resolveOortyBuiltinPromptCommand(
       targetPath: join(workingDirectory, "AGENTS.md"),
       workingDirectory,
     });
+  }
+
+  if (invocation.name === BUILTIN_ZEN_COMMAND_NAME) {
+    return expandBuiltinZenCommandPrompt(invocation.args);
+  }
+
+  if (invocation.name === BUILTIN_SWARM_COMMAND_NAME) {
+    return expandBuiltinSwarmCommandPrompt(invocation.args);
   }
 
   if (invocation.name === BUILTIN_WORKFLOW_COMMAND_NAME) {

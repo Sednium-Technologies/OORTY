@@ -152,6 +152,8 @@ const enUS: Record<string, string> = {
   "chat.composer.capabilityShortcut": "Choose capabilities",
   "chat.composer.skillShortcut": "Choose skills",
   "chat.composer.addSection": "Add",
+  "chat.composer.addZen": "Zen mode",
+  "chat.composer.addSwarm": "Swarm",
   "chat.composer.addWorkflow": "Workflow",
   "chat.composer.attachment": "Attachments",
   "chat.permission.feedback.ariaLabel": "Optional feedback for the model when denying",
@@ -919,7 +921,14 @@ const enUS: Record<string, string> = {
   "logout.confirm.cancel": "Cancel",
   "sidebar.profile.notLoggedIn": "Oorty",
   "settings.antigravity.title": "Google Antigravity",
-  "settings.antigravity.description": "Sign in with your Google account to connect Google Antigravity & Gemini models.",
+  "settings.antigravity.description":
+    "Sign in with your Google account to connect Google Antigravity & Gemini models.",
+  "settings.systemOne.title": "System 1 Classifier",
+  "settings.systemOne.description":
+    "Ultra-low-latency pre-turn classifier for fast-path routing, risk screening, and token optimization.",
+  "settings.pocketServer.title": "Oorty Pocket Server",
+  "settings.pocketServer.description":
+    "Connect a phone-hosted companion or local inference engine (like Laya on port 8000) for edge co-processing.",
   "app.selectFile": "Select a file to get started",
   "app.workspace": "Workspace",
   "browser.title": "Browser",
@@ -2263,6 +2272,10 @@ const enUS: Record<string, string> = {
   "settings.modelIoFullRetention": "Keep complete model I/O",
   "settings.modelIoFullRetentionDescription":
     "Keep complete model requests and responses without compression, size limits, or automatic deletion.",
+  "settings.harness2.mode": "Harness² Mode",
+  "settings.harness2.modeDescription":
+    "Opt-in Propose → Probe → Compose verification loop with isolated sandboxes and .ai experience recall.",
+  "settings.harness2.maxProposalsOption": "{count} proposals",
   "settings.performanceMode": "Performance mode",
   "settings.performanceModeDescription": "Simplify rendered output to improve performance.",
   "settings.taskAutoArchive": "Auto-archive old tasks",
@@ -2277,7 +2290,7 @@ const enUS: Record<string, string> = {
   "settings.taskAutoArchiveDays.option.30": "Archive after 30 days",
   "settings.dataBaseDir": "Data storage path",
   "settings.dataBaseDirDescription":
-    "Root directory for app data (defaults to user home directory). Existing data will be copied to the new location. The .zcode/v2 suffix cannot be changed.",
+    "Root directory for app data (defaults to user home directory). Existing data will be copied to the new location. The .oorty/v2 suffix cannot be changed.",
   "settings.dataBaseDirPlaceholder": "Default: user home directory",
   "settings.dataBaseDirBrowse": "Choose folder",
   "settings.dataBaseDirSave": "Save",
@@ -3868,6 +3881,25 @@ const enUS: Record<string, string> = {
   "settings.skills.diagnostics.code.skill_duplicate_name": "Duplicate skill name ignored",
   "settings.skills.diagnostics.code.skill_too_large": "SKILL.md too large; content truncated",
   "settings.skills.diagnostics.code.skill_not_found": "Skill not found",
+  "settings.orchestrator.title": "Orchestrator mode",
+  "settings.orchestrator.description":
+    "Use a leader model and an auto-assigned pool of worker models for complex tasks.",
+  "settings.orchestrator.leader": "Leader model",
+  "settings.orchestrator.selectModel": "Select a model",
+  "settings.orchestrator.maxConcurrency": "Max parallel subagents",
+  "settings.orchestrator.pool": "Subagent pool",
+  "settings.orchestrator.clearPool": "Clear",
+  "settings.orchestrator.poolHint":
+    "The leader chooses from this pool by capability. Leave empty to keep all work in the leader.",
+  "settings.orchestrator.leaderRequired":
+    "Select a leader model before enabling Orchestrator mode.",
+  "settings.builtinModes.title": "Built-in modes",
+  "settings.builtinModes.zen": "Zen mode",
+  "settings.builtinModes.zenDescription":
+    "Plan-only adversarial analysis via /zen-mode. Never edits files before approval.",
+  "settings.builtinModes.swarm": "Swarm mode",
+  "settings.builtinModes.swarmDescription":
+    "Coordinate named workers through /swarm. Splits broad work and verifies the result.",
   "settings.subagents.title": "Subagents",
   "settings.subagents.description":
     "Manage user-level subagent Markdown files consumed by Oorty Agent.",
@@ -3973,6 +4005,16 @@ const enUS: Record<string, string> = {
   "settings.plugin.plugins.installed": "Installed",
   "settings.plugin.plugins.builtIn": "Built-in",
   "settings.plugin.mcp.installed": "Installed",
+  "settings.plugin.mcp.statusFilterLabel": "Filter MCP servers by status",
+  "settings.plugin.mcp.statusFilterAll": "All",
+  "settings.plugin.mcp.statusFilterAttention": "Needs attention",
+  "settings.plugin.mcp.statusFilterConnected": "Connected",
+  "settings.plugin.mcp.statusFilterDisabled": "Disabled",
+  "settings.plugin.mcp.statusFilterEmpty": "No MCP servers match this status filter.",
+  "settings.plugin.mcp.transportStdio": "Local command (stdio)",
+  "settings.plugin.mcp.transportHttp": "Remote HTTP",
+  "settings.plugin.mcp.transportSse": "Remote SSE",
+  "settings.plugin.mcp.transportOther": "Other",
   "settings.plugin.mcp.plugins": "Plugins",
   "settings.plugin.mcp.pluginsDescription": "MCPs provided by installed plugins",
   "settings.plugin.mcp.needsAttention": "Needs Attention",
@@ -4048,6 +4090,14 @@ const enUS: Record<string, string> = {
   "settings.plugins.store.sources.pluginCount": "{count} plugins",
   "settings.plugins.store.sources.lastUpdated": "Updated {time}",
   "settings.plugins.store.sources.refreshFailed": "Refresh failed at {time}",
+  "settings.plugins.store.sources.unreachableHint":
+    "the marketplace host could not be reached (offline, DNS, or proxy). Already installed plugins keep working.",
+  "settings.plugins.store.sources.httpStatusHint":
+    "the marketplace host answered with an error status. Try again later or add a different marketplace source.",
+  "settings.plugins.store.catalogUnreachableTitle": "Plugin catalog unavailable",
+  "settings.plugins.store.catalogUnreachableHint":
+    "{marketplace} could not be reached, so no new plugins can be listed. Check your network, DNS, or proxy settings and retry. Already installed plugins keep working.",
+  "settings.plugins.store.retryCatalog": "Retry catalog",
   "settings.plugins.store.sources.update": "Refresh this marketplace",
   "settings.plugins.store.sources.remove": "Remove this marketplace",
   "settings.plugins.store.section.mcp": "MCP servers",
@@ -4843,6 +4893,11 @@ const enUS: Record<string, string> = {
   "chat.modelSwitch.contextWindowGuard.stillTooLarge":
     "After compression, the context used by this conversation is still larger than the target model's available context after reserving maximum output. Model switching was canceled.",
   "chat.toolbar.mode.label": "Switch mode",
+  "chat.toolbar.harness2.label": "Harness² Mode",
+  "chat.toolbar.harness2.tooltip.enabled":
+    "Harness² Mode enabled (Propose → Probe → Compose) — click to disable",
+  "chat.toolbar.harness2.tooltip.disabled":
+    "Enable Harness² Mode (Propose → Probe → Compose)",
   // CUA composer entry button
   "chat.toolbar.computerUse.label": "Computer Use",
   "chat.toolbar.computerUse.tooltip.idle":

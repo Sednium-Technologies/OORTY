@@ -7,6 +7,7 @@
 // `config`（sessionConfigStateSchema）里；本 topic 的 currentValue 表示 workspace 缺省。
 // 纪律：additive 演进——新增 topic / 新增可选字段合法，改已有字段形状不合法。
 import { z } from "zod";
+import { orchestratorConfigSchema } from "./orchestrator-config.js";
 
 // 与 host 侧 OortyConfigSelectValue（oorty-task-types-core）结构对齐：
 // syncer 转发 workspace_config_options_update 时零映射直通，下游 useOortyConfig 消费面不改。
@@ -50,6 +51,7 @@ export type WorkspaceSlashCommand = z.infer<typeof workspaceSlashCommandSchema>;
 export const workspaceConfigStateSchema = z.object({
   configOptions: z.array(workspaceConfigOptionSchema),
   slashCommands: z.array(workspaceSlashCommandSchema),
+  orchestrator: orchestratorConfigSchema.optional(),
 });
 export type WorkspaceConfigState = z.infer<typeof workspaceConfigStateSchema>;
 

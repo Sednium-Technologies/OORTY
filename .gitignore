@@ -94,6 +94,12 @@ local.properties
 **/local.properties
 debug.keystore
 **/debug.keystore
+*.jks
+**/*.jks
+*.keystore
+**/*.keystore
+keystore.txt
+**/keystore.txt
 
 # ==============================================================================
 # IDE & Operating System Artifacts
@@ -194,3 +200,12 @@ config.yaml
 run-proxy.ps1
 
 
+
+# Rust targets
+target/
+**/target/
+
+# Local AI state & scratch scripts
+default_project.ai
+scratch/
+*.apk

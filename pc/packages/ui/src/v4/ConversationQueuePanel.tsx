@@ -326,7 +326,7 @@ function ConversationQueuePanelImpl({
       data-queue-count={queue.items.length}
       data-queue-auto-drain={queue.autoDrain ? "true" : "false"}
       className={cn(
-        "relative z-0 w-full overflow-hidden rounded-t-2xl border border-border bg-surface p-1 backdrop-blur-md",
+        "relative z-0 w-full overflow-hidden rounded-t-2xl border border-border bg-surface/95 p-1 shadow-sm",
         "-mb-7 pb-7",
       )}
     >

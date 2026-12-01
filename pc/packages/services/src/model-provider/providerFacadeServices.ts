@@ -21,6 +21,7 @@ import type { ModelConnectivityResult } from "@oorty/shared";
 import { createServiceLogger } from "../logger/serviceLogger.js";
 import {
   discoverProviderModels,
+  inferModelTokenLimits,
   type ModelDiscoveryResult,
   type ProviderModelApiType,
 } from "./modelDiscovery.js";
@@ -101,10 +102,19 @@ export type ProviderSettingsConnectivityTester = (
 export interface IModelSelectionService {
   readonly onDidChange: Event<ModelSelectionView>;
   getView(input?: ModelSelectionViewInput): Promise<ModelSelectionView>;
+  /**
+   * 把用户选中的模型写成"已配置默认"。
+   *
+   * 只写 Composer 草稿或 localStorage 会在切换窗口、切换 workspace 或重启应用后回到
+   * Registry 顺序兜底，看起来就像选择被重置。这里落到 provider_config.json 的
+   * defaultModelSelection，新窗口和重启后由 preferredSelection 读回同一选择。
+   */
+  saveConfiguredDefault(selection: ModelSelection): Promise<ModelSelectionView>;
 }
 
 export interface ModelSelectionConfiguredDefaultSource {
   read(): Promise<ModelSelection | undefined>;
+  saveConfiguredDefault(selection: ModelSelection | undefined): Promise<ModelSelection | undefined>;
   onDidChange?(listener: () => void): () => void;
 }
 
@@ -144,6 +154,7 @@ export function createProviderSettingsService(
         config.access?.type === "api-key" ? (config.access.apiKey ?? undefined) : undefined;
       return discoverProviderModels({
         providerId,
+        templateId: provider.templateId ?? undefined,
         apiType: config.api.type as ProviderModelApiType,
         baseUrl: config.api.baseUrl,
         apiKey,
@@ -156,7 +167,39 @@ export function createProviderSettingsService(
     },
     resolveModelConfig: async (input) => {
       await ensureReady();
-      return facade.resolveModelConfig(input);
+      const resolution = structuredClone(facade.resolveModelConfig(input));
+      const inferred = inferModelTokenLimits(input.modelId);
+
+      const patchConfig = (config: Record<string, any> | undefined) => {
+        if (!config) return;
+        if (!config.properties) {
+          config.properties = {};
+        }
+        if (
+          (config.properties.contextWindow === 200_000 || !config.properties.contextWindow) &&
+          inferred.contextWindow !== 200_000
+        ) {
+          config.properties.contextWindow = inferred.contextWindow;
+        }
+        if (!config.optionSpecs) {
+          config.optionSpecs = {};
+        }
+        if (
+          !config.optionSpecs.maxOutputTokens?.max ||
+          config.optionSpecs.maxOutputTokens.max === 32_000
+        ) {
+          config.optionSpecs.maxOutputTokens = { max: inferred.maxOutputTokens };
+        }
+      };
+
+      patchConfig(resolution.inheritedConfig);
+      if (
+        !("personalConfig" in input) ||
+        input.personalConfig?.properties?.contextWindow === undefined
+      ) {
+        patchConfig(resolution.effectiveConfig);
+      }
+      return resolution;
     },
     savePersonalProviderOverlay: async (providerId, config, metadata) => {
       await ensureReady();
@@ -282,6 +325,17 @@ export function createModelSelectionService(
       return { dispose: () => listeners.delete(listener) };
     },
     getView,
+    async saveConfiguredDefault(selection: ModelSelection): Promise<ModelSelectionView> {
+      await ensureReady();
+      if (disposed) throw new Error("ModelSelectionService 已 dispose");
+      if (!configuredDefaultSource) {
+        throw new Error("ModelSelectionService 未装配 configured default 写入能力");
+      }
+      await configuredDefaultSource.saveConfiguredDefault(selection);
+      // 写入 repository 会自行发布变更事件，这里不重复 emit，避免 revision 双跳。
+      // 读回一次让调用方立刻拿到与刚落盘一致的 preferredSelection。
+      return getView();
+    },
     dispose() {
       if (disposed) return;
       disposed = true;

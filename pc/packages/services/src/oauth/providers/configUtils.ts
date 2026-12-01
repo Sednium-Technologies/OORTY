@@ -2,9 +2,10 @@ import {
   OORTY_VERSION,
   buildRuntimeOortyApiUrl,
   buildRuntimeOortyEndpointUrls,
+  formatOortyDeepLink,
 } from "@oorty/shared";
 
-const DESKTOP_OAUTH_CALLBACK_URI = "zcode://oauth/callback";
+const DESKTOP_OAUTH_CALLBACK_URI = formatOortyDeepLink("oauth/callback");
 
 export function readEnv(env: NodeJS.ProcessEnv, key: string): string | undefined {
   const value = env[key];

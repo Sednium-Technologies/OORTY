@@ -80,7 +80,7 @@ export function resolveDesktopArtifactSuffix(_env = process.env) {
  */
 export function resolveWindowsAppUserModelIdForFlavor(flavor, runtime = { isPackaged: true }) {
   if (runtime.isPackaged === false) {
-    return "cn.aminer.zcode";
+    return "com.sednium.oorty";
   }
   return desktopProductIdentities[flavor === "preview" ? "preview" : "production"].appId;
 }

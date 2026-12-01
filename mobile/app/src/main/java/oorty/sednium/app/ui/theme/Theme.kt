@@ -31,14 +31,14 @@ private val SedniumLightColors = lightColorScheme(
 private val SedniumDarkColors = darkColorScheme(
     primary = SedniumColors.DarkOrange,
     onPrimary = SedniumColors.Milk,
-    background = Color(0xFF1E1E1E),
+    background = SedniumColors.DarkBackground,
     onBackground = SedniumColors.Gray100,
-    surface = Color(0xFF282828),
+    surface = SedniumColors.DarkSurface,
     onSurface = SedniumColors.Gray100,
-    surfaceVariant = SedniumColors.Gray800,
+    surfaceVariant = SedniumColors.DarkSurfaceAlt,
     onSurfaceVariant = SedniumColors.Gray300,
-    outline = SedniumColors.Gray700,
-    outlineVariant = SedniumColors.Gray800,
+    outline = Color(0xFF27272A),
+    outlineVariant = Color(0xFF1F1F23),
     error = SedniumColors.Red500,
     onError = SedniumColors.White,
     errorContainer = SedniumColors.Red900,
@@ -67,7 +67,7 @@ fun SedniumTheme(
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as? android.app.Activity)?.window ?: return@SideEffect
-            val statusBarColor = if (darkTheme) android.graphics.Color.parseColor("#1E1E1E") else android.graphics.Color.parseColor("#FDFBF7")
+            val statusBarColor = if (darkTheme) android.graphics.Color.parseColor("#0F0F10") else android.graphics.Color.parseColor("#FDFBF7")
             window.statusBarColor = statusBarColor
             window.navigationBarColor = statusBarColor
             val insetsController = WindowCompat.getInsetsController(window, view)

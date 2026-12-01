@@ -19,7 +19,7 @@ const BIGMODEL_OAUTH_PROVIDER_CONFIG: Omit<OAuthProviderRuntimeConfig, "appSecre
   tokenUrl: "https://oorty.z.ai/api/v1/oauth/token",
   userinfoUrl: buildBigModelApiUrl({ OORTY_ENV: "production" }, BIGMODEL_USERINFO_PATH),
   appId: "oorty",
-  redirectUri: "zcode://oauth/callback",
+  redirectUri: "oorty://oauth/callback",
 };
 
 export function createBigModelProviderRuntimeConfig(

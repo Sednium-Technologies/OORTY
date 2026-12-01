@@ -1,0 +1,383 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    name: Build Android Release APK
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: "21"
+          distribution: temurin
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK platform and CMake
+        run: sdkmanager --install "platforms;android-36" "build-tools;35.0.0" "cmake;3.22.1"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Decode release keystore if provided
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > app/oorty-release.jks
+
+      - name: Assemble Android release APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Package APK and SHA-256 checksum
+        run: |
+          mkdir -p ../release-artifacts/android
+          APK_PATH=$(find app/build/outputs/apk/release -maxdepth 2 -type f -name "*.apk" ! -name "*unsigned*" | head -n 1)
+          if [ -z "$APK_PATH" ]; then
+            APK_PATH=$(find app/build/outputs/apk/release -maxdepth 2 -type f -name "*.apk" | head -n 1)
+          fi
+          if [ -z "$APK_PATH" ]; then
+            echo "No release APK found under app/build/outputs/apk/release" >&2
+            exit 1
+          fi
+          APK_NAME="oorty-${GITHUB_REF_NAME}-arm64-v8a-release.apk"
+          cp "$APK_PATH" "../release-artifacts/android/${APK_NAME}"
+          (cd ../release-artifacts/android && sha256sum "${APK_NAME}" > "${APK_NAME}.sha256")
+
+      - name: Upload Android release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-release
+          path: release-artifacts/android
+          if-no-files-found: error
+
+  build-tauri:
+    name: Build Tauri (${{ matrix.updater_platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            updater_platform: linux-x86_64
+            arch_tag: amd64
+          - platform: macos-latest
+            target: aarch64-apple-darwin
+            updater_platform: darwin-aarch64
+            arch_tag: aarch64
+          - platform: macos-latest
+            target: x86_64-apple-darwin
+            updater_platform: darwin-x86_64
+            arch_tag: x64
+          - platform: windows-latest
+            target: x86_64-pc-windows-msvc
+            updater_platform: windows-x86_64
+            arch_tag: x64
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux Tauri system dependencies
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libgtk-3-dev \
+            libssl-dev \
+            pkg-config
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.14.0"
+          cache: pnpm
+          cache-dependency-path: pc/pnpm-lock.yaml
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Cargo workspace
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: tauri-${{ matrix.target }}
+
+      - name: Install PC workspace dependencies
+        env:
+          CI: "true"
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+        run: pnpm --dir pc install --frozen-lockfile
+
+      - name: Build Tauri desktop bundles
+        shell: bash
+        env:
+          CI: "true"
+          TAURI_TARGET: ${{ matrix.target }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          OORTY_UPDATER_PUBKEY: ${{ secrets.OORTY_UPDATER_PUBKEY }}
+        run: |
+          BUILD_ARGS=(--ci --target "$TAURI_TARGET")
+          if [ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
+            printf '{"bundle":{"createUpdaterArtifacts":true}}\n' > "${RUNNER_TEMP}/tauri.updater.conf.json"
+            BUILD_ARGS+=(--config "${RUNNER_TEMP}/tauri.updater.conf.json")
+          else
+            echo "::warning::TAURI_SIGNING_PRIVATE_KEY is not set; updater .sig files and latest.json entries will be skipped."
+          fi
+          pnpm --dir pc --filter @oorty/desktop-tauri tauri build "${BUILD_ARGS[@]}"
+
+      - name: Stage Tauri installers, signatures, and updater metadata
+        shell: bash
+        env:
+          TAURI_TARGET: ${{ matrix.target }}
+          UPDATER_PLATFORM: ${{ matrix.updater_platform }}
+          ARCH_TAG: ${{ matrix.arch_tag }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const crypto = require("node:crypto");
+
+            const target = process.env.TAURI_TARGET;
+            const updaterPlatform = process.env.UPDATER_PLATFORM;
+            const archTag = process.env.ARCH_TAG;
+            const bundleRoot = path.resolve("target", target, "release", "bundle");
+            const outDir = path.resolve("release-artifacts", "tauri", updaterPlatform);
+            fs.mkdirSync(outDir, { recursive: true });
+
+            function walk(dir) {
+              if (!fs.existsSync(dir)) return [];
+              const results = [];
+              for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                const full = path.join(dir, entry.name);
+                if (entry.isDirectory()) results.push(...walk(full));
+                else results.push(full);
+              }
+              return results;
+            }
+
+            function sha256File(filePath) {
+              return new Promise((resolve, reject) => {
+                const hash = crypto.createHash("sha256");
+                const stream = fs.createReadStream(filePath);
+                stream.on("data", (chunk) => hash.update(chunk));
+                stream.on("end", () => resolve(hash.digest("hex")));
+                stream.on("error", reject);
+              });
+            }
+
+            const allowedExt = [
+              ".appimage",
+              ".deb",
+              ".rpm",
+              ".app.tar.gz",
+              ".dmg",
+              ".exe",
+              ".msi",
+              ".nsis.zip",
+              ".msi.zip",
+              ".sig"
+            ];
+
+            function normalizeName(baseName) {
+              const lower = baseName.toLowerCase();
+              const needsMacArch =
+                updaterPlatform.startsWith("darwin-") &&
+                lower.includes(".app.tar.gz") &&
+                !lower.includes("aarch64") &&
+                !lower.includes("arm64") &&
+                !lower.includes("x64") &&
+                !lower.includes("x86_64") &&
+                !lower.includes("universal");
+              if (!needsMacArch) return baseName;
+              return baseName.replace(/\.app\.tar\.gz/i, `_${archTag}.app.tar.gz`);
+            }
+
+            (async () => {
+              const staged = [];
+              for (const src of walk(bundleRoot)) {
+                const base = path.basename(src);
+                const lower = base.toLowerCase();
+                if (!allowedExt.some((ext) => lower.endsWith(ext))) continue;
+                const destName = normalizeName(base);
+                const destPath = path.join(outDir, destName);
+                fs.copyFileSync(src, destPath);
+                staged.push(destName);
+
+                if (!lower.endsWith(".sig")) {
+                  const hex = await sha256File(destPath);
+                  fs.writeFileSync(path.join(outDir, `${destName}.sha256`), `${hex}  ${destName}\n`);
+                }
+              }
+
+              const priorities = {
+                "linux-x86_64": [(n) => n.endsWith(".appimage")],
+                "darwin-aarch64": [(n) => n.endsWith(".app.tar.gz")],
+                "darwin-x86_64": [(n) => n.endsWith(".app.tar.gz")],
+                "windows-x86_64": [
+                  (n) => n.endsWith("-setup.exe"),
+                  (n) => n.endsWith(".nsis.zip"),
+                  (n) => n.endsWith(".msi"),
+                  (n) => n.endsWith(".msi.zip")
+                ]
+              }[updaterPlatform] || [];
+
+              let primary = null;
+              for (const pred of priorities) {
+                const candidate = staged.find((name) => {
+                  const l = name.toLowerCase();
+                  return !l.endsWith(".sig") && pred(l) && staged.includes(`${name}.sig`);
+                });
+                if (candidate) {
+                  primary = candidate;
+                  break;
+                }
+              }
+
+              if (primary) {
+                const sig = fs.readFileSync(path.join(outDir, `${primary}.sig`), "utf8").trim();
+                fs.writeFileSync(
+                  path.join(outDir, "updater-entry.json"),
+                  JSON.stringify({ platform: updaterPlatform, fileName: primary, signature: sig }, null, 2)
+                );
+              }
+            })().catch((err) => {
+              console.error(err);
+              process.exit(1);
+            });
+          '
+
+      - name: Upload Tauri release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: tauri-${{ matrix.updater_platform }}
+          path: release-artifacts/tauri/${{ matrix.updater_platform }}
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub Release
+    needs:
+      - build-android
+      - build-tauri
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+
+      - name: Assemble release assets, latest.json, and SHA256SUMS.txt
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const crypto = require("node:crypto");
+
+            const tag = process.env.GITHUB_REF_NAME;
+            const repo = process.env.GITHUB_REPOSITORY;
+            const version = tag.replace(/^v/, "");
+            const srcRoot = path.resolve("release-artifacts");
+            const outDir = path.resolve("release-assets");
+            fs.mkdirSync(outDir, { recursive: true });
+
+            function walk(dir) {
+              const items = [];
+              for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                const full = path.join(dir, entry.name);
+                if (entry.isDirectory()) items.push(...walk(full));
+                else items.push(full);
+              }
+              return items;
+            }
+
+            function sha256File(filePath) {
+              return new Promise((resolve, reject) => {
+                const hash = crypto.createHash("sha256");
+                const stream = fs.createReadStream(filePath);
+                stream.on("data", (chunk) => hash.update(chunk));
+                stream.on("end", () => resolve(hash.digest("hex")));
+                stream.on("error", reject);
+              });
+            }
+
+            (async () => {
+              const platforms = {};
+              const sumLines = [];
+
+              for (const file of walk(srcRoot)) {
+                const base = path.basename(file);
+                if (base === "updater-entry.json") {
+                  const entry = JSON.parse(fs.readFileSync(file, "utf8"));
+                  platforms[entry.platform] = {
+                    signature: entry.signature,
+                    url: `https://github.com/${repo}/releases/download/${tag}/${encodeURIComponent(entry.fileName)}`
+                  };
+                  continue;
+                }
+
+                const dest = path.join(outDir, base);
+                fs.copyFileSync(file, dest);
+                if (!base.endsWith(".sha256") && !base.endsWith(".sig")) {
+                  const hex = await sha256File(dest);
+                  sumLines.push(`${hex}  ${base}`);
+                }
+              }
+
+              if (sumLines.length > 0) {
+                sumLines.sort((a, b) => a.localeCompare(b));
+                fs.writeFileSync(path.join(outDir, "SHA256SUMS.txt"), `${sumLines.join("\n")}\n`);
+              }
+
+              if (Object.keys(platforms).length > 0) {
+                const manifest = {
+                  version,
+                  notes: `Oorty ${tag} release`,
+                  pub_date: new Date().toISOString(),
+                  platforms
+                };
+                fs.writeFileSync(path.join(outDir, "latest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+              }
+            })().catch((err) => {
+              console.error(err);
+              process.exit(1);
+            });
+          '
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Oorty ${{ github.ref_name }}
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          fail_on_unmatched_files: true
+          files: release-assets/*

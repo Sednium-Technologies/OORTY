@@ -179,6 +179,7 @@ export function resolveWorkspaceHookConfiguredGates(input: {
 function buildWorkspaceHookCandidatePaths(directories: readonly string[]): string[] {
   return directories.flatMap((directory) => [
     join(directory, "oorty.json"),
+    join(directory, ".oorty", "config.json"),
     join(directory, ".zcode", "config.json"),
   ]);
 }

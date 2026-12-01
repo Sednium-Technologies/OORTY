@@ -2,14 +2,18 @@ package oorty.sednium.app.sync
 
 import java.util.Base64
 import java.util.UUID
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -60,6 +64,9 @@ class RemoteSyncClient(
     @Volatile
     private var eventListener: (RemoteSyncEvent) -> Unit = {}
     @Volatile
+    var identityStore: DeviceIdentityStore? = null
+
+    @Volatile
     var onMigrationManifest: ((OortyDeviceMigrationManifest, String) -> Unit)? = null
     @Volatile
     var onMigrationSections: ((AndroidMigrationSections) -> Unit)? = null
@@ -73,6 +80,17 @@ class RemoteSyncClient(
     var onPairingChallenge: ((String) -> Unit)? = null
     @Volatile
     var migrationProviderIds: List<String> = emptyList()
+
+    // Orts Companion & Reminders callbacks
+    @Volatile
+    var onOrtConfig: ((JsonObject) -> Unit)? = null
+    @Volatile
+    var onOrtChatChunk: ((String, Boolean, String?) -> Unit)? = null
+    @Volatile
+    var onOrtReminder: ((JsonObject) -> Unit)? = null
+    @Volatile
+    var onOrtActionStatus: ((JsonObject) -> Unit)? = null
+
     private var migrationCrypto: OortyDeviceMigrationCrypto? = null
     private var migrationManifestHash: String = ""
     private var migrationTransferId: String = ""
@@ -82,26 +100,58 @@ class RemoteSyncClient(
     private var expectedMigrationSections = emptySet<OortyDeviceMigrationSectionId>()
     private var migrationManifest: OortyDeviceMigrationManifest? = null
     private var expectedTargetDeviceId: String? = null
+    @Volatile
+    var consentIncludeAifDeviceKey: Boolean = false
+        private set
+    private var acceptedIncludeAifDeviceKey: Boolean = false
+    private var autoReconnect = false
+    private var reconnectAttempts = 0
+    private var reconnectFuture: ScheduledFuture<*>? = null
+    private val reconnectExecutor = Executors.newSingleThreadScheduledExecutor { runnable ->
+        Thread(runnable, "oorty-sync-reconnect").apply { isDaemon = true }
+    }
 
     fun connect(
         payload: OortyPairingPayload,
         onState: (RemoteConnectionState) -> Unit,
         onEvent: (RemoteSyncEvent) -> Unit,
-        expectedDeviceId: String? = null
+        expectedDeviceId: String? = null,
+        includeAifDeviceKey: Boolean = false
     ) {
         close()
+        reconnectAttempts = 0
         OortyMigrationContract.validatePairingPayload(payload)
         pairing = payload
         expectedTargetDeviceId = expectedDeviceId
+        consentIncludeAifDeviceKey = includeAifDeviceKey
         stateListener = onState
         eventListener = onEvent
         migrationCrypto = OortyDeviceMigrationCrypto(Base64.getUrlDecoder().decode(payload.secret))
         onState(RemoteConnectionState.CONNECTING)
+
+        attemptPairing(pairingEndpoints(payload), 0, payload, expectedDeviceId, includeAifDeviceKey)
+    }
+
+    private fun attemptPairing(
+        endpoints: List<String>,
+        endpointIndex: Int,
+        payload: OortyPairingPayload,
+        expectedDeviceId: String?,
+        includeAifDeviceKey: Boolean
+    ) {
+        if (endpointIndex >= endpoints.size) {
+            fail("Unable to connect to any endpoint (${endpoints.joinToString()})")
+            return
+        }
+        val endpoint = endpoints[endpointIndex]
         val request = Request.Builder()
-            .url("ws://${payload.host}:${payload.port}${payload.path}")
+            .url(endpoint)
             .build()
         socket = httpClient.newWebSocket(request, object : WebSocketListener() {
+            private var connected = false
+
             override fun onOpen(webSocket: WebSocket, response: Response) {
+                connected = true
                 val clientNonce = UUID.randomUUID().toString()
                 webSocket.send(
                     SyncJson.encodeToString(
@@ -111,6 +161,10 @@ class RemoteSyncClient(
                             put("secret", JsonPrimitive(payload.secret))
                             put("direction", JsonPrimitive("android-to-pc"))
                             put("clientNonce", JsonPrimitive(clientNonce))
+                            put("includeAifDeviceKey", JsonPrimitive(includeAifDeviceKey))
+                            if (expectedDeviceId != null) {
+                                put("deviceId", JsonPrimitive(expectedDeviceId))
+                            }
                         }
                     )
                 )
@@ -119,10 +173,10 @@ class RemoteSyncClient(
             override fun onMessage(webSocket: WebSocket, text: String) {
                 val message = runCatching { SyncJson.parseToJsonElement(text).jsonObject }.getOrNull()
                     ?: return fail("Invalid sync message")
-                when (message["type"]?.jsonPrimitive?.content) {
+                when (val type = message["type"]?.jsonPrimitive?.content) {
                     "pairing-challenge" -> {
                         val code = message["pairingCode"]?.jsonPrimitive?.content ?: return fail("Pairing challenge missing code")
-                        onState(RemoteConnectionState.WAITING_FOR_CONFIRMATION)
+                        stateListener(RemoteConnectionState.WAITING_FOR_CONFIRMATION)
                         onPairingChallenge?.invoke(code)
                         eventListener(
                             RemoteSyncEvent(
@@ -131,17 +185,63 @@ class RemoteSyncClient(
                             )
                         )
                     }
-                    "paired" -> onState(RemoteConnectionState.CONNECTED)
+                    "paired" -> {
+                        val deviceTicket = message["deviceTicket"]?.jsonPrimitive?.content
+                        val deviceId = message["deviceId"]?.jsonPrimitive?.content ?: expectedDeviceId ?: "android-device"
+                        if (!deviceTicket.isNullOrBlank()) {
+                            identityStore?.savePairedLink(
+                                SavedPairedDevice(
+                                    deviceId = deviceId,
+                                    deviceTicket = deviceTicket,
+                                    host = payload.host,
+                                    hosts = payload.hosts,
+                                    port = payload.port,
+                                    path = payload.path,
+                                    serviceId = payload.serviceId,
+                                    relay = payload.relay
+                                )
+                            )
+                        }
+                        markConnected()
+                        stateListener(RemoteConnectionState.CONNECTED)
+                        eventListener(RemoteSyncEvent("paired", message))
+                    }
+                    "reconnected" -> {
+                        identityStore?.updateLastConnected()
+                        markConnected()
+                        stateListener(RemoteConnectionState.CONNECTED)
+                        eventListener(RemoteSyncEvent("reconnected", message))
+                    }
                     "error" -> fail(message["message"]?.jsonPrimitive?.content ?: "Pairing failed")
                     "remote-chat-tasks" -> handleRemoteChatTasks(message)
                     "remote-chat-snapshot" -> handleRemoteChatSnapshot(message)
+                    "remote-chat-created" -> onRemoteChatEvent?.invoke("created", message["taskId"]?.jsonPrimitive?.content)
                     "remote-chat-prompt-accepted" -> onRemoteChatEvent?.invoke("prompt-accepted", message["taskId"]?.jsonPrimitive?.content)
                     "remote-chat-stopped" -> onRemoteChatEvent?.invoke("stopped", message["taskId"]?.jsonPrimitive?.content)
                     "migration-manifest" -> handleManifest(message, notify = true)
                     "migration-manifest-update" -> handleManifest(message, notify = false)
                     "migration-section-chunk" -> handleSectionChunk(message)
                     "migration-send-complete" -> Unit
-                    else -> eventListener(RemoteSyncEvent(message["type"]?.jsonPrimitive?.content ?: "unknown", message))
+                    "ort-config" -> {
+                        message["config"]?.let { if (it is JsonObject) onOrtConfig?.invoke(it) }
+                        eventListener(RemoteSyncEvent("ort-config", message))
+                    }
+                    "ort-chat-chunk" -> {
+                        val chunk = message["text"]?.jsonPrimitive?.content ?: ""
+                        val done = message["done"]?.let { (it as? JsonPrimitive)?.booleanOrNull } ?: false
+                        val thought = message["thought"]?.jsonPrimitive?.content
+                        onOrtChatChunk?.invoke(chunk, done, thought)
+                        eventListener(RemoteSyncEvent("ort-chat-chunk", message))
+                    }
+                    "ort-reminder-push" -> {
+                        onOrtReminder?.invoke(message)
+                        eventListener(RemoteSyncEvent("ort-reminder-push", message))
+                    }
+                    "ort-action-status" -> {
+                        onOrtActionStatus?.invoke(message)
+                        eventListener(RemoteSyncEvent("ort-action-status", message))
+                    }
+                    else -> eventListener(RemoteSyncEvent(type ?: "unknown", message))
                 }
             }
 
@@ -150,16 +250,187 @@ class RemoteSyncClient(
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                if (code != 1000) onState(RemoteConnectionState.RECONNECTING)
+                if (code == 1008) {
+                    identityStore?.clearSavedLink()
+                    fail("Pairing revoked or invalid ticket")
+                } else if (code != 1000) {
+                    stateListener(RemoteConnectionState.RECONNECTING)
+                    scheduleReconnect()
+                }
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                fail(t.message ?: "Remote connection failed")
+                if (!connected && endpointIndex + 1 < endpoints.size) {
+                    attemptPairing(endpoints, endpointIndex + 1, payload, expectedDeviceId, includeAifDeviceKey)
+                } else {
+                    stateListener(RemoteConnectionState.RECONNECTING)
+                    if (!scheduleReconnect()) fail(t.message ?: "Remote connection failed")
+                }
             }
         })
     }
 
+    fun reconnect(
+        savedLink: SavedPairedDevice,
+        onState: (RemoteConnectionState) -> Unit,
+        onEvent: (RemoteSyncEvent) -> Unit
+    ) {
+        close()
+        autoReconnect = true
+        stateListener = onState
+        eventListener = onEvent
+        onState(RemoteConnectionState.CONNECTING)
+
+        attemptReconnect(reconnectEndpoints(savedLink), 0, savedLink)
+    }
+
+    private fun attemptReconnect(
+        endpoints: List<String>,
+        endpointIndex: Int,
+        savedLink: SavedPairedDevice
+    ) {
+        if (endpointIndex >= endpoints.size) {
+            stateListener(RemoteConnectionState.RECONNECTING)
+            if (!scheduleReconnect()) fail("Unable to reconnect to any endpoint (${endpoints.joinToString()})")
+            return
+        }
+        val request = Request.Builder()
+            .url(endpoints[endpointIndex])
+            .build()
+        socket = httpClient.newWebSocket(request, object : WebSocketListener() {
+            private var connected = false
+
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                connected = true
+                webSocket.send(
+                    SyncJson.encodeToString(
+                        buildJsonObject {
+                            put("type", JsonPrimitive("reconnect"))
+                            put("deviceId", JsonPrimitive(savedLink.deviceId))
+                            put("deviceTicket", JsonPrimitive(savedLink.deviceTicket))
+                        }
+                    )
+                )
+            }
+
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                val message = runCatching { SyncJson.parseToJsonElement(text).jsonObject }.getOrNull()
+                    ?: return fail("Invalid sync message")
+                when (val type = message["type"]?.jsonPrimitive?.content) {
+                    "reconnected" -> {
+                        identityStore?.updateLastConnected()
+                        markConnected()
+                        stateListener(RemoteConnectionState.CONNECTED)
+                        eventListener(RemoteSyncEvent("reconnected", message))
+                    }
+                    "error" -> fail(message["message"]?.jsonPrimitive?.content ?: "Reconnect failed")
+                    "remote-chat-tasks" -> handleRemoteChatTasks(message)
+                    "remote-chat-snapshot" -> handleRemoteChatSnapshot(message)
+                    "remote-chat-created" -> onRemoteChatEvent?.invoke("created", message["taskId"]?.jsonPrimitive?.content)
+                    "remote-chat-prompt-accepted" -> onRemoteChatEvent?.invoke("prompt-accepted", message["taskId"]?.jsonPrimitive?.content)
+                    "remote-chat-stopped" -> onRemoteChatEvent?.invoke("stopped", message["taskId"]?.jsonPrimitive?.content)
+                    "migration-manifest" -> handleManifest(message, notify = true)
+                    "migration-manifest-update" -> handleManifest(message, notify = false)
+                    "migration-section-chunk" -> handleSectionChunk(message)
+                    "migration-send-complete" -> Unit
+                    "ort-config" -> {
+                        message["config"]?.let { if (it is JsonObject) onOrtConfig?.invoke(it) }
+                        eventListener(RemoteSyncEvent("ort-config", message))
+                    }
+                    "ort-chat-chunk" -> {
+                        val chunk = message["text"]?.jsonPrimitive?.content ?: ""
+                        val done = message["done"]?.let { (it as? JsonPrimitive)?.booleanOrNull } ?: false
+                        val thought = message["thought"]?.jsonPrimitive?.content
+                        onOrtChatChunk?.invoke(chunk, done, thought)
+                        eventListener(RemoteSyncEvent("ort-chat-chunk", message))
+                    }
+                    "ort-reminder-push" -> {
+                        onOrtReminder?.invoke(message)
+                        eventListener(RemoteSyncEvent("ort-reminder-push", message))
+                    }
+                    "ort-action-status" -> {
+                        onOrtActionStatus?.invoke(message)
+                        eventListener(RemoteSyncEvent("ort-action-status", message))
+                    }
+                    else -> eventListener(RemoteSyncEvent(type ?: "unknown", message))
+                }
+            }
+
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                webSocket.close(code, reason)
+            }
+
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                if (code == 1008) {
+                    identityStore?.clearSavedLink()
+                    fail("Device authorization revoked")
+                } else if (code != 1000) {
+                    stateListener(RemoteConnectionState.RECONNECTING)
+                    scheduleReconnect()
+                }
+            }
+
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                if (!connected && endpointIndex + 1 < endpoints.size) {
+                    attemptReconnect(endpoints, endpointIndex + 1, savedLink)
+                } else {
+                    stateListener(RemoteConnectionState.RECONNECTING)
+                    if (!scheduleReconnect()) fail(t.message ?: "Remote connection failed")
+                }
+            }
+        })
+    }
+
+    private fun markConnected() {
+        autoReconnect = true
+        reconnectAttempts = 0
+        reconnectFuture?.cancel(false)
+        reconnectFuture = null
+    }
+
+    private fun scheduleReconnect(): Boolean {
+        if (!autoReconnect) return false
+        val savedLink = identityStore?.getSavedLink() ?: return false
+        if (reconnectFuture?.isDone == false) return true
+        val attempt = reconnectAttempts
+        reconnectAttempts += 1
+        val delayMs = minOf(30_000L, 1_000L shl minOf(attempt, 5))
+        stateListener(RemoteConnectionState.RECONNECTING)
+        reconnectFuture = reconnectExecutor.schedule({
+            reconnectFuture = null
+            if (autoReconnect) {
+                val latest = identityStore?.getSavedLink()
+                if (latest != null) reconnect(latest, stateListener, eventListener)
+            }
+        }, delayMs, TimeUnit.MILLISECONDS)
+        return true
+    }
+
+    private fun pairingEndpoints(payload: OortyPairingPayload): List<String> = buildList {
+        payload.relay?.let { relay -> relayEndpoint(relay)?.let(::add) }
+        val hosts = if (payload.hosts.isNotEmpty()) payload.hosts else listOf(payload.host)
+        hosts.forEach { host -> add("ws://$host:${payload.port}${payload.path}") }
+    }.distinct()
+
+    private fun reconnectEndpoints(savedLink: SavedPairedDevice): List<String> = buildList {
+        savedLink.relay?.let { relay -> relayEndpoint(relay)?.let(::add) }
+        val hosts = if (savedLink.hosts.isNotEmpty()) savedLink.hosts else listOf(savedLink.host)
+        hosts.forEach { host -> add("ws://$host:${savedLink.port}${savedLink.path}") }
+    }.distinct()
+
+    private fun relayEndpoint(relay: OortyRelayPairingInfo): String? {
+        val base = relay.url.toHttpUrlOrNull() ?: return null
+        return base.newBuilder()
+            .addQueryParameter("role", "client")
+            .addQueryParameter("room", relay.roomId)
+            .addQueryParameter("token", relay.token)
+            .build()
+            .toString()
+    }
+
     fun requestRemoteChatTasks(): Boolean = send("remote-chat-list", buildJsonObject {})
+
+    fun createRemoteChat(): Boolean = send("remote-chat-create", buildJsonObject {})
 
     fun requestRemoteChatSnapshot(taskId: String): Boolean =
         send("remote-chat-snapshot", buildJsonObject { put("taskId", JsonPrimitive(taskId)) })
@@ -189,6 +460,32 @@ class RemoteSyncClient(
         )
     }
 
+    // Orts Companion helpers
+    fun requestOrtConfig(): Boolean = send("ort-get-config", buildJsonObject {})
+
+    fun saveOrtConfig(config: JsonObject): Boolean =
+        send("ort-save-config", buildJsonObject { put("config", config) })
+
+    fun sendOrtMessage(text: String, isVoice: Boolean = false, requireVision: Boolean = false): Boolean =
+        send(
+            "ort-chat-send",
+            buildJsonObject {
+                put("text", JsonPrimitive(text))
+                put("voiceMode", JsonPrimitive(isVoice))
+                put("requireVision", JsonPrimitive(requireVision))
+            }
+        )
+
+    fun createOrtReminder(text: String, triggerAt: Long, channel: String = "both"): Boolean =
+        send(
+            "ort-reminder-create",
+            buildJsonObject {
+                put("text", JsonPrimitive(text))
+                put("triggerAt", JsonPrimitive(triggerAt))
+                put("channel", JsonPrimitive(channel))
+            }
+        )
+
     fun requestMigration(targetDeviceId: String, targetAppVersion: String): String {
         val transferId = UUID.randomUUID().toString()
         send(
@@ -208,16 +505,23 @@ class RemoteSyncClient(
         sourceAppVersion: String,
         targetDeviceId: String,
         targetAppVersion: String,
-        includeSecrets: Boolean
+        includeSecrets: Boolean,
+        includeAifDeviceKey: Boolean = false
     ): String {
         val pairingPayload = pairing ?: error("PC is not paired")
         val transferId = UUID.randomUUID().toString()
+        val gatedSecrets = filterSecretSectionForConsent(
+            secrets = sections.secrets,
+            includeApiKeys = includeSecrets,
+            includeAifDeviceKey = includeAifDeviceKey
+        )
+        OortyMigrationContract.validateSecretSection(gatedSecrets)
         val values = buildList<Pair<OortyDeviceMigrationSectionId, JsonElement>> {
             add(OortyDeviceMigrationSectionId.SETTINGS_NON_SECRET to SyncJson.parseToJsonElement(SyncJson.encodeToString(sections.settings)))
             add(OortyDeviceMigrationSectionId.PROVIDERS_NON_SECRET to SyncJson.parseToJsonElement(SyncJson.encodeToString(sections.providers)))
             add(OortyDeviceMigrationSectionId.CHATS to SyncJson.parseToJsonElement(SyncJson.encodeToString(sections.chats)))
-            if (includeSecrets && sections.secrets.apiKeys.isNotEmpty()) {
-                add(OortyDeviceMigrationSectionId.SECRETS_API_KEYS to SyncJson.parseToJsonElement(SyncJson.encodeToString(sections.secrets)))
+            if (gatedSecrets.apiKeys.isNotEmpty() || !gatedSecrets.aifDeviceKeyHex.isNullOrBlank()) {
+                add(OortyDeviceMigrationSectionId.SECRETS_API_KEYS to SyncJson.parseToJsonElement(SyncJson.encodeToString(gatedSecrets)))
             }
         }
         val descriptors = values.map { (sectionId, value) ->
@@ -228,7 +532,7 @@ class RemoteSyncClient(
                     OortyDeviceMigrationSectionId.SETTINGS_NON_SECRET -> 1
                     OortyDeviceMigrationSectionId.CHATS -> sections.chats.size
                     OortyDeviceMigrationSectionId.PROVIDERS_NON_SECRET -> sections.providers.size
-                    else -> sections.secrets.apiKeys.size
+                    else -> gatedSecrets.apiKeys.size + if (!gatedSecrets.aifDeviceKeyHex.isNullOrBlank()) 1 else 0
                 },
                 plaintextBytes = json.toByteArray(Charsets.UTF_8).size.toLong(),
                 sha256 = CanonicalJson.sha256(value)
@@ -275,10 +579,18 @@ class RemoteSyncClient(
         return transferId
     }
 
-    fun acceptMigration(consent: OortyDeviceMigrationConsent) {
+    fun acceptMigration(
+        consent: OortyDeviceMigrationConsent,
+        includeAifDeviceKey: Boolean = consent.apiKeys.includeAifDeviceKey
+    ) {
         OortyMigrationContract.validateConsent(consent)
+        acceptedIncludeAifDeviceKey = includeAifDeviceKey
         expectedMigrationSections = consent.selectedSectionIds.toSet() +
-            if (consent.apiKeys.status == ApiKeyConsentStatus.GRANTED) setOf(OortyDeviceMigrationSectionId.SECRETS_API_KEYS) else emptySet()
+            if (consent.apiKeys.status == ApiKeyConsentStatus.GRANTED || includeAifDeviceKey) {
+                setOf(OortyDeviceMigrationSectionId.SECRETS_API_KEYS)
+            } else {
+                emptySet()
+            }
         send(
             "migration-consent",
             buildJsonObject {
@@ -296,6 +608,9 @@ class RemoteSyncClient(
     }
 
     fun close() {
+        autoReconnect = false
+        reconnectFuture?.cancel(false)
+        reconnectFuture = null
         socket?.close(1000, "Client closed")
         socket = null
         pairing = null
@@ -304,6 +619,8 @@ class RemoteSyncClient(
         migrationManifestHash = ""
         migrationTransferId = ""
         expectedTargetDeviceId = null
+        consentIncludeAifDeviceKey = false
+        acceptedIncludeAifDeviceKey = false
         migrationProviderIds = emptyList()
         migrationChunkBytes.clear()
         migrationChunkCounts.clear()
@@ -470,7 +787,8 @@ class RemoteSyncClient(
                 val secretSection = SyncJson.instance.decodeFromJsonElement<OortyPortableSecretSection>(secretValue)
                 val descriptor = migrationManifest?.sections?.firstOrNull { it.sectionId == OortyDeviceMigrationSectionId.SECRETS_API_KEYS }
                 if (CanonicalJson.sha256(secretValue) != descriptor?.sha256) error("Migration secret integrity mismatch")
-                secretSection
+                OortyMigrationContract.validateSecretSection(secretSection)
+                if (acceptedIncludeAifDeviceKey) secretSection else secretSection.copy(aifDeviceKeyHex = null)
             } else {
                 OortyPortableSecretSection()
             }
@@ -484,5 +802,16 @@ class RemoteSyncClient(
     private fun fail(message: String) {
         stateListener(RemoteConnectionState.ERROR)
         eventListener(RemoteSyncEvent("error", buildJsonObject { put("message", JsonPrimitive(message)) }))
+    }
+
+    companion object {
+        fun filterSecretSectionForConsent(
+            secrets: OortyPortableSecretSection,
+            includeApiKeys: Boolean,
+            includeAifDeviceKey: Boolean
+        ): OortyPortableSecretSection = OortyPortableSecretSection(
+            apiKeys = if (includeApiKeys) secrets.apiKeys else emptyMap(),
+            aifDeviceKeyHex = if (includeAifDeviceKey) secrets.aifDeviceKeyHex else null
+        )
     }
 }

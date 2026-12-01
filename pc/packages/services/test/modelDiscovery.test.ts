@@ -21,8 +21,8 @@ test("discovers OpenAI-compatible models and normalizes provider/model IDs", asy
   });
 
   assert.deepEqual(result.models, [
-    { modelId: "model/a", displayName: "Model A" },
-    { modelId: "model-b", displayName: "model-b" },
+    { modelId: "model/a", displayName: "Model A", contextWindow: 128000, maxOutputTokens: 8192 },
+    { modelId: "model-b", displayName: "model-b", contextWindow: 128000, maxOutputTokens: 8192 },
   ]);
   assert.equal(result.source, "openai-compatible");
 });
@@ -52,7 +52,14 @@ test("uses the Gemini model-list shape without requiring a browser key in local 
     },
   });
 
-  assert.deepEqual(result.models, [{ modelId: "gemini-3.0-pro", displayName: "Gemini 3 Pro" }]);
+  assert.deepEqual(result.models, [
+    {
+      modelId: "gemini-3.0-pro",
+      displayName: "Gemini 3 Pro",
+      contextWindow: 1048576,
+      maxOutputTokens: 8192,
+    },
+  ]);
   assert.equal(result.source, "google");
 });
 
@@ -81,3 +88,72 @@ test("allows no-auth local discovery and fails closed on provider errors", async
     /model discovery failed/i,
   );
 });
+
+test("discovers OpenCode models from /api/model response shape", async () => {
+  const result = await discoverProviderModels({
+    providerId: "opencode-local",
+    apiType: "openai-chat-completions",
+    baseUrl: "http://127.0.0.1:4096",
+    fetchImpl: async (url) => {
+      assert.equal(String(url), "http://127.0.0.1:4096/api/model");
+      return response({
+        data: [
+          {
+            id: "cat-jam-free",
+            name: "Cat Jam Free",
+            providerID: "opencode",
+            limit: { context: 128000, output: 4096 },
+          },
+          {
+            id: "big-pickle",
+            name: "Big Pickle",
+            providerID: "opencode",
+            limit: { context: 64000, output: 2048 },
+          },
+        ],
+      });
+    },
+  });
+
+  assert.equal(result.source, "opencode-local");
+  assert.deepEqual(result.models, [
+    {
+      modelId: "cat-jam-free",
+      displayName: "Cat Jam Free",
+      contextWindow: 128000,
+      maxOutputTokens: 4096,
+    },
+    {
+      modelId: "big-pickle",
+      displayName: "Big Pickle",
+      contextWindow: 64000,
+      maxOutputTokens: 2048,
+    },
+  ]);
+});
+
+test("falls back to /models when OpenCode /api/model returns 404", async () => {
+  let callCount = 0;
+  const result = await discoverProviderModels({
+    providerId: "opencode-local",
+    apiType: "openai-chat-completions",
+    baseUrl: "http://127.0.0.1:4096",
+    fetchImpl: async (url) => {
+      callCount++;
+      if (String(url).endsWith("/api/model")) {
+        return new Response("Not Found", { status: 404 });
+      }
+      if (String(url).endsWith("/models")) {
+        return response({
+          data: [{ id: "deepseek-v4.1-flash-free", display_name: "DeepSeek V4.1 Flash Free" }],
+        });
+      }
+      return new Response("Not Found", { status: 404 });
+    },
+  });
+
+  assert.equal(callCount, 2);
+  assert.equal(result.source, "opencode-local");
+  assert.equal(result.models[0]?.modelId, "deepseek-v4.1-flash-free");
+});
+

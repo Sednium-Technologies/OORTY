@@ -6,6 +6,7 @@ import type {
   EnvInfo,
   Model,
   ModelInputMessage,
+  ModelSelection,
   ProjectContext,
   ResolvedUserInstructions,
   SkillLoadOutcome,
@@ -13,6 +14,7 @@ import type {
 } from "@oorty/contracts";
 import type { AutoCompactPolicyConfig } from "../compact/index.js";
 import type { AgentProfile } from "../subagent/profile.js";
+import type { ModelCapabilityProfile, OrchestratorConfig } from "@oorty/shared";
 
 export type {
   EnvInfo,
@@ -37,6 +39,7 @@ export type ContextSource =
   | "tools" // 工具定义
   | "request_user_context" // request-level user context provider-visible 组合块
   | "memory" // 长期 memory read path
+  | "aif" // AIF 认知记忆与突触桥接
   | "current_date" // 当前日期
   | "custom_system_prompt" // 自定义 stable system body
   | "workflow_actor_identity" // 动态工作流子代理身份：契约 + persona 叠加
@@ -44,6 +47,7 @@ export type ContextSource =
   | "subagent_notes" // 子 agent 通用操作提醒
   | "subagent_environment" // 子 agent 环境和模型上下文
   | "dynamic_behavior" // 动态行为边界
+  | "orchestrator" // orchestrator 模式规则与子代理池
   | "session_guidance" // 当前可用内置能力指导
   | "output_style" // 输出风格
   | "context_management" // 长上下文管理提示
@@ -99,6 +103,12 @@ export interface OutputStylePromptConfig {
 // Context Builder Config
 // -----------------------------------------------
 
+export interface OrchestratorModelProfile {
+  selection: ModelSelection;
+  profile: ModelCapabilityProfile;
+  available: boolean;
+}
+
 export interface ContextBuilderConfig {
   workingDirectory: string;
   envInfo: EnvInfo;
@@ -112,6 +122,8 @@ export interface ContextBuilderConfig {
   memoryIndexContent?: string;
   skills?: SkillLoadOutcome;
   agentProfiles?: readonly AgentProfile[];
+  orchestrator?: OrchestratorConfig;
+  orchestratorProfiles?: readonly OrchestratorModelProfile[];
   embeddedSearchEnabled?: boolean;
   skillMetadataBudget?: number;
   customSystemPrompt?: string;

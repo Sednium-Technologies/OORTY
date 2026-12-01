@@ -1756,6 +1756,8 @@ function mcpRequestMeta(request: McpCallToolRequest): Record<string, unknown> {
     ...(request.trace?.sessionId ? { session_id: request.trace.sessionId } : {}),
     ...(request.trace?.turnId ? { turn_id: request.trace.turnId } : {}),
     ...(request.runtimeScope ? { runtime_scope: request.runtimeScope } : {}),
+    ...(request.agentProfileName ? { agent_profile_name: request.agentProfileName } : {}),
+    ...(request.browserBackend ? { browser_backend: request.browserBackend } : {}),
     ...(request.workspacePath ? { workspace_path: request.workspacePath } : {}),
     ...(request.workspaceIdentity ? { workspace_identity: request.workspaceIdentity } : {}),
     ...(request.workspaceKey ? { workspace_key: request.workspaceKey } : {}),

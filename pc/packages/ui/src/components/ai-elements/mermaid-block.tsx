@@ -1,6 +1,6 @@
 "use client";
 
-import { createMermaidPlugin, type MermaidConfig } from "@streamdown/mermaid";
+import type { DiagramPlugin, MermaidConfig } from "@streamdown/mermaid";
 import { Loader2Icon } from "lucide-react";
 import type { HTMLAttributes } from "react";
 import { useEffect, useId, useMemo, useState } from "react";
@@ -33,9 +33,21 @@ export interface MermaidBlockProps extends HTMLAttributes<HTMLDivElement> {
   onPreviewSvgChange?: (svg: string | null) => void;
 }
 
-const mermaidPlugin = createMermaidPlugin();
+let mermaidPluginPromise: Promise<DiagramPlugin> | null = null;
 let mermaidRenderQueue = Promise.resolve();
 const MERMAID_COLOR_CANVAS_SENTINEL = "#010203";
+
+function loadMermaidPlugin(): Promise<DiagramPlugin> {
+  if (!mermaidPluginPromise) {
+    mermaidPluginPromise = import("@streamdown/mermaid")
+      .then((module) => module.createMermaidPlugin())
+      .catch((error) => {
+        mermaidPluginPromise = null;
+        throw error;
+      });
+  }
+  return mermaidPluginPromise;
+}
 
 // Mermaid 底层的 khroma 解析器不支持 Tailwind v4 常见的 oklab/color-mix 结果。
 // 先让浏览器解析主题 token，再通过 canvas 采样成传统 rgb/rgba，避免把现代 CSS 颜色直接传给 Mermaid。
@@ -266,6 +278,7 @@ export function MermaidBlock({
     const renderId = `oorty-mermaid-${renderIdPrefix}-${hashMermaidCode(renderKey)}`;
 
     void enqueueMermaidRender(async () => {
+      const mermaidPlugin = await loadMermaidPlugin();
       const renderer = mermaidPlugin.getMermaid(mermaidConfig);
       return renderer.render(renderId, trimmedCode);
     })

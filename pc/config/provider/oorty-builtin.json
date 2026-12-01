@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": 31,
+  "revision": 35,
   "config": {
     "providerConfigRules": {
       "templateRules": [
@@ -19,15 +19,7 @@
               "type": "openai-chat-completions",
               "baseUrl": "http://localhost:11434/v1"
             },
-            "builtinModelIds": [
-              "llama3.3",
-              "qwen2.5-coder:7b",
-              "deepseek-r1:8b",
-              "qwen2.5-coder:14b",
-              "codellama",
-              "mistral",
-              "phi3"
-            ],
+            "builtinModelIds": [],
             "logo": {
               "type": "builtin",
               "key": "ollama"
@@ -49,12 +41,7 @@
               "type": "openai-chat-completions",
               "baseUrl": "http://localhost:1234/v1"
             },
-            "builtinModelIds": [
-              "local-model",
-              "qwen2.5-coder",
-              "llama-3.2-3b",
-              "deepseek-r1"
-            ],
+            "builtinModelIds": [],
             "logo": {
               "type": "builtin",
               "key": "lmstudio"
@@ -76,15 +63,32 @@
               "type": "openai-chat-completions",
               "baseUrl": "http://localhost:8080/v1"
             },
-            "builtinModelIds": [
-              "qwen2.5-3b-instruct",
-              "phi-3.5-mini-instruct",
-              "llama-3.2-3b-instruct",
-              "qwen2.5-0.5b-instruct"
-            ],
+            "builtinModelIds": [],
             "logo": {
               "type": "builtin",
               "key": "local-native"
+            }
+          }
+        },
+        {
+          "templateId": "opencode-local",
+          "templateNameMap": {
+            "zh-CN": "Local CLI",
+            "en-US": "Local CLI"
+          },
+          "config": {
+            "access": {
+              "type": "api-key",
+              "apiKeyManagementUrl": "http://localhost:4097"
+            },
+            "api": {
+              "type": "openai-chat-completions",
+              "baseUrl": "http://localhost:4097/v1"
+            },
+            "builtinModelIds": [],
+            "logo": {
+              "type": "builtin",
+              "key": "opencode"
             }
           }
         },
@@ -103,14 +107,7 @@
               "type": "openai-chat-completions",
               "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai"
             },
-            "builtinModelIds": [
-              "gemini-2.0-flash",
-              "gemini-2.0-flash-exp",
-              "gemini-2.5-flash",
-              "gemini-3.1-pro-preview",
-              "gemini-1.5-pro",
-              "gemini-1.5-flash"
-            ],
+            "builtinModelIds": [],
             "logo": {
               "type": "builtin",
               "key": "gemini"
@@ -132,12 +129,7 @@
               "type": "openai-chat-completions",
               "baseUrl": "https://api.groq.com/openai/v1"
             },
-            "builtinModelIds": [
-              "llama-3.3-70b-versatile",
-              "llama-3.1-8b-instant",
-              "qwen-2.5-32b",
-              "mixtral-8x7b-32768"
-            ],
+            "builtinModelIds": [],
             "logo": {
               "type": "builtin",
               "key": "groq"
@@ -159,11 +151,7 @@
               "type": "openai-chat-completions",
               "baseUrl": "https://integrate.api.nvidia.com/v1"
             },
-            "builtinModelIds": [
-              "meta/llama-3.3-70b-instruct",
-              "deepseek-ai/deepseek-r1",
-              "nvidia/llama-3.1-nemotron-70b-instruct"
-            ],
+            "builtinModelIds": [],
             "logo": {
               "type": "builtin",
               "key": "nvidia"
@@ -185,7 +173,7 @@
               "type": "anthropic-messages",
               "baseUrl": "https://api.z.ai/api/anthropic"
             },
-            "builtinModelIds": ["GLM-5.3", "GLM-5.3-Flash"],
+            "builtinModelIds": [],
             "logo": {
               "type": "builtin",
               "key": "zai"
@@ -207,32 +195,7 @@
               "type": "openai-chat-completions",
               "baseUrl": "https://api.z.ai/api/paas/v4"
             },
-            "builtinModelIds": [
-              "GLM-5.3",
-              "GLM-5.3-Flash",
-              "GLM-5V-Turbo",
-              "GLM-5.1",
-              "GLM-5.1-Highspeed",
-              "GLM-5",
-              "GLM-5-Turbo",
-              "GLM-4.7",
-              "GLM-4.7-FlashX",
-              "GLM-4.7-Flash",
-              "GLM-4.6",
-              "GLM-4.5-Air",
-              "GLM-4.5",
-              "GLM-4.6V",
-              "GLM-4.6V-Flash",
-              "GLM-4.6V-FlashX",
-              "GLM-4.1V-Thinking-FlashX",
-              "GLM-4.1V-Thinking-Flash",
-              "GLM-4-FlashX-250414",
-              "GLM-4-Flash-250414",
-              "GLM-4V-Flash",
-              "codegeex-4",
-              "charglm-4",
-              "emohaa"
-            ],
+            "builtinModelIds": [],
             "logo": {
               "type": "builtin",
               "key": "zai"
@@ -254,7 +217,7 @@
               "type": "anthropic-messages",
               "baseUrl": "https://open.bigmodel.cn/api/anthropic"
             },
-            "builtinModelIds": ["GLM-5.3", "GLM-5.3-Flash"],
+            "builtinModelIds": [],
             "logo": {
               "type": "builtin",
               "key": "bigmodel"
@@ -276,32 +239,7 @@
               "type": "openai-chat-completions",
               "baseUrl": "https://open.bigmodel.cn/api/paas/v4"
             },
-            "builtinModelIds": [
-              "GLM-5.3",
-              "GLM-5.3-Flash",
-              "GLM-5V-Turbo",
-              "GLM-5.1",
-              "GLM-5.1-Highspeed",
-              "GLM-5",
-              "GLM-5-Turbo",
-              "GLM-4.7",
-              "GLM-4.7-FlashX",
-              "GLM-4.7-Flash",
-              "GLM-4.6",
-              "GLM-4.5-Air",
-              "GLM-4.5",
-              "GLM-4.6V",
-              "GLM-4.6V-Flash",
-              "GLM-4.6V-FlashX",
-              "GLM-4.1V-Thinking-FlashX",
-              "GLM-4.1V-Thinking-Flash",
-              "GLM-4-FlashX-250414",
-              "GLM-4-Flash-250414",
-              "GLM-4V-Flash",
-              "codegeex-4",
-              "charglm-4",
-              "emohaa"
-            ],
+            "builtinModelIds": [],
             "logo": {
               "type": "builtin",
               "key": "bigmodel"
@@ -323,14 +261,7 @@
               "type": "anthropic-messages",
               "baseUrl": "https://api.moonshot.cn/anthropic"
             },
-            "builtinModelIds": [
-              "kimi-k3",
-              "kimi-k2.7-code",
-              "kimi-k2.6",
-              "kimi-k2.7-code-highspeed",
-              "k3",
-              "k3-256k"
-            ],
+            "builtinModelIds": [],
             "logo": {
               "type": "builtin",
               "key": "moonshot-kimi"
@@ -352,16 +283,7 @@
               "type": "anthropic-messages",
               "baseUrl": "https://api.minimaxi.com/anthropic"
             },
-            "builtinModelIds": [
-              "MiniMax-M3",
-              "MiniMax-M2.7",
-              "MiniMax-M2.7-highspeed",
-              "MiniMax-M2.5",
-              "MiniMax-M2.5-highspeed",
-              "MiniMax-M2.1",
-              "MiniMax-M2.1-highspeed",
-              "MiniMax-M2"
-            ],
+            "builtinModelIds": [],
             "logo": {
               "type": "builtin",
               "key": "minimax"
@@ -383,7 +305,7 @@
               "type": "anthropic-messages",
               "baseUrl": "https://api.deepseek.com/anthropic"
             },
-            "builtinModelIds": ["deepseek-flash", "deepseek-v4-pro"],
+            "builtinModelIds": [],
             "logo": {
               "type": "builtin",
               "key": "deepseek"
@@ -405,21 +327,7 @@
               "type": "anthropic-messages",
               "baseUrl": "https://dashscope.aliyuncs.com/apps/anthropic"
             },
-            "builtinModelIds": [
-              "qwen3.8-max",
-              "qwen3.8-flash",
-              "qwen3.7-max",
-              "qwen3.7-plus",
-              "qwen3.7-flash",
-              "qwen3.6-plus",
-              "qwen3.6-flash",
-              "qwen3.5-plus",
-              "qwen3.5-flash",
-              "qwen3-max",
-              "qwen-plus",
-              "qwen-flash",
-              "qwen3-vl-plus"
-            ],
+            "builtinModelIds": [],
             "logo": {
               "type": "builtin",
               "key": "alibaba-model-studio"
@@ -441,22 +349,7 @@
               "type": "openai-chat-completions",
               "baseUrl": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
             },
-            "builtinModelIds": [
-              "qwen3.8-max",
-              "qwen3.8-flash",
-              "qwen3.8-omni-flash",
-              "qwen3.7-max",
-              "qwen3.7-plus",
-              "qwen3.7-flash",
-              "qwen3.6-plus",
-              "qwen3.6-flash",
-              "qwen3.5-plus",
-              "qwen3.5-flash",
-              "qwen3-max",
-              "qwen-plus",
-              "qwen-flash",
-              "qwen3-vl-plus"
-            ],
+            "builtinModelIds": [],
             "logo": {
               "type": "builtin",
               "key": "alibaba-model-studio"
@@ -478,7 +371,7 @@
               "type": "anthropic-messages",
               "baseUrl": "https://api.xiaomimimo.com/anthropic"
             },
-            "builtinModelIds": ["mimo-v2.5-pro", "mimo-v2.5"],
+            "builtinModelIds": [],
             "logo": {
               "type": "builtin",
               "key": "xiaomi-mimo"
@@ -500,18 +393,7 @@
               "type": "openai-responses",
               "baseUrl": "https://api.openai.com/v1"
             },
-            "builtinModelIds": [
-              "gpt-6-astra",
-              "gpt-5.6-sol",
-              "gpt-5.6-terra",
-              "gpt-5.6-luna",
-              "gpt-5.6",
-              "gpt-5.4",
-              "gpt-5.4-pro",
-              "gpt-5.4-mini",
-              "gpt-5.4-nano",
-              "gpt-5.3-codex"
-            ],
+            "builtinModelIds": [],
             "logo": {
               "type": "builtin",
               "key": "openai"
@@ -533,13 +415,7 @@
               "type": "anthropic-messages",
               "baseUrl": "https://api.anthropic.com/v1"
             },
-            "builtinModelIds": [
-              "claude-fable-5-1",
-              "claude-fable-5",
-              "claude-opus-5",
-              "claude-sonnet-5",
-              "claude-haiku-4-5-20251001"
-            ],
+            "builtinModelIds": [],
             "logo": {
               "type": "builtin",
               "key": "anthropic"
@@ -561,7 +437,7 @@
               "type": "openai-responses",
               "baseUrl": "https://api.x.ai/v1"
             },
-            "builtinModelIds": ["grok-4.6", "grok-build-0.1", "grok-4.3"],
+            "builtinModelIds": [],
             "logo": {
               "type": "builtin",
               "key": "xai"
@@ -583,67 +459,7 @@
               "type": "anthropic-messages",
               "baseUrl": "https://openrouter.ai/api"
             },
-            "builtinModelIds": [
-              "anthropic/claude-fable-5.1",
-              "openai/gpt-6-astra",
-              "openai/gpt-5.6-sol",
-              "anthropic/claude-opus-5",
-              "deepseek/deepseek-v4-pro",
-              "moonshotai/kimi-k3",
-              "z-ai/glm-5.3",
-              "qwen/qwen3.8-max",
-              "minimax/minimax-m3",
-              "xiaomi/mimo-v2.5-pro",
-              "x-ai/grok-4.6",
-              "deepseek/deepseek-v4.1-flash",
-              "qwen/qwen3.8-max-0902",
-              "openai/gpt-5.6-terra",
-              "openai/gpt-5.6-luna",
-              "openai/gpt-5.6",
-              "openai/gpt-5.4",
-              "openai/gpt-5.4-pro",
-              "openai/gpt-5.4-mini",
-              "openai/gpt-5.4-nano",
-              "openai/gpt-5.3-codex",
-              "anthropic/claude-sonnet-5",
-              "anthropic/claude-haiku-4.5",
-              "anthropic/claude-opus-4.8",
-              "anthropic/claude-opus-4.7",
-              "anthropic/claude-opus-4.6",
-              "anthropic/claude-opus-4.5",
-              "anthropic/claude-sonnet-4.6",
-              "anthropic/claude-sonnet-4.5",
-              "deepseek/deepseek-v4-flash",
-              "moonshotai/kimi-k2.7-code",
-              "moonshotai/kimi-k2.6",
-              "moonshotai/kimi-k2.5",
-              "z-ai/glm-5.3-flash",
-              "z-ai/glm-5.2",
-              "z-ai/glm-5.1",
-              "z-ai/glm-5v-turbo",
-              "z-ai/glm-5",
-              "z-ai/glm-5-turbo",
-              "z-ai/glm-4.7",
-              "z-ai/glm-4.7-flash",
-              "z-ai/glm-4.6",
-              "z-ai/glm-4.6v",
-              "z-ai/glm-4.5-air",
-              "z-ai/glm-4.5",
-              "qwen/qwen3.8-flash",
-              "qwen/qwen3.7-max",
-              "qwen/qwen3.7-plus",
-              "qwen/qwen3.7-flash",
-              "qwen/qwen3.6-plus",
-              "qwen/qwen3.6-flash",
-              "qwen/qwen3.5-plus-20260420",
-              "qwen/qwen3-vl-plus",
-              "qwen/qwen3-vl-flash",
-              "minimax/minimax-m2.7",
-              "minimax/minimax-m2.5",
-              "xiaomi/mimo-v2.5",
-              "x-ai/grok-build-0.1",
-              "x-ai/grok-4.3"
-            ],
+            "builtinModelIds": [],
             "logo": {
               "type": "builtin",
               "key": "openrouter"
@@ -665,16 +481,7 @@
               "type": "openai-chat-completions",
               "baseUrl": "https://api.commandcode.ai/provider/v1"
             },
-            "builtinModelIds": [
-              "claude-3-7-sonnet",
-              "claude-3-5-sonnet",
-              "gpt-4o",
-              "gpt-4o-mini",
-              "o1",
-              "o3-mini",
-              "deepseek-reasoner",
-              "deepseek-chat"
-            ],
+            "builtinModelIds": [],
             "logo": {
               "type": "builtin",
               "key": "commandcode"
@@ -696,23 +503,7 @@
               "type": "openai-chat-completions",
               "baseUrl": "https://opencode.ai/zen/go/v1"
             },
-            "builtinModelIds": [
-              "glm-5.3-flash",
-              "glm-5.3",
-              "kimi-k3",
-              "kimi-k2.7-code",
-              "deepseek-v4.1-flash",
-              "deepseek-v4-pro",
-              "mimo-v2.5",
-              "mimo-v2.5-pro",
-              "glm-5.2",
-              "glm-5.1",
-              "kimi-k2.6",
-              "deepseek-v4-flash",
-              "deepseek-v4-flash-vision-exp",
-              "hy4-preview",
-              "hy3"
-            ],
+            "builtinModelIds": [],
             "logo": {
               "type": "builtin",
               "key": "opencode"
@@ -734,16 +525,7 @@
               "type": "anthropic-messages",
               "baseUrl": "https://opencode.ai/zen/go/v1"
             },
-            "builtinModelIds": [
-              "minimax-m3",
-              "qwen3.8-max",
-              "qwen3.8-flash",
-              "minimax-m2.7",
-              "minimax-m2.5",
-              "qwen3.7-max",
-              "qwen3.7-plus",
-              "qwen3.6-plus"
-            ],
+            "builtinModelIds": [],
             "logo": {
               "type": "builtin",
               "key": "opencode"
@@ -765,7 +547,7 @@
               "type": "openai-responses",
               "baseUrl": "https://opencode.ai/zen/go/v1"
             },
-            "builtinModelIds": ["gpt-5.6-luna", "grok-4.6"],
+            "builtinModelIds": [],
             "logo": {
               "type": "builtin",
               "key": "opencode"
@@ -787,22 +569,7 @@
               "type": "openai-responses",
               "baseUrl": "https://opencode.ai/zen/v1"
             },
-            "builtinModelIds": [
-              "gpt-6-astra",
-              "gpt-5.6-sol",
-              "gpt-5.6-terra",
-              "gpt-5.6-luna",
-              "gpt-5.5",
-              "gpt-5.5-pro",
-              "gpt-5.4",
-              "gpt-5.4-pro",
-              "gpt-5.4-mini",
-              "gpt-5.4-nano",
-              "gpt-5.3-codex",
-              "gpt-5.3-codex-spark",
-              "gpt-5.2",
-              "gpt-5.1"
-            ],
+            "builtinModelIds": [],
             "logo": {
               "type": "builtin",
               "key": "opencode"
@@ -824,23 +591,7 @@
               "type": "anthropic-messages",
               "baseUrl": "https://opencode.ai/zen/v1"
             },
-            "builtinModelIds": [
-              "claude-fable-5-1",
-              "claude-fable-5",
-              "qwen3.7-max",
-              "qwen3.6-plus",
-              "qwen3.5-plus",
-              "claude-opus-5",
-              "claude-sonnet-5",
-              "claude-haiku-4-5",
-              "claude-opus-4-8",
-              "claude-opus-4-7",
-              "claude-opus-4-6",
-              "claude-opus-4-5",
-              "claude-sonnet-4-6",
-              "claude-sonnet-4-5",
-              "qwen3.7-plus"
-            ],
+            "builtinModelIds": [],
             "logo": {
               "type": "builtin",
               "key": "opencode"
@@ -862,22 +613,7 @@
               "type": "openai-chat-completions",
               "baseUrl": "https://opencode.ai/zen/v1"
             },
-            "builtinModelIds": [
-              "kimi-k3",
-              "minimax-m3",
-              "deepseek-v4-pro",
-              "glm-5.2",
-              "big-pickle",
-              "mimo-v2.5-free",
-              "hy3-free",
-              "ling-3.0-flash-fin-free",
-              "nemotron-3-ultra-free",
-              "muse-spark-1.2-contributor-free",
-              "minimax-m2.7",
-              "deepseek-v4-flash",
-              "glm-5.1",
-              "nemotron-3.5-lightning-free"
-            ],
+            "builtinModelIds": [],
             "logo": {
               "type": "builtin",
               "key": "opencode"
@@ -891,7 +627,7 @@
           "providerName": "Z.AI Individual Coding Plan",
           "config": {
             "group": "zai-family",
-            "builtinModelIds": ["GLM-5.3", "GLM-5.3-Flash"],
+            "builtinModelIds": [],
             "access": {
               "type": "zhipu-account",
               "mode": "individual-coding-plan",
@@ -912,7 +648,7 @@
           "providerName": "Z.AI Team Coding Plan",
           "config": {
             "group": "zai-family",
-            "builtinModelIds": ["GLM-5.3", "GLM-5.3-Flash"],
+            "builtinModelIds": [],
             "access": {
               "type": "zhipu-account",
               "mode": "team-coding-plan",
@@ -933,7 +669,7 @@
           "providerName": "Start Plan",
           "config": {
             "group": "zai-family",
-            "builtinModelIds": ["GLM-5.3-Flash", "GLM-5.2", "GLM-5-Turbo"],
+            "builtinModelIds": [],
             "access": {
               "type": "zhipu-account",
               "mode": "start-plan",
@@ -954,7 +690,7 @@
           "providerName": "BigModel Individual Coding Plan",
           "config": {
             "group": "bigmodel-family",
-            "builtinModelIds": ["GLM-5.3", "GLM-5.3-Flash"],
+            "builtinModelIds": [],
             "access": {
               "type": "zhipu-account",
               "mode": "individual-coding-plan",
@@ -975,7 +711,7 @@
           "providerName": "BigModel Team Coding Plan",
           "config": {
             "group": "bigmodel-family",
-            "builtinModelIds": ["GLM-5.3", "GLM-5.3-Flash"],
+            "builtinModelIds": [],
             "access": {
               "type": "zhipu-account",
               "mode": "team-coding-plan",
@@ -996,7 +732,7 @@
           "providerName": "Start Plan",
           "config": {
             "group": "bigmodel-family",
-            "builtinModelIds": ["GLM-5.3-Flash", "GLM-5.2", "GLM-5-Turbo"],
+            "builtinModelIds": [],
             "access": {
               "type": "zhipu-account",
               "mode": "start-plan",
@@ -1017,7 +753,7 @@
           "providerName": "Z.AI Idle plan",
           "config": {
             "group": "zai-family",
-            "builtinModelIds": ["GLM-5.3", "GLM-5.3-Flash"],
+            "builtinModelIds": [],
             "visibility": "hidden",
             "access": {
               "type": "zhipu-account",
@@ -1039,7 +775,7 @@
           "providerName": "BigModel Idle plan",
           "config": {
             "group": "bigmodel-family",
-            "builtinModelIds": ["GLM-5.3", "GLM-5.3-Flash"],
+            "builtinModelIds": [],
             "visibility": "hidden",
             "access": {
               "type": "zhipu-account",
@@ -1087,7 +823,10 @@
                 "max": 32000
               },
               "reasoningLevel": {
-                "values": ["disabled", "enabled"],
+                "values": [
+                  "disabled",
+                  "enabled"
+                ],
                 "map": "{}"
               }
             }
@@ -1123,7 +862,10 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "enabled"]
+                "values": [
+                  "disabled",
+                  "enabled"
+                ]
               },
               "maxOutputTokens": {
                 "max": 64000
@@ -1143,7 +885,11 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "high", "max"]
+                "values": [
+                  "disabled",
+                  "high",
+                  "max"
+                ]
               },
               "maxOutputTokens": {
                 "max": 128000
@@ -1163,7 +909,10 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "enabled"]
+                "values": [
+                  "disabled",
+                  "enabled"
+                ]
               },
               "maxOutputTokens": {
                 "max": 64000
@@ -1183,7 +932,11 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["low", "high", "max"]
+                "values": [
+                  "low",
+                  "high",
+                  "max"
+                ]
               },
               "maxOutputTokens": {
                 "max": 128000
@@ -1215,7 +968,10 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "enabled"]
+                "values": [
+                  "disabled",
+                  "enabled"
+                ]
               },
               "maxOutputTokens": {
                 "max": 64000
@@ -1235,7 +991,10 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "enabled"]
+                "values": [
+                  "disabled",
+                  "enabled"
+                ]
               },
               "maxOutputTokens": {
                 "max": 64000
@@ -1255,7 +1014,10 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "enabled"]
+                "values": [
+                  "disabled",
+                  "enabled"
+                ]
               },
               "maxOutputTokens": {
                 "max": 131072
@@ -1275,7 +1037,10 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "enabled"]
+                "values": [
+                  "disabled",
+                  "enabled"
+                ]
               },
               "maxOutputTokens": {
                 "max": 131072
@@ -1295,7 +1060,10 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "enabled"]
+                "values": [
+                  "disabled",
+                  "enabled"
+                ]
               },
               "maxOutputTokens": {
                 "max": 131072
@@ -1315,7 +1083,10 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "enabled"]
+                "values": [
+                  "disabled",
+                  "enabled"
+                ]
               },
               "maxOutputTokens": {
                 "max": 131072
@@ -1335,7 +1106,10 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "enabled"]
+                "values": [
+                  "disabled",
+                  "enabled"
+                ]
               },
               "maxOutputTokens": {
                 "max": 131072
@@ -1355,7 +1129,10 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "enabled"]
+                "values": [
+                  "disabled",
+                  "enabled"
+                ]
               },
               "maxOutputTokens": {
                 "max": 98304
@@ -1375,7 +1152,10 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "enabled"]
+                "values": [
+                  "disabled",
+                  "enabled"
+                ]
               },
               "maxOutputTokens": {
                 "max": 98304
@@ -1585,7 +1365,14 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["none", "low", "medium", "high", "xhigh", "max"]
+                "values": [
+                  "none",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
               },
               "maxOutputTokens": {
                 "max": 128000
@@ -1608,7 +1395,12 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["low", "medium", "high", "xhigh"]
+                "values": [
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh"
+                ]
               },
               "maxOutputTokens": {
                 "max": 128000
@@ -1631,7 +1423,13 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["low", "medium", "high", "xhigh", "max"]
+                "values": [
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
               },
               "maxOutputTokens": {
                 "max": 128000
@@ -1654,7 +1452,13 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["none", "low", "medium", "high", "xhigh"]
+                "values": [
+                  "none",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh"
+                ]
               },
               "maxOutputTokens": {
                 "max": 128000
@@ -1677,7 +1481,11 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["medium", "high", "xhigh"]
+                "values": [
+                  "medium",
+                  "high",
+                  "xhigh"
+                ]
               },
               "maxOutputTokens": {
                 "max": 128000
@@ -1700,7 +1508,13 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["none", "low", "medium", "high", "xhigh"]
+                "values": [
+                  "none",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh"
+                ]
               },
               "maxOutputTokens": {
                 "max": 128000
@@ -1723,7 +1537,13 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["none", "low", "medium", "high", "xhigh"]
+                "values": [
+                  "none",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh"
+                ]
               },
               "maxOutputTokens": {
                 "max": 128000
@@ -1746,7 +1566,13 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["low", "medium", "high", "xhigh", "max"]
+                "values": [
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
               },
               "maxOutputTokens": {
                 "max": 128000
@@ -1789,7 +1615,13 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["low", "medium", "high", "xhigh", "max"]
+                "values": [
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
               },
               "maxOutputTokens": {
                 "max": 128000
@@ -1812,7 +1644,12 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["low", "medium", "high", "xhigh"]
+                "values": [
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh"
+                ]
               },
               "maxOutputTokens": {
                 "max": 128000
@@ -1872,7 +1709,11 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["low", "high", "max"]
+                "values": [
+                  "low",
+                  "high",
+                  "max"
+                ]
               },
               "maxOutputTokens": {
                 "max": 131072
@@ -1892,7 +1733,11 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["low", "high", "max"]
+                "values": [
+                  "low",
+                  "high",
+                  "max"
+                ]
               },
               "maxOutputTokens": {
                 "max": 131072
@@ -1912,7 +1757,11 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["low", "high", "max"]
+                "values": [
+                  "low",
+                  "high",
+                  "max"
+                ]
               },
               "maxOutputTokens": {
                 "max": 131072
@@ -1932,7 +1781,9 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["enabled"]
+                "values": [
+                  "enabled"
+                ]
               },
               "maxOutputTokens": {
                 "max": 98304
@@ -1952,7 +1803,10 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "enabled"]
+                "values": [
+                  "disabled",
+                  "enabled"
+                ]
               },
               "maxOutputTokens": {
                 "max": 98304
@@ -1972,7 +1826,10 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "enabled"]
+                "values": [
+                  "disabled",
+                  "enabled"
+                ]
               },
               "maxOutputTokens": {
                 "max": 98304
@@ -2231,7 +2088,12 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "low", "high", "max"]
+                "values": [
+                  "disabled",
+                  "low",
+                  "high",
+                  "max"
+                ]
               },
               "maxOutputTokens": {
                 "max": 384000
@@ -2252,7 +2114,12 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "low", "high", "max"]
+                "values": [
+                  "disabled",
+                  "low",
+                  "high",
+                  "max"
+                ]
               },
               "maxOutputTokens": {
                 "max": 384000
@@ -2273,7 +2140,12 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "low", "high", "max"]
+                "values": [
+                  "disabled",
+                  "low",
+                  "high",
+                  "max"
+                ]
               },
               "maxOutputTokens": {
                 "max": 384000
@@ -2294,7 +2166,12 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "low", "high", "max"]
+                "values": [
+                  "disabled",
+                  "low",
+                  "high",
+                  "max"
+                ]
               },
               "maxOutputTokens": {
                 "max": 384000
@@ -2315,7 +2192,11 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["low", "medium", "xhigh"]
+                "values": [
+                  "low",
+                  "medium",
+                  "xhigh"
+                ]
               },
               "maxOutputTokens": {
                 "max": 131072
@@ -2336,7 +2217,10 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "enabled"]
+                "values": [
+                  "disabled",
+                  "enabled"
+                ]
               },
               "maxOutputTokens": {
                 "max": 65536
@@ -2357,7 +2241,10 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "enabled"]
+                "values": [
+                  "disabled",
+                  "enabled"
+                ]
               },
               "maxOutputTokens": {
                 "max": 65536
@@ -2394,7 +2281,10 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "enabled"]
+                "values": [
+                  "disabled",
+                  "enabled"
+                ]
               },
               "maxOutputTokens": {
                 "max": 32768
@@ -2414,7 +2304,10 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "enabled"]
+                "values": [
+                  "disabled",
+                  "enabled"
+                ]
               },
               "maxOutputTokens": {
                 "max": 32768
@@ -2435,7 +2328,10 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "enabled"]
+                "values": [
+                  "disabled",
+                  "enabled"
+                ]
               },
               "maxOutputTokens": {
                 "max": 32768
@@ -2456,7 +2352,10 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "enabled"]
+                "values": [
+                  "disabled",
+                  "enabled"
+                ]
               },
               "maxOutputTokens": {
                 "max": 131072
@@ -2477,7 +2376,10 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "enabled"]
+                "values": [
+                  "disabled",
+                  "enabled"
+                ]
               },
               "maxOutputTokens": {
                 "max": 131072
@@ -2498,7 +2400,10 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "enabled"]
+                "values": [
+                  "disabled",
+                  "enabled"
+                ]
               },
               "maxOutputTokens": {
                 "max": 131072
@@ -2519,7 +2424,10 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "enabled"]
+                "values": [
+                  "disabled",
+                  "enabled"
+                ]
               },
               "maxOutputTokens": {
                 "max": 65536
@@ -2540,7 +2448,10 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "enabled"]
+                "values": [
+                  "disabled",
+                  "enabled"
+                ]
               },
               "maxOutputTokens": {
                 "max": 65536
@@ -2573,7 +2484,15 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
+                "values": [
+                  "none",
+                  "minimal",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
               },
               "maxOutputTokens": {
                 "max": 16384
@@ -2594,7 +2513,10 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "enabled"]
+                "values": [
+                  "disabled",
+                  "enabled"
+                ]
               },
               "maxOutputTokens": {
                 "max": 131072
@@ -2615,7 +2537,10 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "enabled"]
+                "values": [
+                  "disabled",
+                  "enabled"
+                ]
               },
               "maxOutputTokens": {
                 "max": 131072
@@ -2669,7 +2594,10 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "enabled"]
+                "values": [
+                  "disabled",
+                  "enabled"
+                ]
               },
               "maxOutputTokens": {
                 "max": 65536
@@ -2708,7 +2636,7 @@
           "config": {
             "optionSpecs": {
               "reasoningLevel": {
-                "map": "{\n  \"thinking\": {\n    \"type\": reasoningLevel == \"disabled\" || reasoningLevel == \"none\" ? \"disabled\" : \"enabled\"\n  },\n  \"enable_thinking\": reasoningLevel != \"disabled\" && reasoningLevel != \"none\",\n  \"reasoning_effort\": reasoningLevel == \"disabled\" ? \"none\" : reasoningLevel == \"enabled\" ? \"high\" : reasoningLevel,\n  \"reasoning\": {\n    \"effort\": reasoningLevel == \"disabled\" ? \"none\" : reasoningLevel == \"enabled\" ? \"high\" : reasoningLevel\n  }\n}"
+                "map": "reasoningLevel == \"disabled\" || reasoningLevel == \"none\" ? {} : {\"reasoning_effort\": reasoningLevel == \"enabled\" ? \"high\" : reasoningLevel}"
               },
               "maxOutputTokens": {
                 "map": "{'max_completion_tokens': maxOutputTokens}"
@@ -2736,7 +2664,11 @@
           "config": {
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["low", "high", "max"],
+                "values": [
+                  "low",
+                  "high",
+                  "max"
+                ],
                 "map": "{\n  \"thinking\": {\n    \"type\": \"adaptive\"\n  },\n  \"output_config\": {\n    \"effort\": reasoningLevel\n  }\n}"
               }
             }
@@ -2748,7 +2680,11 @@
           "config": {
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["low", "high", "max"],
+                "values": [
+                  "low",
+                  "high",
+                  "max"
+                ],
                 "map": "{\"reasoning_effort\": reasoningLevel}"
               }
             }
@@ -3483,6 +3419,18 @@
       ],
       "providerSiteRules": [
         {
+          "modelMatch": ".*",
+          "apiTypeMatch": "openai-chat-completions",
+          "baseUrlMatch": "https://integrate\\.api\\.nvidia\\.com(?:/.*)?",
+          "config": {
+            "optionSpecs": {
+              "reasoningLevel": {
+                "map": "{}"
+              }
+            }
+          }
+        },
+        {
           "modelMatch": "glm-5\\.3-flash",
           "apiTypeMatch": "openai-chat-completions",
           "baseUrlMatch": "https://opencode\\.ai/zen/go/v1/?",
@@ -3501,7 +3449,11 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["low", "high", "max"],
+                "values": [
+                  "low",
+                  "high",
+                  "max"
+                ],
                 "map": "{\"reasoning_effort\": reasoningLevel}"
               },
               "maxOutputTokens": {
@@ -3530,7 +3482,11 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["low", "high", "max"],
+                "values": [
+                  "low",
+                  "high",
+                  "max"
+                ],
                 "map": "{\"reasoning_effort\": reasoningLevel}"
               },
               "maxOutputTokens": {
@@ -3559,7 +3515,10 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["high", "max"],
+                "values": [
+                  "high",
+                  "max"
+                ],
                 "map": "{\"reasoning_effort\": reasoningLevel}"
               },
               "maxOutputTokens": {
@@ -3588,7 +3547,9 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["enabled"],
+                "values": [
+                  "enabled"
+                ],
                 "map": "{}"
               },
               "maxOutputTokens": {
@@ -3617,7 +3578,9 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["max"],
+                "values": [
+                  "max"
+                ],
                 "map": "{\"reasoning_effort\": reasoningLevel}"
               },
               "maxOutputTokens": {
@@ -3646,7 +3609,9 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["enabled"],
+                "values": [
+                  "enabled"
+                ],
                 "map": "{}"
               },
               "maxOutputTokens": {
@@ -3675,7 +3640,9 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["enabled"],
+                "values": [
+                  "enabled"
+                ],
                 "map": "{}"
               },
               "maxOutputTokens": {
@@ -3704,7 +3671,11 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["low", "high", "max"],
+                "values": [
+                  "low",
+                  "high",
+                  "max"
+                ],
                 "map": "{\"reasoning_effort\": reasoningLevel}"
               },
               "maxOutputTokens": {
@@ -3733,7 +3704,10 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["high", "max"],
+                "values": [
+                  "high",
+                  "max"
+                ],
                 "map": "{\"reasoning_effort\": reasoningLevel}"
               },
               "maxOutputTokens": {
@@ -3762,7 +3736,11 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["low", "high", "max"],
+                "values": [
+                  "low",
+                  "high",
+                  "max"
+                ],
                 "map": "{\"reasoning_effort\": reasoningLevel}"
               },
               "maxOutputTokens": {
@@ -3791,7 +3769,11 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["low", "high", "max"],
+                "values": [
+                  "low",
+                  "high",
+                  "max"
+                ],
                 "map": "{\"reasoning_effort\": reasoningLevel}"
               },
               "maxOutputTokens": {
@@ -3820,7 +3802,9 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["enabled"],
+                "values": [
+                  "enabled"
+                ],
                 "map": "{}"
               },
               "maxOutputTokens": {
@@ -3849,7 +3833,9 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["enabled"],
+                "values": [
+                  "enabled"
+                ],
                 "map": "{}"
               },
               "maxOutputTokens": {
@@ -3878,7 +3864,10 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["none", "high"],
+                "values": [
+                  "none",
+                  "high"
+                ],
                 "map": "{\"reasoning_effort\": reasoningLevel}"
               },
               "maxOutputTokens": {
@@ -3907,7 +3896,11 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["none", "low", "high"],
+                "values": [
+                  "none",
+                  "low",
+                  "high"
+                ],
                 "map": "{\"reasoning_effort\": reasoningLevel}"
               },
               "maxOutputTokens": {
@@ -3936,7 +3929,10 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "enabled"],
+                "values": [
+                  "disabled",
+                  "enabled"
+                ],
                 "map": "{\n  \"thinking\": {\n    \"type\": reasoningLevel == \"disabled\" ? \"disabled\" : \"adaptive\"\n  }\n}"
               },
               "maxOutputTokens": {
@@ -3964,7 +3960,9 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["enabled"],
+                "values": [
+                  "enabled"
+                ],
                 "map": "{}"
               },
               "maxOutputTokens": {
@@ -3992,7 +3990,9 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["enabled"],
+                "values": [
+                  "enabled"
+                ],
                 "map": "{}"
               },
               "maxOutputTokens": {
@@ -4020,7 +4020,11 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["low", "medium", "xhigh"]
+                "values": [
+                  "low",
+                  "medium",
+                  "xhigh"
+                ]
               },
               "maxOutputTokens": {
                 "max": 131072
@@ -4047,7 +4051,11 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["low", "medium", "xhigh"]
+                "values": [
+                  "low",
+                  "medium",
+                  "xhigh"
+                ]
               },
               "maxOutputTokens": {
                 "max": 131072
@@ -4074,7 +4082,10 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "enabled"]
+                "values": [
+                  "disabled",
+                  "enabled"
+                ]
               },
               "maxOutputTokens": {
                 "max": 65536
@@ -4101,7 +4112,10 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "enabled"]
+                "values": [
+                  "disabled",
+                  "enabled"
+                ]
               },
               "maxOutputTokens": {
                 "max": 65536
@@ -4128,7 +4142,10 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["disabled", "enabled"]
+                "values": [
+                  "disabled",
+                  "enabled"
+                ]
               },
               "maxOutputTokens": {
                 "max": 65536
@@ -4155,7 +4172,14 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["none", "low", "medium", "high", "xhigh", "max"],
+                "values": [
+                  "none",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ],
                 "map": "{\n  \"reasoning\": {\n    \"effort\": reasoningLevel\n  }\n}"
               },
               "maxOutputTokens": {
@@ -4183,7 +4207,12 @@
             },
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["low", "medium", "high", "xhigh"],
+                "values": [
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh"
+                ],
                 "map": "{\n  \"reasoning\": {\n    \"effort\": reasoningLevel\n  }\n}"
               },
               "maxOutputTokens": {
@@ -4494,7 +4523,13 @@
           "config": {
             "optionSpecs": {
               "reasoningLevel": {
-                "values": ["minimal", "low", "medium", "high", "xhigh"]
+                "values": [
+                  "minimal",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh"
+                ]
               }
             }
           }

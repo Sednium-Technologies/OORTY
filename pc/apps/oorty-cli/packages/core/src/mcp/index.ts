@@ -225,6 +225,8 @@ function createMcpToolEntry(
             turnId: context.turnId,
           },
           runtimeScope: context.runtimeScope ?? "main",
+          ...(context.agentProfileName ? { agentProfileName: context.agentProfileName } : {}),
+          ...(context.browserBackend ? { browserBackend: context.browserBackend } : {}),
           workspacePath: context.workingDirectory,
           ...(context.remoteSessionId ? { remoteSessionId: context.remoteSessionId } : {}),
           ...(context.workspaceIdentity?.trim()

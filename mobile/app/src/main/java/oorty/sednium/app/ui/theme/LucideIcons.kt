@@ -48,4 +48,7 @@ object OortyIcons {
     val ExternalLink: ImageVector get() = Lucide.ExternalLink
     val Waveform: ImageVector get() = Lucide.AudioWaveform
     val Download: ImageVector get() = Lucide.Download
+    val Moon: ImageVector get() = Lucide.Moon
+    val Gauge: ImageVector get() = Lucide.Gauge
+    val Activity: ImageVector get() = Lucide.Activity
 }

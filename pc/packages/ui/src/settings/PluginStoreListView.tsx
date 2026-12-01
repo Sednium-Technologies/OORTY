@@ -1,7 +1,7 @@
 import { useIsOfficeMode } from "@/hooks/useInterfaceMode.js";
 /* eslint-disable max-lines -- 商店列表页把标题/搜索/已安装条/公开-个人分段/Featured/分类折叠聚合成一个连贯浏览面，拆散反而难以维持 1:1 布局。 */
 import { useMemo, useState } from "react";
-import { Download, Loader2, Settings2 } from "lucide-react";
+import { Download, Loader2, Settings2, WifiOff } from "lucide-react";
 import type { PluginStoreOrder, OortyPluginMarketplaceSummary } from "@oorty/shared";
 import { OORTY_OFFICIAL_PLUGIN_MARKETPLACE_ID } from "@oorty/shared";
 import { Button } from "@/components/ui/button.js";
@@ -11,6 +11,7 @@ import { ControlHintTooltip } from "@/ControlHintTooltip.js";
 import { PluginStoreAvatar } from "@/settings/PluginStoreAvatar.js";
 import { PluginStoreCard, type PluginStoreActions } from "@/settings/PluginStoreCard.js";
 import { SettingsSearchInput } from "@/settings/SettingsSearchInput.js";
+import { SettingsSegmentedTabs } from "@/settings/SettingsSegmentedTabs.js";
 import {
   FALLBACK_CATEGORY,
   KNOWN_CATEGORY_LABEL_IDS,
@@ -26,6 +27,7 @@ import {
   type StorePluginItem,
 } from "@/settings/pluginStoreListing.js";
 import { resolveMarketplaceDisplayName } from "@/settings/pluginSourceLabel.js";
+import { findUnreachableMarketplace } from "@/settings/pluginStoreRefreshFailure.js";
 
 // 分类/市场分组手动收起后的展示数量；默认完整展示，避免较少的插件又被自动隐藏。
 const CATEGORY_VISIBLE_LIMIT = 6;
@@ -44,6 +46,7 @@ export function PluginStoreListView({
   segment,
   onSegmentChange,
   onOpenManage,
+  onRefreshCatalog,
 }: {
   items: StorePluginItem[];
   order?: PluginStoreOrder | null;
@@ -55,6 +58,7 @@ export function PluginStoreListView({
   segment: PluginStoreSegment;
   onSegmentChange: (segment: PluginStoreSegment) => void;
   onOpenManage: () => void;
+  onRefreshCatalog?: (marketplaceId: string) => void;
 }) {
   const { intl, locale } = useOortyIntl();
   const isOfficeMode = useIsOfficeMode();
@@ -229,25 +233,21 @@ export function PluginStoreListView({
         </section>
       ) : null}
 
-      {/* 公开 / 个人分段。 */}
-      <div className="flex items-center gap-1.5">
-        <SegmentPill
-          active={segment === "public"}
-          testId="plugin-store-segment-public"
-          label={intl.formatMessage({
-            id: "settings.plugins.store.segment.public",
-          })}
-          onClick={() => onSegmentChange("public")}
-        />
-        <SegmentPill
-          active={segment === "personal"}
-          testId="plugin-store-segment-personal"
-          label={intl.formatMessage({
-            id: "settings.plugins.store.segment.personal",
-          })}
-          onClick={() => onSegmentChange("personal")}
-        />
-      </div>
+      {/* 公开 / 个人分段。与 MCP 页共用 SettingsSegmentedTabs，让两个发现面看起来是同一套控件。 */}
+      <SettingsSegmentedTabs<PluginStoreSegment>
+        value={segment}
+        onValueChange={onSegmentChange}
+        items={[
+          {
+            value: "public",
+            label: intl.formatMessage({ id: "settings.plugins.store.segment.public" }),
+          },
+          {
+            value: "personal",
+            label: intl.formatMessage({ id: "settings.plugins.store.segment.personal" }),
+          },
+        ]}
+      />
 
       {keyword ? (
         <StoreSection
@@ -275,6 +275,8 @@ export function PluginStoreListView({
           locale={locale}
           resolveCategoryLabel={resolveCategoryLabel}
           onToggleGroup={toggleGroup}
+          unreachableMarketplace={findUnreachableMarketplace(marketplaces)}
+          onRefreshCatalog={onRefreshCatalog}
         />
       ) : (
         <PersonalSegment
@@ -348,7 +350,7 @@ function CardGrid({
   locale: string;
 }) {
   return (
-    <div className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+    <div className="grid gap-x-6 gap-y-1 sm:grid-cols-2 2xl:grid-cols-3">
       {items.map((item) => (
         <PluginStoreCard key={item.id} item={item} actions={actions} locale={locale} />
       ))}
@@ -438,6 +440,8 @@ function PublicSegment({
   locale,
   resolveCategoryLabel,
   onToggleGroup,
+  unreachableMarketplace,
+  onRefreshCatalog,
 }: {
   actions: PluginStoreActions;
   categoryGroups: ReturnType<typeof groupItemsByCategory>;
@@ -447,10 +451,48 @@ function PublicSegment({
   locale: string;
   resolveCategoryLabel: (category: string) => string;
   onToggleGroup: (key: string) => void;
+  unreachableMarketplace?: OortyPluginMarketplaceSummary;
+  onRefreshCatalog?: (marketplaceId: string) => void;
 }) {
   const { intl } = useOortyIntl();
   const isEmpty = featuredItems.length === 0 && categoryGroups.length === 0;
   if (isEmpty) {
+    // 目录拉不到时不能只说"没有插件"：默认 CDN 不可达时本地缓存目录同样是空的，
+    // 用户会以为是账号问题。这里区分"拉不到"和"确实为空"，并给出重试入口。
+    if (!loading && unreachableMarketplace) {
+      return (
+        <div
+          className="flex flex-col items-start gap-3 rounded-xl border border-dashed border-border px-4 py-4"
+          data-testid="plugin-store-catalog-unreachable"
+        >
+          <div className="flex items-start gap-2 text-ui-base text-foreground">
+            <WifiOff className="mt-0.5 size-4 shrink-0 text-foreground-subtle" aria-hidden="true" />
+            <div className="min-w-0">
+              <p className="font-medium text-foreground">
+                {intl.formatMessage({ id: "settings.plugins.store.catalogUnreachableTitle" })}
+              </p>
+              <p className="mt-1 text-foreground-subtle">
+                {intl.formatMessage(
+                  { id: "settings.plugins.store.catalogUnreachableHint" },
+                  { marketplace: unreachableMarketplace.name ?? unreachableMarketplace.id },
+                )}
+              </p>
+            </div>
+          </div>
+          {onRefreshCatalog ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              data-testid="plugin-store-catalog-retry"
+              onClick={() => onRefreshCatalog(unreachableMarketplace.id)}
+            >
+              {intl.formatMessage({ id: "settings.plugins.store.retryCatalog" })}
+            </Button>
+          ) : null}
+        </div>
+      );
+    }
     return (
       <p className="rounded-xl border border-dashed border-border px-4 py-3 text-ui-base text-foreground-subtle">
         {loading

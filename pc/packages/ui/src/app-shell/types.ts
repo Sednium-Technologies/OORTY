@@ -1,4 +1,5 @@
 import type { RefObject } from "react";
+import type { SurfaceMode } from "@/root/types.js";
 import type {
   OortyProvider,
   SessionCreateSource,
@@ -110,6 +111,7 @@ export interface AppProps {
   isMacDesktop?: boolean;
   isWindowsDesktop?: boolean;
   supportsEmbeddedBrowser?: boolean;
+  surfaceMode?: SurfaceMode;
 }
 
 export interface GitChangeSummary {

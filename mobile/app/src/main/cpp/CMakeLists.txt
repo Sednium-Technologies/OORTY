@@ -16,7 +16,7 @@ set(GGML_VULKAN ON CACHE BOOL "Enable Vulkan backend" FORCE)
 set(GGML_OPENMP OFF CACHE BOOL "Disable OpenMP to avoid thread contention" FORCE)
 set(BUILD_SHARED_LIBS ON CACHE BOOL "Build shared libraries" FORCE)
 
-add_library(oorty_engine SHARED oorty_engine.cpp)
+add_library(oorty_engine SHARED oorty_engine.cpp oorty_pty.cpp)
 
 # Link against Android NDK Vulkan loader and Android log
 find_library(vulkan-lib vulkan)

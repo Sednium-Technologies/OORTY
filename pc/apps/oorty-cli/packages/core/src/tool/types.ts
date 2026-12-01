@@ -157,6 +157,9 @@ export interface ToolExecutionContext {
   model?: Model;
   /** Core Server 对前台 child 的 Selection override。 */
   subagentModelOverride?: SubagentRunOptions["modelOverride"];
+  /** Workspace-scoped Orchestrator config; pool overrides are only valid while enabled. */
+  orchestrator?: import("@oorty/shared").OrchestratorConfig;
+  orchestratorGate?: import("../runtime/helpers/orchestrator-gate.js").OrchestratorGate;
   skillPort?: SkillPort;
   subagentPort?: SubagentPort;
   coordinatorResponsePort?: CoordinatorResponsePort;
@@ -192,6 +195,8 @@ export interface ToolExecutionContext {
   deliveryKind?: "desktop-continuous" | "web-remote-replayable";
   memoryRoot?: string;
   runtimeScope?: ToolRuntimeScope;
+  agentProfileName?: string;
+  browserBackend?: string;
   providerVisibleToolNames?: readonly string[];
   sessionId: SessionId;
   turnId?: TurnId;

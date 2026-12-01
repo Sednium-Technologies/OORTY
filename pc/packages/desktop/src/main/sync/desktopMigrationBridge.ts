@@ -1,6 +1,12 @@
 import { MessageChannelMain } from "electron";
 import type { MessagePortMain, UtilityProcess } from "electron";
-import { ChannelClient, MessagePortProtocol, type IChannel } from "@oorty/rpc";
+import {
+  ChannelClient,
+  MessagePortProtocol,
+  type IChannel,
+  type MessagePortLike,
+  type MessagePortPayload,
+} from "@oorty/rpc";
 import { HostMessageTypes } from "@oorty/shared";
 import {
   IDeviceMigrationService,
@@ -12,21 +18,15 @@ import { randomUUID } from "node:crypto";
 
 type DesktopRemoteTaskService = Pick<
   IOortyTaskServiceShape,
-  "listTasks" | "getTaskSnapshot" | "sendPrompt" | "stopGeneration"
+  "createTask" | "listTasks" | "getTaskSnapshot" | "sendPrompt" | "stopGeneration"
 >;
 
-type MainMessagePort = {
-  addEventListener(type: "message", listener: (event: { data: unknown }) => void): void;
-  removeEventListener(type: "message", listener: (event: { data: unknown }) => void): void;
-  postMessage(message: unknown): void;
-  start(): void;
-  close(): void;
-};
-
-function wrapMainPort(port: MessagePortMain): MainMessagePort {
+function wrapMainPort(port: MessagePortMain): MessagePortLike {
   return {
     addEventListener: (type, listener) => {
-      if (type === "message") port.on("message", (event) => listener({ data: event.data }));
+      if (type === "message") {
+        port.on("message", (event) => listener({ data: event.data as MessagePortPayload }));
+      }
     },
     removeEventListener: (type, listener) => {
       if (type === "message") port.off("message", listener as (...args: unknown[]) => void);

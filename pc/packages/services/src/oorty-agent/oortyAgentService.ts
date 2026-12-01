@@ -8,7 +8,7 @@ import {
 import { randomUUID } from "node:crypto";
 import { ensureIndependentPlanSupport } from "./independentPlanSupport.js";
 import { mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, basename } from "node:path";
 import { Emitter } from "@oorty/rpc";
 import type { IDisposable } from "@oorty/rpc";
 import type {
@@ -94,6 +94,7 @@ import {
   oortyStateUpdatedNotificationSchema,
   oortyUserInputRequestParamsSchema,
   oortyWorkspacePresentationSchema,
+  oortyWorkspaceSetOrchestratorConfigResultSchema,
   oortyWorkspaceCancelGenerateTextResultSchema,
   oortyWorkspaceGenerateTextResultSchema,
   oortyWorkspaceHookTrustGrantResultSchema,
@@ -113,6 +114,12 @@ import {
   type OortyToolExecResource,
   type OortyPluginOperationProgressNotification,
   type OortyTaskMode,
+  buildCompanionPromptContribution,
+  SYSTEM_ONE_CLASSIFIER_SYSTEM_PROMPT,
+  buildSystemOneClassificationPrompt,
+  parseSystemOneVerdict,
+  type SystemOneVerdict,
+  type SystemOneConfig,
 } from "@oorty/shared";
 import { createServiceLogger } from "#src/logger/serviceLogger.js";
 import { createOfficialMcpIssuanceAudit } from "#src/official-mcp/officialMcpIssuanceAudit.js";
@@ -158,6 +165,7 @@ import type {
   OortyAgentListSessionsParams,
   OortyAgentListSessionSubagentsParams,
   OortyAgentReadWorkspacePresentationParams,
+  OortyAgentSetWorkspaceOrchestratorConfigParams,
   OortyAgentReadSessionEventsParams,
   OortyAgentReadSessionMessagesParams,
   OortyAgentReadSessionParams,
@@ -225,6 +233,8 @@ import type {
   OortyAgentConnectionFlowParams,
   OortyAgentSessionsIndexSubscribeParams,
   OortyAgentWorkspaceConfigSubscribeParams,
+  OortyAgentSystemOneClassifyParams,
+  OortyAgentSystemOneVerdictResult,
 } from "./oortyAgent.js";
 import {
   backgroundBashOutputResultSchema,
@@ -848,6 +858,13 @@ interface ActiveWorkspaceClient {
    * 只读 topic 可以先启动 CLI，但不能因此让后续 create/command 绕过门禁。
    */
   modelExecutionEnabled: boolean;
+  /**
+   * 打开该门禁时的 Provider/Model 选择 revision。切换 Provider、禁用 Provider
+   * 或删除 Provider 都会让 revision 前进，旧 revision 上打开的门禁必须失效，
+   * 否则一次失败（例如 Opencode Zen 免费额度 403 auth_failed）会把执行路径锁死，
+   * 只有彻底删除配置并重启进程才会恢复。
+   */
+  modelExecutionRevision?: string;
   workspace: OortyAgentWorkspaceTarget;
 }
 
@@ -1182,6 +1199,12 @@ export function createOortyAgentService(
     PendingSessionRuntimePreferencesRequest
   >();
   const activeClientsByWorkspaceKey = new Map<string, ActiveWorkspaceClient>();
+  /**
+   * 最近一次已知的 Provider/Model 选择 revision。由 resolveStartupReadiness 读取，
+   * 由 modelSelectionReadinessSource.onDidChange 热更新。它让 getClient 的复用快路径
+   * 无需额外 await 就能判断"当前 entry 的执行门禁是否还属于最新 Provider 配置"。
+   */
+  let latestProviderSelectionRevision: string | undefined;
   const interactionPreferenceSyncByWorkspaceKey = new Map<string, Promise<void>>();
   let latestAppRuntimePreferences: OortyAgentAppRuntimePreferences | undefined;
   /** 动态工作流灰度门的进程内单次判定；见 resolveDynamicWorkflowGate 的注释。 */
@@ -1367,9 +1390,14 @@ export function createOortyAgentService(
   }
 
   let modelSelectionSubscription = modelSelectionReadinessSource?.onDidChange?.((view) => {
+    // revision 必须和 getClient 里记录的同一种形态：那边存的是 readiness snapshot 的
+    // "model-selection:<registry revision>" 字符串，直接塞 view.revision(number) 会让
+    // 两边永远不相等，门禁每次调用都会被误判为过期。
+    const snapshot = createProviderReadinessSnapshotFromSelectionView(view);
+    latestProviderSelectionRevision = snapshot.revision;
     void handleProviderReadinessChanged({
       reason: "model_selection_changed",
-      snapshot: createProviderReadinessSnapshotFromSelectionView(view),
+      snapshot,
     }).catch((error) => {
       logger.warn(undefined, "model selection readiness 热同步失败", {
         message: error instanceof Error ? error.message : String(error),
@@ -1514,10 +1542,36 @@ export function createOortyAgentService(
     return current;
   }
 
+  /**
+   * Provider 选择变化时把在旧 revision 上打开的执行门禁降级。
+   *
+   * 之前只在 ready 为 true 时处理 waiting 列表，已持有 client 的 workspace 完全收不到
+   * 事件：切换 Provider、禁用 Provider、删除 Provider 之后，它们仍然拿着旧门禁继续执行，
+   * 于是上一次失败（例如 Opencode Zen 免费额度 403 auth_failed）会一直粘住，只有重启进程
+   * 或删掉配置才恢复。这里按 revision 降级，进程照常复用，只是下一次调用必须重新过门禁。
+   */
+  function demoteStaleModelExecutionGates(revision: string, reason: string): void {
+    for (const [workspaceKey, entry] of activeClientsByWorkspaceKey) {
+      if (!entry.modelExecutionEnabled || entry.modelExecutionRevision === revision) {
+        continue;
+      }
+      entry.modelExecutionEnabled = false;
+      logger.info(undefined, "provider/model 选择已变化，重置 Oorty agent 执行上下文", {
+        nextRevision: revision,
+        previousRevision: entry.modelExecutionRevision ?? null,
+        reason,
+        workspaceKey,
+        workspacePath: entry.workspace.workspacePath,
+      });
+    }
+  }
+
   async function handleProviderReadinessChanged(event: {
     reason: string;
     snapshot: OortyAgentProviderReadinessSnapshot;
   }): Promise<void> {
+    // 无论 ready 与否都先降级旧门禁：事件本身意味着 Provider 配置已经改变。
+    demoteStaleModelExecutionGates(event.snapshot.revision, event.reason);
     if (event.snapshot.readiness.ready) {
       await Promise.allSettled(
         Array.from(waitingWorkspaceStartups.entries()).map(async ([workspaceKey, waiting]) => {
@@ -2141,14 +2195,20 @@ export function createOortyAgentService(
             void (async () => {
               let preferences: OortySessionRuntimePreferencesResult;
               try {
-                const settingPrompt = (await options?.settingService?.get().catch(() => undefined))
-                  ?.customSystemPrompt;
+                const appSettings = await options?.settingService?.get().catch(() => undefined);
+                const settingPrompt = appSettings?.customSystemPrompt;
+                const systemOnePrompt = buildCompanionPromptContribution(
+                  appSettings?.systemOne,
+                  appSettings?.pocketServer,
+                );
+                const combinedPrompt =
+                  [settingPrompt, systemOnePrompt].filter(Boolean).join("") || undefined;
                 const resolved = await resolveSessionRuntimePreferences?.(parsed.data.scope);
                 preferences = oortySessionRuntimePreferencesResultSchema.parse({
                   askUserQuestionAutoResolutionEnabled: true,
                   nativeSearchEnhancementsEnabled: true,
                   memoryEnabled: false,
-                  ...(settingPrompt ? { systemPrompt: settingPrompt } : {}),
+                  ...(combinedPrompt ? { systemPrompt: combinedPrompt } : {}),
                   ...resolved,
                 });
               } catch (error) {
@@ -2899,9 +2959,11 @@ export function createOortyAgentService(
     OortyAgentProviderReadinessSnapshot | undefined
   > {
     if (modelSelectionReadinessSource) {
-      return createProviderReadinessSnapshotFromSelectionView(
+      const snapshot = createProviderReadinessSnapshotFromSelectionView(
         await modelSelectionReadinessSource.getView(),
       );
+      latestProviderSelectionRevision = snapshot.revision;
+      return snapshot;
     }
     return undefined;
   }
@@ -3045,7 +3107,14 @@ export function createOortyAgentService(
   async function getClient(params: OortyAgentWorkspaceTarget) {
     const workspaceKey = resolveWorkspaceKey(params);
     const active = activeClientsByWorkspaceKey.get(workspaceKey);
-    if (active?.modelExecutionEnabled && isReusableActiveClientEntry(params, active)) {
+    // 复用快路径除了 client 可用，还要求该 entry 打开门禁时的 revision 仍是最新。
+    // 切换/禁用/删除 Provider 会让 revision 前进，旧门禁立即失效并走下面的完整门禁，
+    // 这样一次失败不会再把执行路径锁死；进程本身继续复用，不必重启。
+    if (
+      active?.modelExecutionEnabled &&
+      isReusableActiveClientEntry(params, active) &&
+      active.modelExecutionRevision === latestProviderSelectionRevision
+    ) {
       active.workspace = params;
       return active.client;
     }
@@ -3089,6 +3158,7 @@ export function createOortyAgentService(
       throw createRuntimeUnavailableError(params);
     }
     entry.modelExecutionEnabled = true;
+    entry.modelExecutionRevision = readinessSnapshot.revision;
     processManager.markReady(params, entry.client);
     entry.workspace = params;
     waitingWorkspaceStartups.delete(workspaceKey);
@@ -3450,9 +3520,21 @@ export function createOortyAgentService(
       const offPeakToolEnabled = isOffPeakToolSupported(params);
       // 灰度在 client 就绪时已判定，这里是进程内已解析 promise 的再次 await（不打远端）。
       const dynamicWorkflowEnabled = await resolveDynamicWorkflowGate();
-      const settingPrompt = (await options?.settingService?.get().catch(() => undefined))
-        ?.customSystemPrompt;
-      const effectiveSystemPrompt = params.systemPrompt ?? settingPrompt;
+      const appSettings = await options?.settingService?.get().catch(() => undefined);
+      const settingPrompt = appSettings?.customSystemPrompt;
+      const systemOnePrompt = buildCompanionPromptContribution(
+        appSettings?.systemOne,
+        appSettings?.pocketServer,
+      );
+      let effectiveSystemPrompt = params.systemPrompt ?? settingPrompt;
+      if (
+        systemOnePrompt &&
+        (!effectiveSystemPrompt ||
+          (!effectiveSystemPrompt.includes("[Local Server / Laya Partner Active]") &&
+            !effectiveSystemPrompt.includes("[System 1 Classifier Active]")))
+      ) {
+        effectiveSystemPrompt = (effectiveSystemPrompt ?? "") + systemOnePrompt;
+      }
       const createParams = {
         ...params,
         ...(effectiveSystemPrompt ? { systemPrompt: effectiveSystemPrompt } : {}),
@@ -3502,10 +3584,7 @@ export function createOortyAgentService(
         // 可选字段降级重试，避免 thoughtLevel/persistence 版本差阻塞首发创建。
         const snapshot = await client.request(
           oortyProtocolMethods.sessionCreate,
-          buildSessionCreateParams(
-            createParams,
-            new Set(compatFields),
-          ),
+          buildSessionCreateParams(createParams, new Set(compatFields)),
           oortySessionStateSnapshotSchema,
           sessionTraceId ? { trace: { traceId: sessionTraceId } } : undefined,
         );
@@ -3817,6 +3896,18 @@ export function createOortyAgentService(
         });
         throw error;
       }
+    },
+
+    async setWorkspaceOrchestratorConfig(params: OortyAgentSetWorkspaceOrchestratorConfigParams) {
+      const client = await getReadOnlyClient(params);
+      return client.request(
+        oortyProtocolMethods.workspaceSetOrchestratorConfig,
+        {
+          workspace: buildWorkspaceRef(params),
+          config: params.config,
+        },
+        oortyWorkspaceSetOrchestratorConfigResultSchema,
+      );
     },
 
     async grantWorkspaceHookTrust(params: OortyAgentGrantWorkspaceHookTrustParams) {
@@ -4442,6 +4533,106 @@ export function createOortyAgentService(
         oortyProviderTestModelConnectivityResultSchema,
         { signal: params.signal },
       );
+    },
+
+    async classifySystemOneTurn(
+      params: OortyAgentSystemOneClassifyParams,
+    ): Promise<OortyAgentSystemOneVerdictResult> {
+      const startTime = Date.now();
+      const appSettings = await options?.settingService?.get().catch(() => undefined);
+      const systemOneConfig: SystemOneConfig = {
+        providerId: "nvidia-nim",
+        modelId: "minimaxai/minimax-m3.1-flash",
+        ...appSettings?.systemOne,
+        ...params.configOverride,
+        enabled: params.configOverride?.enabled ?? appSettings?.systemOne?.enabled ?? false,
+      };
+
+      const isTestingOverride = Boolean(params.configOverride);
+      if (!systemOneConfig.enabled && !isTestingOverride) {
+        const fallbackVerdict: SystemOneVerdict = {
+          intent: "task",
+          complexity: "moderate",
+          risk: "low",
+          confidence: 0.5,
+          reason: "System 1 classifier is disabled; default fallback verdict applied.",
+          shouldFastPath: false,
+        };
+        const defaultModel: ModelSelection = {
+          providerId: "opencode",
+          modelId: "deepseek-v4.1-flash",
+        };
+        return {
+          verdict: fallbackVerdict,
+          model: defaultModel,
+          latencyMs: Date.now() - startTime,
+          raw: JSON.stringify(fallbackVerdict),
+        };
+      }
+
+      const providerId = systemOneConfig.providerId ?? "nvidia-nim";
+      const modelId = systemOneConfig.modelId ?? "minimaxai/minimax-m3.1-flash";
+      const modelSelection: ModelSelection = {
+        providerId,
+        modelId,
+      };
+
+      const prompt = buildSystemOneClassificationPrompt({
+        text: params.text,
+        workspaceHint: params.workspacePath ? basename(params.workspacePath) : undefined,
+        config: systemOneConfig,
+      });
+
+      try {
+        const fullPrompt = `${SYSTEM_ONE_CLASSIFIER_SYSTEM_PROMPT}\n\n${prompt}`;
+        const genResult = await this.generateWorkspaceText({
+          ...params,
+          prompt: fullPrompt,
+          querySource: "system_one_classifier",
+          selection: modelSelection,
+          signal: params.signal,
+          requestTimeoutMs: systemOneConfig.timeoutMs ?? 15_000,
+          maxOutputTokens: systemOneConfig.maxOutputTokens ?? 300,
+        });
+
+        const rawText = genResult.text;
+        const parseResult = parseSystemOneVerdict(rawText);
+        const verdict: SystemOneVerdict = parseResult.ok
+          ? parseResult.verdict
+          : {
+              intent: "task",
+              complexity: "moderate",
+              risk: "low",
+              confidence: 0.5,
+              reason: `Failed to parse classifier JSON response: ${parseResult.error}`,
+              shouldFastPath: false,
+            };
+
+        return {
+          verdict,
+          model: modelSelection,
+          latencyMs: Date.now() - startTime,
+          raw: rawText,
+        };
+      } catch (error) {
+        logger.warn(undefined, "System 1 classification failed, falling back to default verdict", {
+          error: error instanceof Error ? error.message : String(error),
+        });
+        const fallbackVerdict: SystemOneVerdict = {
+          intent: "task",
+          complexity: "moderate",
+          risk: "low",
+          confidence: 0.3,
+          reason: `Classifier execution error: ${error instanceof Error ? error.message : String(error)}`,
+          shouldFastPath: false,
+        };
+        return {
+          verdict: fallbackVerdict,
+          model: modelSelection,
+          latencyMs: Date.now() - startTime,
+          raw: JSON.stringify(fallbackVerdict),
+        };
+      }
     },
 
     async sendPrompt(params: OortyAgentSendPromptParams) {

@@ -8,6 +8,7 @@ import type {
 import {
   DEFAULT_OORTY_SYSTEM_PROMPT,
   TID_SETTINGS_ASK_USER_QUESTION_AUTO_RESOLUTION_SWITCH,
+  TID_SETTINGS_HARNESS2_SWITCH,
   TID_SETTINGS_NATIVE_SEARCH_SWITCH,
 } from "@oorty/shared";
 import { useState, useCallback, useEffect } from "react";
@@ -87,6 +88,8 @@ export function GeneralSectionContent({
   oortyInteractionBehavior,
   askUserQuestionAutoResolutionEnabled = true,
   modelIoFullRetentionEnabled = false,
+  harness2Enabled = false,
+  harness2MaxProposals = 3,
   onDataBaseDirChange,
   onSelectDataBaseDir,
   onTerminalInheritSystemProfileChange = async () => {},
@@ -111,6 +114,8 @@ export function GeneralSectionContent({
   onOortyInteractionBehaviorChange,
   onAskUserQuestionAutoResolutionEnabledChange = async () => {},
   onModelIoFullRetentionEnabledChange = async () => {},
+  onHarness2EnabledChange = async () => {},
+  onHarness2MaxProposalsChange = async () => {},
   onOpenOnboardingDialog,
 }: {
   localePreference: LocalePreference;
@@ -150,6 +155,8 @@ export function GeneralSectionContent({
   oortyInteractionBehavior: OortyInteractionBehavior;
   askUserQuestionAutoResolutionEnabled?: boolean;
   modelIoFullRetentionEnabled?: boolean;
+  harness2Enabled?: boolean;
+  harness2MaxProposals?: number;
   onDataBaseDirChange: (dir: string) => Promise<void>;
   onSelectDataBaseDir: () => Promise<string | null>;
   onTerminalInheritSystemProfileChange: (enabled: boolean) => Promise<void>;
@@ -174,6 +181,8 @@ export function GeneralSectionContent({
   onOortyInteractionBehaviorChange: (behavior: OortyInteractionBehavior) => Promise<void>;
   onAskUserQuestionAutoResolutionEnabledChange?: (enabled: boolean) => Promise<void>;
   onModelIoFullRetentionEnabledChange?: (enabled: boolean) => Promise<void>;
+  onHarness2EnabledChange?: (enabled: boolean) => Promise<void>;
+  onHarness2MaxProposalsChange?: (maxProposals: number) => Promise<void>;
   onOpenOnboardingDialog: () => void;
 }) {
   const { intl } = useOortyIntl();
@@ -735,6 +744,46 @@ export function GeneralSectionContent({
                 void onModelIoFullRetentionEnabledChange(checked);
               }}
             />
+          }
+        />
+        <SettingsRow
+          label={intl.formatMessage({ id: "settings.harness2.mode" })}
+          description={intl.formatMessage({
+            id: "settings.harness2.modeDescription",
+          })}
+          control={
+            <div className="flex items-center gap-3">
+              {harness2Enabled ? (
+                <Select
+                  value={String(harness2MaxProposals)}
+                  onValueChange={(value) => {
+                    void onHarness2MaxProposalsChange(Number(value));
+                  }}
+                >
+                  <SelectTrigger size="sm" className="w-[120px] min-w-0 justify-between">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {[1, 2, 3].map((count) => (
+                      <SelectItem key={count} value={String(count)}>
+                        {intl.formatMessage(
+                          { id: "settings.harness2.maxProposalsOption" },
+                          { count },
+                        )}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : null}
+              <Switch
+                aria-label={intl.formatMessage({ id: "settings.harness2.mode" })}
+                checked={harness2Enabled}
+                data-testid={TID_SETTINGS_HARNESS2_SWITCH}
+                onCheckedChange={(checked) => {
+                  void onHarness2EnabledChange(checked);
+                }}
+              />
+            </div>
           }
         />
         <SettingsRow

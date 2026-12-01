@@ -9,7 +9,7 @@ import {
   type MouseEvent,
 } from "react";
 import { ArrowUpRightIcon, MoonIcon, SunIcon } from "lucide-react";
-import { BIGMODEL_PROVIDER_ID, ZAI_PROVIDER_ID } from "@oorty/shared";
+import { BIGMODEL_PROVIDER_ID, SEDNIUM_BRAND, ZAI_PROVIDER_ID } from "@oorty/shared";
 import type { ConversationSharePreview } from "@oorty/shared";
 import { ConversationShareReadonlyTimeline } from "@oorty/ui/conversation-share-readonly";
 import { renderOAuthProviderIcon } from "@oorty/ui/oauth-provider-icon";
@@ -88,7 +88,7 @@ interface Copy {
 }
 
 // 站点首页本身就是下载入口，没有 /download 这个 path（单独的下载链接会 404）。
-const OORTY_DOWNLOAD_URL = "https://oorty.z.ai";
+const OORTY_DOWNLOAD_URL = SEDNIUM_BRAND.defaultEndpointOrigin;
 
 const COPY: Record<ConversationShareLandingLocale, Copy> = {
   "zh-CN": {

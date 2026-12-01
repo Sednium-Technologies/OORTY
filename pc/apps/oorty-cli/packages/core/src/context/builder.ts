@@ -14,12 +14,14 @@ import type { ToolRegistry } from "../tool/registry.js";
 import { estimateTokens } from "./utils.js";
 import { buildCliPrefixSection } from "./sections/cli-prefix.js";
 import { buildIdentitySection } from "./sections/identity.js";
+import { buildOrchestratorSection } from "./sections/orchestrator.js";
 import { buildWorkflowActorIdentitySection } from "./sections/workflow-actor.js";
 import { buildEnvInfoSection, buildGitSystemContextSection } from "./sections/env-info.js";
 import { buildSkillsSection } from "./sections/skills.js";
 import { buildRequestUserContextSection } from "./sections/request-user-context.js";
 import { buildCurrentDateSection } from "./sections/current-date.js";
 import { buildMemorySection } from "./sections/memory.js";
+import { buildAifContextSection } from "./sections/aif.js";
 import { buildDesktopContextSection } from "./sections/desktop.js";
 import {
   buildContextManagementSection,
@@ -121,6 +123,22 @@ export class ContextBuilder {
       sections.push(buildIdentitySection(activeOutputStyle));
     }
 
+    if (
+      !hasCustomSystemPrompt &&
+      !isWorkflowActor &&
+      this.config.orchestrator?.enabled &&
+      this.config.orchestrator.leader
+    ) {
+      sections.push(
+        buildOrchestratorSection({
+          leader: this.config.orchestrator.leader,
+          maxConcurrency: this.config.orchestrator.maxConcurrency,
+          profiles: this.config.orchestratorProfiles,
+          subagents: this.config.orchestrator.subagents,
+        }),
+      );
+    }
+
     // 3. Dynamic system context
     // custom prompt 不是只替换
     // stable body，而是跳过默认 system prompt 体系和 systemContext；否则用户提供
@@ -155,6 +173,7 @@ export class ContextBuilder {
           sections.push(memorySection);
         }
       }
+      sections.push(buildAifContextSection(this.config.memoryRoot));
       sections.push(buildEnvInfoSection(this.config.envInfo, this.config.model));
 
       // Output Style

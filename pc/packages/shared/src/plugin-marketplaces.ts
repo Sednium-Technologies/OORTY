@@ -30,13 +30,14 @@ export const DEFAULT_ENABLED_OFFICIAL_PLUGIN_IDS: ReadonlySet<string> = new Set(
 ]);
 
 export const MCP_COMMUNITY_PLUGIN_MARKETPLACE_ID = "mcp-community-marketplace";
-export const ANTIGRAVITY_SKILLS_MARKETPLACE_ID = "antigravity-skills-marketplace";
+export const COMMUNITY_SKILLS_MARKETPLACE_ID = "community-skills-marketplace";
+export const ANTIGRAVITY_SKILLS_MARKETPLACE_ID = COMMUNITY_SKILLS_MARKETPLACE_ID;
 
 export const DEFAULT_PLUGIN_MARKETPLACES: DefaultPluginMarketplace[] = [
   {
     // 保留历史 canonical id 以兼容已安装插件；用户可见名称和说明属于 Oorty 免费市场。
     id: OORTY_OFFICIAL_PLUGIN_MARKETPLACE_ID,
-    source: "https://cdn-oorty.z.ai/oorty/official-plugin/marketplace.json",
+    source: "https://oorty.sednium.com/oorty/official-plugin/marketplace.json",
     name: "Oorty Free Marketplace",
     description:
       "Free Oorty plugins and extensions. Third-party services may have their own usage costs.",
@@ -51,11 +52,11 @@ export const DEFAULT_PLUGIN_MARKETPLACES: DefaultPluginMarketplace[] = [
     pluginCount: 0,
   },
   {
-    id: ANTIGRAVITY_SKILLS_MARKETPLACE_ID,
-    source: "https://github.com/google-gemini/antigravity",
-    name: "Google Antigravity & Gemini Skills",
+    id: COMMUNITY_SKILLS_MARKETPLACE_ID,
+    source: "https://github.com/Sednium-Technologies",
+    name: "Sednium Community Skills",
     description:
-      "Community skills, custom agents, and high-performance workflows for Antigravity & Gemini.",
+      "Community skills, custom agents, and high-performance workflows for Oorty.",
     pluginCount: 0,
   },
 ];

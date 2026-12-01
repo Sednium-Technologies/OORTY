@@ -14,6 +14,8 @@ import type {
   ContextBuilder,
   ContextBuilderConfig,
 } from "../deps.js";
+import type { OrchestratorModelProfile } from "../../context/types.js";
+import { deriveModelCapabilities, type ModelSelection } from "@oorty/shared";
 import type { AgentRuntimeInternal } from "../internal.js";
 import { ensureMemoryDirectoryExists } from "../../memory/directory.js";
 import { formatProjectMemoryIndexContent } from "../../memory/index-content.js";
@@ -25,6 +27,7 @@ import { resolveEnabledProjectMemoryRoot } from "../helpers/project-memory.js";
 import { buildContextHistoryEntries } from "./context-history-entries.js";
 import { resolveRuntimeEmbeddedSearchEnabled } from "./embedded-search-branch.js";
 import { getContextSourceShellDisplayName } from "./session-shell-environment.js";
+import { withPerfPhase } from "../../perf-trace.js";
 
 export { buildContextHistoryEntries };
 
@@ -35,42 +38,44 @@ export async function ensureContextInitialized(
 ): Promise<void> {
   if (this.contextInitialized) return;
 
-  const shellDisplayName = getContextSourceShellDisplayName(this);
-  const snapshot = this.contextSourcePort
-    ? await this.contextSourcePort.resolveContextSources(
-        {
-          workingDirectory: this.workingDirectory,
-          currentDate: this.config.currentDate,
-          effectiveShellDisplayName: shellDisplayName,
-          envInfo: this.config.envInfo,
-          userInstructions: this.config.userInstructions
-            ? {
-                ...this.config.userInstructions,
-                workingDirectory:
-                  this.config.userInstructions.workingDirectory ?? this.workingDirectory,
-              }
-            : undefined,
-          projectContext: this.config.projectContext,
-          trace: traceContext,
-        },
-        { signal: undefined },
-      )
-    : this.createConfigOnlyContextSnapshot(this.workingDirectory);
+  return withPerfPhase("subagent.context_initialization", async () => {
+    const shellDisplayName = getContextSourceShellDisplayName(this);
+    const snapshot = this.contextSourcePort
+      ? await this.contextSourcePort.resolveContextSources(
+          {
+            workingDirectory: this.workingDirectory,
+            currentDate: this.config.currentDate,
+            effectiveShellDisplayName: shellDisplayName,
+            envInfo: this.config.envInfo,
+            userInstructions: this.config.userInstructions
+              ? {
+                  ...this.config.userInstructions,
+                  workingDirectory:
+                    this.config.userInstructions.workingDirectory ?? this.workingDirectory,
+                }
+              : undefined,
+            projectContext: this.config.projectContext,
+            trace: traceContext,
+          },
+          { signal: undefined },
+        )
+      : this.createConfigOnlyContextSnapshot(this.workingDirectory);
 
-  this.workingDirectory = snapshot.workingDirectory;
-  // Bash cd 之后 workingDirectory 会变化，但 workspaceRoot 仍表示会话初始工作区边界。
-  this.workspaceRoot = snapshot.workingDirectory;
-  this.contextSourceSnapshot = snapshot;
-  this.startMcpStartup(traceContext);
-  this.skillLoadOutcome = await this.discoverSkillsForContext(traceContext);
-  this.memoryRoot = await this.loadProjectMemoryRoot(traceContext);
-  this.memoryIndexContent = await loadProjectMemoryIndexContent(this, this.memoryRoot);
-  this.contextBuilder = this.createContextBuilderFromSnapshot(snapshot, this.memoryRoot, {
-    memoryIndexContent: this.memoryIndexContent,
-    model,
+    this.workingDirectory = snapshot.workingDirectory;
+    // Bash cd 之后 workingDirectory 会变化，但 workspaceRoot 仍表示会话初始工作区边界。
+    this.workspaceRoot = snapshot.workingDirectory;
+    this.contextSourceSnapshot = snapshot;
+    this.startMcpStartup(traceContext);
+    this.skillLoadOutcome = await this.discoverSkillsForContext(traceContext);
+    this.memoryRoot = await this.loadProjectMemoryRoot(traceContext);
+    this.memoryIndexContent = await loadProjectMemoryIndexContent(this, this.memoryRoot);
+    this.contextBuilder = this.createContextBuilderFromSnapshot(snapshot, this.memoryRoot, {
+      memoryIndexContent: this.memoryIndexContent,
+      model,
+    });
+    this.initializeMessageHistoryFromContext(this.contextBuilder, traceContext);
+    this.contextInitialized = true;
   });
-  this.initializeMessageHistoryFromContext(this.contextBuilder, traceContext);
-  this.contextInitialized = true;
 }
 
 export async function getSkillCatalog(
@@ -119,6 +124,8 @@ export function createContextBuilderFromSnapshot(
     });
   }
 
+  const orchestratorProfiles =
+    this.config.orchestrator?.enabled === true ? buildOrchestratorProfiles(this) : undefined;
   const contextConfig: ContextBuilderConfig = {
     workingDirectory: snapshot.workingDirectory,
     envInfo,
@@ -131,6 +138,8 @@ export function createContextBuilderFromSnapshot(
     memoryRoot,
     skills: this.skillLoadOutcome,
     agentProfiles: this.config.subagents?.profiles,
+    orchestrator: this.config.orchestrator,
+    orchestratorProfiles,
     embeddedSearchEnabled: resolveRuntimeEmbeddedSearchEnabled(this),
     skillMetadataBudget: this.config.skillMetadataBudget,
     customSystemPrompt: this.config.systemPrompt,
@@ -142,6 +151,33 @@ export function createContextBuilderFromSnapshot(
   };
 
   return createContextBuilder(contextConfig).setToolRegistry(this.registry);
+}
+
+function buildOrchestratorProfiles(
+  runtime: AgentRuntimeInternal,
+): OrchestratorModelProfile[] | undefined {
+  const selections: ModelSelection[] = [];
+  const orchestrator = runtime.config.orchestrator;
+  if (!orchestrator) return undefined;
+  if (orchestrator.leader) selections.push(orchestrator.leader);
+  selections.push(...orchestrator.subagents);
+  const catalog = runtime.modelCatalogPort?.listModels();
+  return selections.map((selection) => {
+    const entry = catalog?.find(
+      (candidate) =>
+        candidate.providerId === selection.providerId && candidate.modelId === selection.modelId,
+    );
+    return {
+      selection,
+      profile: deriveModelCapabilities({
+        providerId: selection.providerId,
+        modelId: selection.modelId,
+        contextWindow: entry?.contextWindow,
+        reasoningLevels: entry?.reasoningLevels,
+      }),
+      available: entry ? !entry.disabledReason : true,
+    };
+  });
 }
 
 export async function loadProjectMemoryRoot(

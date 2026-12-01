@@ -68,7 +68,9 @@ fun ChatListScreen(
     onRenameChat: (String, String) -> Unit,
     onTogglePin: (String) -> Unit,
     onOpenPromptLab: () -> Unit = {},
-    onOpenRemote: () -> Unit = {}
+    onOpenRemote: () -> Unit = {},
+    onOpenPocketServer: () -> Unit = {},
+    onOpenOortDeck: () -> Unit = {}
 ) {
     var isSelectionMode by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf(setOf<String>()) }
@@ -182,6 +184,32 @@ fun ChatListScreen(
             Text(" Remote Control", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
         }
 
+        // --- Pocket Server entry point ---
+        androidx.compose.material3.OutlinedButton(
+            onClick = onOpenPocketServer,
+            enabled = !isSelectionMode,
+            shape = RoundedCornerShape(oorty.sednium.app.ui.theme.SedniumRadii.pill),
+            colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = accentColor),
+            border = androidx.compose.foundation.BorderStroke(1.dp, if (isDark) SedniumColors.Charcoal700 else OrangeAlpha.a30),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)
+        ) {
+            Icon(oorty.sednium.app.ui.theme.OortyIcons.Server, contentDescription = null, modifier = Modifier.size(16.dp))
+            Text(" Pocket Server", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        }
+
+        // --- Oort Harness Deck entry point ---
+        androidx.compose.material3.OutlinedButton(
+            onClick = onOpenOortDeck,
+            enabled = !isSelectionMode,
+            shape = RoundedCornerShape(oorty.sednium.app.ui.theme.SedniumRadii.pill),
+            colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = accentColor),
+            border = androidx.compose.foundation.BorderStroke(1.dp, if (isDark) SedniumColors.Charcoal700 else OrangeAlpha.a30),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)
+        ) {
+            Icon(oorty.sednium.app.ui.theme.OortyIcons.Bot, contentDescription = null, modifier = Modifier.size(16.dp))
+            Text(" Oort Harness Deck", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        }
+
         // --- Search Bar (Pill Shape) ---
         androidx.compose.material3.OutlinedTextField(
             value = searchQuery,
@@ -242,14 +270,14 @@ fun ChatListScreen(
             androidx.compose.material3.AlertDialog(
                 onDismissRequest = { chatToRename = null },
                 shape = RoundedCornerShape(12.dp),
-                title = { Text("Rename Chat", color = SedniumColors.Orange) },
+                title = { Text("Rename Chat", color = accentColor) },
                 text = {
                     androidx.compose.material3.OutlinedTextField(
                         value = newTitle,
                         onValueChange = { newTitle = it },
                         singleLine = true,
                         colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = SedniumColors.Orange,
+                            focusedBorderColor = accentColor,
                             focusedTextColor = MaterialTheme.colorScheme.onSurface,
                             unfocusedTextColor = MaterialTheme.colorScheme.onSurface
                         ),
@@ -263,12 +291,12 @@ fun ChatListScreen(
                         }
                         chatToRename = null
                     }) {
-                        Text("Save", color = SedniumColors.Orange)
+                        Text("Save", color = accentColor)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { chatToRename = null }) {
-                        Text("Cancel", color = SedniumColors.Orange)
+                        Text("Cancel", color = accentColor)
                     }
                 },
                 containerColor = MaterialTheme.colorScheme.surface
@@ -279,7 +307,7 @@ fun ChatListScreen(
             androidx.compose.material3.AlertDialog(
                 onDismissRequest = { showDeleteConfirmDialog = null },
                 shape = RoundedCornerShape(12.dp),
-                title = { Text("Delete Chat", color = SedniumColors.Orange) },
+                title = { Text("Delete Chat", color = accentColor) },
                 text = { Text("Are you sure you want to delete this chat?", color = MaterialTheme.colorScheme.onSurface) },
                 confirmButton = {
                     TextButton(onClick = {
@@ -291,7 +319,7 @@ fun ChatListScreen(
                 },
                 dismissButton = {
                     TextButton(onClick = { showDeleteConfirmDialog = null }) {
-                        Text("Cancel", color = SedniumColors.Orange)
+                        Text("Cancel", color = accentColor)
                     }
                 },
                 containerColor = MaterialTheme.colorScheme.surface
@@ -302,7 +330,7 @@ fun ChatListScreen(
             androidx.compose.material3.AlertDialog(
                 onDismissRequest = { showMultiDeleteConfirmDialog = false },
                 shape = RoundedCornerShape(12.dp),
-                title = { Text("Delete Chats", color = SedniumColors.Orange) },
+                title = { Text("Delete Chats", color = accentColor) },
                 text = { Text("Are you sure you want to delete ${selectedIds.size} selected chats?", color = MaterialTheme.colorScheme.onSurface) },
                 confirmButton = {
                     TextButton(onClick = {
@@ -316,7 +344,7 @@ fun ChatListScreen(
                 },
                 dismissButton = {
                     TextButton(onClick = { showMultiDeleteConfirmDialog = false }) {
-                        Text("Cancel", color = SedniumColors.Orange)
+                        Text("Cancel", color = accentColor)
                     }
                 },
                 containerColor = MaterialTheme.colorScheme.surface

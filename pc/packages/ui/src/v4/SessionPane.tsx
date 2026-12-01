@@ -100,6 +100,7 @@ import { useDraftSessionPrewarm } from "@/v4/composer/useDraftSessionPrewarm.js"
 import { projectSessionConfigToTaskConfigOptions } from "@/v4/composer/sessionConfigTaskCache.js";
 import { useDraftRuntimeRebuildGate } from "@/v4/composer/useDraftRuntimeRebuildGate.js";
 import { useDraftModelReadinessGate } from "@/v4/composer/useDraftModelReadinessGate.js";
+import { useWorkspaceOrchestratorConfig } from "@/v4/composer/useWorkspaceOrchestratorConfig.js";
 import { useSettings } from "@/hooks/useSettingService.js";
 import { useOortyStoreWithDefault } from "@/store/StoreProvider.js";
 import { useOortySessionStore } from "@/store/oortySessionStore.js";
@@ -1283,15 +1284,35 @@ export function SessionPane({
     // 回收并按最新选择事实重建，已显式选择和正式会话仍保持冻结。
     useOortySessionStore.getState().invalidateDraftRuntime(workspacePath, workspaceIdentity);
   }, [draftConfigRef, modelSelectionView?.revision, sessionId, workspaceIdentity, workspacePath]);
+  const { config: orchestratorConfig } = useWorkspaceOrchestratorConfig({
+    workspacePath,
+    ...(workspaceIdentity ? { workspaceIdentity } : {}),
+  });
   const recommendStartPlan = useStartPlanRecommendation(modelSelectionView);
-  const createSubmissionFromComposer = useCallback(
-    () => createComposerSubmissionConfig(draftConfigRef.current, modelSelectionView),
-    [draftConfigRef, modelSelectionView],
-  );
-  const composerSubmissionReady = useMemo(
-    () => createComposerSubmissionConfig(draftConfig, modelSelectionView) !== null,
-    [draftConfig, modelSelectionView],
-  );
+  const createSubmissionFromComposer = useCallback(() => {
+    const submission = createComposerSubmissionConfig(draftConfigRef.current, modelSelectionView);
+    if (orchestratorConfig.enabled && orchestratorConfig.leader) {
+      if (submission) {
+        return {
+          ...submission,
+          modelSelection: orchestratorConfig.leader,
+        };
+      }
+      return {
+        mode: (draftConfigRef.current?.mode === "plan" ? "plan" : (draftConfigRef.current?.mode || "build")) as any,
+        planEnabled: draftConfigRef.current?.mode === "plan" || Boolean(draftConfigRef.current?.planEnabled),
+        modelSelection: orchestratorConfig.leader,
+      };
+    }
+    return submission;
+  }, [draftConfigRef, modelSelectionView, orchestratorConfig.enabled, orchestratorConfig.leader]);
+
+  const composerSubmissionReady = useMemo(() => {
+    if (orchestratorConfig.enabled && orchestratorConfig.leader) {
+      return true;
+    }
+    return createComposerSubmissionConfig(draftConfig, modelSelectionView) !== null;
+  }, [draftConfig, modelSelectionView, orchestratorConfig.enabled, orchestratorConfig.leader]);
   const codingPlanUpgradeDialog = useOptionalCodingPlanUpgradeDialog();
   const openSettingsTab = useOptionalTabStore((state) => state.openSettingsTab);
   const promoteGroupedDraftTask = useOortySessionStore((state) => state.promoteGroupedDraftTask);
@@ -2069,29 +2090,48 @@ export function SessionPane({
   // 按门禁注入"选中即打开辅助对话"的本地命令；草稿态（无父 session 可挂 child）、
   // 辅助对话自身、只读与手机 viewport 均不提供。
   const appSlashCommands = useMemo<AppSlashCommand[] | undefined>(() => {
+    const commands: AppSlashCommand[] = [];
+
+    const openModelPicker = () => {
+      window.dispatchEvent(new CustomEvent("oorty:open-model-menu"));
+    };
+    const modelKeywords = ["model", "models", "cli", "agent", "llm", "picker", "模型"];
+    const modelDesc = intl.formatMessage({
+      id: "settings.modelSelection.title",
+    });
+    if (!cliSlashCommandNames.has("model")) {
+      commands.push({ value: "model", description: modelDesc, keywords: modelKeywords, run: openModelPicker });
+    }
+    if (!cliSlashCommandNames.has("models")) {
+      commands.push({ value: "models", description: modelDesc, keywords: modelKeywords, run: openModelPicker });
+    }
+
     if (
-      !sessionId ||
-      !onOpenSelectionSideChat ||
-      !shouldOfferSideSlashCommand({
+      sessionId &&
+      onOpenSelectionSideChat &&
+      shouldOfferSideSlashCommand({
         isDraft: sessionId === null,
         selectionSideChat,
         readOnly,
         isMobileViewport: false,
       })
     ) {
-      return undefined;
+      const openNewSelectionSideChat = () => {
+        void handleOpenSelectionSideConversation(undefined, true);
+      };
+      // 关键词固定同时包含中英文别名，任一 locale 下输入 side / btw / 辅助 都能搜到。
+      // `/btw` 是 `/side` 的等价别名，适配不同用户输入习惯，面板中各自独立展示。
+      const sharedKeywords = ["side", "btw", "side chat", "auxiliary", "辅助对话", "辅助", "侧边"];
+      const description = intl.formatMessage({ id: "chat.slash.app.side.description" });
+      if (!cliSlashCommandNames.has("side")) {
+        commands.push({ value: "side", description, keywords: sharedKeywords, run: openNewSelectionSideChat });
+      }
+      if (!cliSlashCommandNames.has("btw")) {
+        commands.push({ value: "btw", description, keywords: sharedKeywords, run: openNewSelectionSideChat });
+      }
     }
-    const openNewSelectionSideChat = () => {
-      void handleOpenSelectionSideConversation(undefined, true);
-    };
-    // 关键词固定同时包含中英文别名，任一 locale 下输入 side / btw / 辅助 都能搜到。
-    // `/btw` 是 `/side` 的等价别名，适配不同用户输入习惯，面板中各自独立展示。
-    const sharedKeywords = ["side", "btw", "side chat", "auxiliary", "辅助对话", "辅助", "侧边"];
-    const description = intl.formatMessage({ id: "chat.slash.app.side.description" });
-    return [
-      { value: "side", description, keywords: sharedKeywords, run: openNewSelectionSideChat },
-      { value: "btw", description, keywords: sharedKeywords, run: openNewSelectionSideChat },
-    ].filter((command) => !cliSlashCommandNames.has(command.value));
+
+    return commands.length > 0 ? commands : undefined;
   }, [
     cliSlashCommandNames,
     handleOpenSelectionSideConversation,
@@ -2541,6 +2581,11 @@ export function SessionPane({
       let slashCommand = parseV4VisibleSlashCommand(text, readyAttachments, {
         contextAttachmentCount,
       });
+
+      if (slashCommand?.kind === "openModelPicker") {
+        window.dispatchEvent(new CustomEvent("oorty:open-model-menu"));
+        return "sent" as const;
+      }
 
       // `/plan` 首版只消费纯文本。必须在 provider readiness 和任何 command admission 之前
       // 拒绝附件/context，否则原始 `/plan ...` 会退化成普通 prompt，既绕过产品边界又清空草稿。

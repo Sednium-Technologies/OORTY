@@ -46,18 +46,18 @@ function StatusIcon({ status }: { status: DirectoryItem["status"] }) {
   const className = "size-4 shrink-0";
   switch (status) {
     case "running":
-      return <LoaderCircleIcon aria-hidden className={`${className} animate-spin`} />;
+      return <LoaderCircleIcon aria-hidden className={`${className} animate-spin text-sky-500`} />;
     case "waiting":
     case "blocked":
-      return <PauseCircleIcon aria-hidden className={className} />;
+      return <PauseCircleIcon aria-hidden className={`${className} text-amber-500`} />;
     case "success":
-      return <CheckCircle2Icon aria-hidden className={className} />;
+      return <CheckCircle2Icon aria-hidden className={`${className} text-emerald-500`} />;
     case "failed":
-      return <CircleAlertIcon aria-hidden className={className} />;
+      return <CircleAlertIcon aria-hidden className={`${className} text-destructive`} />;
     case "cancelled":
-      return <BanIcon aria-hidden className={className} />;
+      return <BanIcon aria-hidden className={`${className} text-foreground-subtlest`} />;
     case "lost":
-      return <CircleDashedIcon aria-hidden className={className} />;
+      return <CircleDashedIcon aria-hidden className={`${className} text-foreground-subtlest`} />;
   }
 }
 
@@ -76,7 +76,7 @@ const DirectoryRow = memo(function DirectoryRow({
       className="flex w-full min-w-0 items-start gap-3 rounded-lg px-3 py-2.5 text-left text-ui-base transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-input-border-focused"
       onClick={() => onOpen(item)}
     >
-      <span className="mt-0.5 text-foreground-subtle">
+      <span className="mt-0.5">
         <StatusIcon status={item.status} />
       </span>
       <span className="min-w-0 flex-1">
@@ -85,6 +85,21 @@ const DirectoryRow = memo(function DirectoryRow({
           <span className="shrink-0 text-ui-sm text-foreground-subtlest">
             {intl.formatMessage({ id: `subagentDirectory.status.${item.status}` })}
           </span>
+          {"model" in item && item.model ? (
+            <span className="shrink-0 rounded-md bg-surface px-2 py-0.5 text-ui-xs font-mono text-foreground border border-border">
+              {String(item.model)}
+            </span>
+          ) : null}
+          {"selectionReason" in item && item.selectionReason ? (
+            <span className="shrink-0 text-ui-xs text-foreground-subtlest">
+              ({String(item.selectionReason)})
+            </span>
+          ) : null}
+          {"budgetHit" in item && item.budgetHit ? (
+            <span className="shrink-0 rounded-md bg-amber-500/15 px-2 py-0.5 text-ui-xs font-semibold text-amber-600 dark:text-amber-400 border border-amber-500/30">
+              Budget Reached
+            </span>
+          ) : null}
         </span>
         {item.summary ? (
           <span className="mt-0.5 block truncate text-ui-sm text-foreground-subtle">
@@ -200,7 +215,7 @@ const SubagentDirectoryContents = memo(function SubagentDirectoryContents({
         </section>
 
         {directory.error ? (
-          <p role="alert" className="mx-3 mt-4 text-ui-sm text-[var(--color-danger)]">
+          <p role="alert" className="mx-3 mt-4 text-ui-sm text-destructive">
             {intl.formatMessage({ id: "subagentDirectory.loadFailed" })}
           </p>
         ) : null}

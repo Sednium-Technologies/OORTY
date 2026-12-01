@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <cache-path name="shared_images" path="images/" />
+    <cache-path name="shared_aif" path="aif_share/" />
+    <external-files-path name="external_images" path="Pictures/" />
+    <files-path name="internal_images" path="images/" />
+    <files-path name="internal_files" path="." />
+</paths>

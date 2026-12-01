@@ -6,9 +6,10 @@ import documentsIcon from "@/assets/plugin-icons/documents.png";
 import pdfIcon from "@/assets/plugin-icons/pdf.png";
 import presentationsIcon from "@/assets/plugin-icons/presentations.png";
 import spreadsheetsIcon from "@/assets/plugin-icons/spreadsheets.png";
+import { SEDNIUM_BRAND } from "@oorty/shared";
 import type { DraftSuggestedPromptItem } from "@/v4/draftSuggestedPromptItems.js";
 
-const ASSETS = "https://cdn-oorty.z.ai/oorty/official-plugin/assets";
+const ASSETS = `${SEDNIUM_BRAND.defaultEndpointOrigin}/oorty/official-plugin/assets`;
 
 type FeatureRecommendedPrompt = DraftSuggestedPromptItem & {
   mode: "office" | "coding";

@@ -17,8 +17,17 @@ import oorty.sednium.app.ui.theme.*
 import oorty.sednium.app.api.*
 import oorty.sednium.app.mcp.*
 import oorty.sednium.app.navigation.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import oorty.sednium.app.util.HardwareChecker
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -35,6 +44,17 @@ class Tier1FeatureTests {
 
     @get:Rule
     val composeTestRule = createComposeRule()
+
+    private fun setScrollableUsageContent(
+        settings: AppSettings = AppSettings(),
+        onUpdateSettings: (AppSettings) -> Unit = {}
+    ) {
+        composeTestRule.setContent {
+            Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                UsageContent(settings = settings, onUpdateSettings = onUpdateSettings)
+            }
+        }
+    }
 
     // -------------------------------------------------------------
     // F1: App Icon & Bot Avatar (Tests 1-5)
@@ -159,11 +179,9 @@ class Tier1FeatureTests {
         val shadowPackageManager = Shadows.shadowOf(context.packageManager)
         shadowPackageManager.removePackage("com.termux")
 
-        composeTestRule.setContent {
-            UsageContent(settings = AppSettings())
-        }
+        setScrollableUsageContent()
 
-        composeTestRule.onNodeWithText("Download Termux (GitHub Releases)").performClick()
+        composeTestRule.onNodeWithText("Download Termux (GitHub Releases)").performScrollTo().performClick()
 
         val shadowApp = Shadows.shadowOf(context as android.app.Application)
         val nextIntent = shadowApp.nextStartedActivity
@@ -181,11 +199,9 @@ class Tier1FeatureTests {
         }
         shadowPackageManager.addPackage(packageInfo)
 
-        composeTestRule.setContent {
-            UsageContent(settings = AppSettings())
-        }
+        setScrollableUsageContent()
 
-        composeTestRule.onNodeWithText("Copy & Open Termux").performClick()
+        composeTestRule.onNodeWithText("Copy & Open Termux").performScrollTo().performClick()
 
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val clipData = clipboard.primaryClip
@@ -212,11 +228,9 @@ class Tier1FeatureTests {
         shadowPackageManager.addActivityIfNotPresent(componentName)
         shadowPackageManager.addIntentFilterForActivity(componentName, intentFilter)
 
-        composeTestRule.setContent {
-            UsageContent(settings = AppSettings())
-        }
+        setScrollableUsageContent()
 
-        composeTestRule.onNodeWithText("Copy & Open Termux").performClick()
+        composeTestRule.onNodeWithText("Copy & Open Termux").performScrollTo().performClick()
 
         val shadowApp = Shadows.shadowOf(context as android.app.Application)
         val nextIntent = shadowApp.nextStartedActivity
@@ -231,37 +245,43 @@ class Tier1FeatureTests {
 
     @Test
     fun test11_huggingFaceDownloaderListDisplaysModels() {
-        composeTestRule.setContent {
-            UsageContent(settings = AppSettings())
-        }
-        // Fails on unenhanced codebase: list of GGUF models is not yet pre-configured/displayed
-        composeTestRule.onNodeWithText("Qwen/Qwen2.5-0.5B-Instruct-GGUF").assertExists()
-        composeTestRule.onNodeWithText("meta-llama/Llama-3.2-1B-Instruct-GGUF").assertExists()
+        setScrollableUsageContent()
+
+        composeTestRule.onNode(
+            hasText("Qwen/Qwen2.5-0.5B-Instruct-GGUF") and hasAnyAncestor(hasTestTag("quick_gguf_fetch_card"))
+        ).performScrollTo().assertExists()
+        composeTestRule.onNode(
+            hasText("meta-llama/Llama-3.2-1B-Instruct-GGUF") and hasAnyAncestor(hasTestTag("quick_gguf_fetch_card"))
+        ).performScrollTo().assertExists()
     }
 
     @Test
     fun test12_searchFiltersModelList() {
-        composeTestRule.setContent {
-            UsageContent(settings = AppSettings())
-        }
-        
-        // Query search input (unenhanced code has placeholder, but no filtered list)
-        composeTestRule.onNodeWithText("e.g. Qwen/Qwen2.5-0.5B-Instruct-GGUF").performTextInput("Llama")
-        
-        // Fails on unenhanced codebase because no GGUF list items are rendered or filtered
-        composeTestRule.onNodeWithText("meta-llama/Llama-3.2-1B-Instruct-GGUF").assertExists()
-        composeTestRule.onNodeWithText("Qwen/Qwen2.5-0.5B-Instruct-GGUF").assertDoesNotExist()
+        setScrollableUsageContent()
+
+        composeTestRule.onNodeWithText("e.g. Qwen/Qwen2.5-0.5B-Instruct-GGUF").performScrollTo().performTextInput("Llama")
+
+        composeTestRule.onNode(
+            hasText("meta-llama/Llama-3.2-1B-Instruct-GGUF") and hasAnyAncestor(hasTestTag("quick_gguf_fetch_card"))
+        ).performScrollTo().assertExists()
+        composeTestRule.onNode(
+            hasText("Qwen/Qwen2.5-0.5B-Instruct-GGUF") and hasAnyAncestor(hasTestTag("quick_gguf_fetch_card"))
+        ).assertDoesNotExist()
     }
 
     @Test
     fun test13_deviceTotalRamIsQueried() {
         val context = ApplicationProvider.getApplicationContext<Context>()
+        assertTrue(HardwareChecker.getTotalRamMb(context) > 0)
+
         val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
-        val memoryInfo = android.app.ActivityManager.MemoryInfo()
-        activityManager.getMemoryInfo(memoryInfo)
-        
-        // Verification: ensure the system queries memory and gets a non-zero value
-        assertTrue(memoryInfo.totalMem > 0)
+        val shadowActivityManager = Shadows.shadowOf(activityManager)
+        val memoryInfo = android.app.ActivityManager.MemoryInfo().apply {
+            totalMem = 6L * 1024 * 1024 * 1024
+        }
+        shadowActivityManager.setMemoryInfo(memoryInfo)
+
+        assertEquals(6144, HardwareChecker.getTotalRamMb(context))
     }
 
     @Test
@@ -270,41 +290,43 @@ class Tier1FeatureTests {
         val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
         val shadowActivityManager = Shadows.shadowOf(activityManager)
         
-        // Mock 4GB RAM to check if low-end models are recommended
+        // Mock 4GB RAM to check if only ultra-compact low-end models are recommended
         val memoryInfo = android.app.ActivityManager.MemoryInfo().apply {
             totalMem = 4L * 1024 * 1024 * 1024 // 4GB
         }
         shadowActivityManager.setMemoryInfo(memoryInfo)
         
-        composeTestRule.setContent {
-            UsageContent(settings = AppSettings())
-        }
-        
-        // Fails on unenhanced codebase: recommendation badges do not exist yet
+        setScrollableUsageContent()
+
         composeTestRule.onAllNodesWithText("Recommended").assertCountEquals(1)
     }
 
     @Test
     fun test15_completeDownloadAddsToPresets() {
-        var updatedSettings: AppSettings? = null
-        
-        // Since we want to check the settings state updates, we render the entire screen or test the preset update callback.
-        // We will mock the onUpdateSettings inside UsageContent/SettingsScreen.
-        // As SettingsScreen does not support model download presets update callback in unenhanced state, this test will fail.
-        composeTestRule.setContent {
-            UsageContent(settings = AppSettings())
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val modelsDir = File(context.filesDir, "models").apply { mkdirs() }
+        val cachedGguf = File(modelsDir, "Llama-3.2-1B-Instruct-GGUF-Q4_K_M.gguf").apply {
+            writeBytes(byteArrayOf(0x47, 0x47, 0x55, 0x46))
         }
-        
-        composeTestRule.onNodeWithText("e.g. Qwen/Qwen2.5-0.5B-Instruct-GGUF").performTextInput("meta-llama/Llama-3.2-1B-Instruct-GGUF")
-        composeTestRule.onNodeWithText("Download Model").performClick()
-        
-        composeTestRule.waitForIdle()
-        
-        // In enhanced code, completing simulated download triggers onUpdateSettings with the new local preset added.
-        // Since this doesn't happen on unenhanced codebase, assert fails.
-        assertNotNull(updatedSettings)
-        val addedPreset = updatedSettings!!.savedPresets.firstOrNull { it.name.contains("Llama-3.2-1B") }
-        assertNotNull("Preset should be added to settings", addedPreset)
+        try {
+            var updatedSettings: AppSettings? = null
+            setScrollableUsageContent(
+                settings = AppSettings(),
+                onUpdateSettings = { updatedSettings = it }
+            )
+
+            composeTestRule.onNodeWithText("e.g. Qwen/Qwen2.5-0.5B-Instruct-GGUF").performScrollTo()
+                .performTextInput("meta-llama/Llama-3.2-1B-Instruct-GGUF")
+            composeTestRule.onNodeWithText("Download Model", substring = true).performScrollTo().performClick()
+
+            composeTestRule.waitForIdle()
+
+            assertNotNull(updatedSettings)
+            val addedPreset = updatedSettings!!.savedPresets.firstOrNull { it.name.contains("Llama-3.2-1B") }
+            assertNotNull("Preset should be added to settings", addedPreset)
+        } finally {
+            cachedGguf.delete()
+        }
     }
 
     // -------------------------------------------------------------
@@ -315,8 +337,6 @@ class Tier1FeatureTests {
     fun test16_settingsThemeTogglesCorrectly() {
         var updatedSettings: AppSettings? = null
         val settings = AppSettings(theme = AppTheme.LIGHT)
-        
-        // Setup state wrapper mock
         val mcpServerManager = McpServerManager(ApplicationProvider.getApplicationContext())
         
         composeTestRule.setContent {
@@ -330,25 +350,30 @@ class Tier1FeatureTests {
             )
         }
         
-        // Toggle Dark Theme Switch
-        composeTestRule.onNodeWithText("DARK THEME").performClick()
+        composeTestRule.onNodeWithText("GENERAL").performClick()
+        composeTestRule.onNodeWithText("DARK THEME").performScrollTo().performClick()
         
-        // Assert that the theme toggles to AppTheme.DARK
         assertNotNull(updatedSettings)
         assertEquals(AppTheme.DARK, updatedSettings!!.theme)
     }
 
     @Test
     fun test17_themeUses333333ForDarkBackgroundAndSurface() {
-        // Read theme config or color references to verify if DarkBackground and DarkSurfaceAlt are updated to Color(0xFF333333)
-        // In the unenhanced codebase, DarkBackground is Color(0xFF121212) and DarkSurfaceAlt is Color(0xFF2A2B32)
-        // Checking via reflection/direct verification of the Color constants in SedniumColors
-        val darkBgColor = SedniumColors.DarkBackground
-        val darkSurfaceColor = SedniumColors.DarkSurfaceAlt
-        
-        // Fails on unenhanced codebase because color values are not yet updated to 0xFF333333
-        assertEquals(Color(0xFF333333), darkBgColor)
-        assertEquals(Color(0xFF333333), darkSurfaceColor)
+        // Verify SedniumColors and SedniumTheme dark palette match the Oorty dark tokens (#0F0F10 / #18181B / #222226)
+        assertEquals(Color(0xFF0F0F10), SedniumColors.DarkBackground)
+        assertEquals(Color(0xFF18181B), SedniumColors.DarkSurface)
+        assertEquals(Color(0xFF222226), SedniumColors.DarkSurfaceAlt)
+
+        var resolvedBg: Color? = null
+        var resolvedSurface: Color? = null
+        composeTestRule.setContent {
+            SedniumTheme(darkTheme = true) {
+                resolvedBg = MaterialTheme.colorScheme.background
+                resolvedSurface = MaterialTheme.colorScheme.surface
+            }
+        }
+        assertEquals(Color(0xFF0F0F10), resolvedBg)
+        assertEquals(Color(0xFF18181B), resolvedSurface)
     }
 
     @Test
@@ -544,8 +569,8 @@ class Tier1FeatureTests {
             )
         }
         
-        // Fails on unenhanced codebase because preset lists are not rendered in the Settings screen
-        composeTestRule.onNodeWithText("My Custom Preset").assertExists()
+        composeTestRule.onNodeWithText("GENERAL").performClick()
+        composeTestRule.onNodeWithText("My Custom Preset").performScrollTo().assertExists()
     }
 
     @Test
@@ -573,8 +598,8 @@ class Tier1FeatureTests {
             )
         }
         
-        // Fails on unenhanced codebase because delete preset action does not exist
-        composeTestRule.onNodeWithContentDescription("Delete Delete Me Preset").performClick()
+        composeTestRule.onNodeWithText("GENERAL").performClick()
+        composeTestRule.onNodeWithContentDescription("Delete Delete Me Preset").performScrollTo().performClick()
         
         assertNotNull(updatedSettings)
         assertTrue(updatedSettings!!.savedPresets.none { it.id == "preset-123" })
@@ -605,9 +630,9 @@ class Tier1FeatureTests {
             )
         }
         
-        // Fails on unenhanced codebase because edit preset button and inline dialog do not exist
-        composeTestRule.onNodeWithContentDescription("Edit Edit Me Preset").performClick()
-        composeTestRule.onNodeWithText("Edit Me Preset").performTextReplacement("New Preset Name")
+        composeTestRule.onNodeWithText("GENERAL").performClick()
+        composeTestRule.onNodeWithContentDescription("Edit Edit Me Preset").performScrollTo().performClick()
+        composeTestRule.onNode(hasText("Edit Me Preset") and hasSetTextAction()).performTextReplacement("New Preset Name")
         composeTestRule.onNodeWithText("SAVE CHANGES").performClick()
         
         assertNotNull(updatedSettings)
@@ -628,17 +653,21 @@ class Tier1FeatureTests {
         )
         
         composeTestRule.setContent {
-            ChatListScreen(
-                chats = listOf(chat),
-                currentChatId = "session-123",
-                onSelectChat = {},
-                onNewChat = {},
-                onClose = {},
-                onDeleteChat = {},
-                onDeleteMultiple = {},
-                onRenameChat = { _, _ -> },
-                onTogglePin = {}
-            )
+            Box(
+                modifier = Modifier.requiredSize(411.dp, 915.dp)
+            ) {
+                ChatListScreen(
+                    chats = listOf(chat),
+                    currentChatId = "session-123",
+                    onSelectChat = {},
+                    onNewChat = {},
+                    onClose = {},
+                    onDeleteChat = {},
+                    onDeleteMultiple = {},
+                    onRenameChat = { _, _ -> },
+                    onTogglePin = {}
+                )
+            }
         }
         
         // Trigger rename chat to open the rename dialog which uses shape = RoundedCornerShape(12.dp)
@@ -660,17 +689,21 @@ class Tier1FeatureTests {
         )
         
         composeTestRule.setContent {
-            ChatListScreen(
-                chats = listOf(chat),
-                currentChatId = "session-123",
-                onSelectChat = {},
-                onNewChat = {},
-                onClose = {},
-                onDeleteChat = {},
-                onDeleteMultiple = {},
-                onRenameChat = { _, _ -> },
-                onTogglePin = {}
-            )
+            Box(
+                modifier = Modifier.requiredSize(411.dp, 915.dp)
+            ) {
+                ChatListScreen(
+                    chats = listOf(chat),
+                    currentChatId = "session-123",
+                    onSelectChat = {},
+                    onNewChat = {},
+                    onClose = {},
+                    onDeleteChat = {},
+                    onDeleteMultiple = {},
+                    onRenameChat = { _, _ -> },
+                    onTogglePin = {}
+                )
+            }
         }
         
         // Trigger delete chat to open the delete confirmation dialog which uses containerColor = MaterialTheme.colorScheme.surface

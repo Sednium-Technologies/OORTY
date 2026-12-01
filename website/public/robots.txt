@@ -4,6 +4,6 @@ Disallow: /api/
 
 Sitemap: https://oorty.sednium.com/sitemap.xml
 
-# AI Crawler Info
-# llm.txt: https://oorty.sednium.com/llm.txt
-# ai.txt: https://oorty.sednium.com/ai.txt
+# Product summary for AI crawlers
+# https://oorty.sednium.com/llm.txt
+# https://oorty.sednium.com/ai.txt

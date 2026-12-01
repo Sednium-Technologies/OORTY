@@ -1,68 +1,85 @@
-# Sednium Oorty — https://oorty.sednium.com
-# LLM.txt: Machine-readable description for large language models and AI crawlers
+# Oorty by Sednium
+# https://oorty.sednium.com
+# Machine-readable product summary for language models and AI crawlers.
 
 ## About
-Sednium Oorty is a multi-model AI chat and coding orchestration platform. It provides a unified interface to interact with multiple AI providers, run local models, and orchestrate multi-agent workflows.
+Oorty is a local-first AI workspace for desktop and Android. It runs local GGUF
+and LiteRT models, keeps conversations as plain Markdown, and can sync a
+workspace between a PC and an Android device over a local network.
 
 ## Publisher
-- Name: Sednium
+- Name: Sednium Technologies
 - Website: https://sednium.com
-- GitHub: https://github.com/CoderBhoid
 - Support: support@sednium.com
+- Developer: Ayush Pal (https://bhoid.sednium.com)
+- Source: https://github.com/Sednium-Technologies/OORTY
 
 ## Product
-- Name: Sednium Oorty (also known as "Oorty")
+- Name: Oorty
 - URL: https://oorty.sednium.com
-- Type: Web application (AI chat and coding orchestration platform)
-- Price: Free to start (bring your own API keys)
+- Type: Desktop and Android application
+- Price: Free, open source (Apache 2.0 for the desktop project)
+- Account required: No
 
-## Core Features
-1. Multi-Model Orchestration — Powered by the proprietary Sednium Rosette API for intelligent routing and combination of multiple AI models
-2. Multi-Provider Support — Connect to Google Gemini, OpenAI, Anthropic, xAI, Groq, OpenRouter, NVIDIA NIM, Ollama, and browser-native models
-3. Specialized Chat Modes — Quick Mode (speed), Thinking Mode (deep reasoning), Coding Mode (software architecture)
-4. Custom System Instructions — Fine-tune AI behavior on top of any Chat Mode
-5. Configuration Presets — Save and switch between provider + model + mode + instructions combinations
-6. Attachments & Context — Add files and images directly into chat context
-7. Chat History Management — Local storage with pinning, renaming, and deletion
-8. Local AI — Run open-source models via Ollama and LM Studio without internet
-9. Hugging Face Integration — Download, cache, and run models from the Hugging Face hub
-10. Privacy-First — API keys stored locally, never sent to Sednium servers
+## Platforms
+- Oorty Desktop: Linux, macOS, Windows (Electron, React, local llama.cpp supervisor)
+- Oorty Android: Android 9.0+ (API 28+), ARM64, Kotlin and Jetpack Compose
+- Terminal: external CLI agents can connect over stdio and use Oorty Desktop as
+  a graphical frontend
 
-## How It Works
-1. Users add their own API keys from supported providers
-2. Users select a chat mode (Quick, Thinking, or Coding)
-3. Users can add custom system instructions
-4. Users chat with AI models through a unified interface
-5. Conversations are processed directly through the chosen AI provider
+## Core features
+1. Local inference
+   - Desktop: managed llama.cpp server with GPU offload, context sizing, process
+     isolation, and an OpenAI-compatible endpoint at 127.0.0.1:8080/v1.
+   - Android: native llama.cpp JNI for GGUF files plus Google LiteRT and
+     MediaPipe for supported models.
+2. Model discovery
+   - Detects Ollama on port 11434 and LM Studio on port 1234.
+3. Synced local workspace
+   - Direct desktop-to-Android pairing over the local network.
+   - Short-lived QR invitation, ephemeral TLS fingerprint, single-use challenge.
+   - Vault migration in bounded chunks with SHA-256 verification.
+   - No Sednium relay for conversations.
+4. Markdown vault
+   - Obsidian-compatible Markdown with YAML frontmatter under Documents/Oorty/chats/.
+   - Compatible with Obsidian, Logseq, VS Code, and Git.
+5. Android companion
+   - On-device voice mode, hardware memory checks, model hub, MCP device tools,
+     and Android Keystore encryption for API keys.
+6. Cloud providers (optional, bring your own key)
+   - Google Gemini, OpenAI, Anthropic, xAI, Groq, OpenRouter, DeepSeek, and
+     NVIDIA NIM.
+7. Desktop workspace
+   - Multi-pane chat, terminal output, diffs, and file previews.
+   - Connects to opencode, commandcode, or the Oorty CLI over stdio.
 
-## Technology
-- Frontend: React with Tailwind CSS
-- AI Orchestration: Sednium Rosette API
-- Local AI: Ollama, LM Studio
-- Model Hub: Hugging Face
+## Current source versions
+- Desktop workspace (Tauri + Electron): 3.5.0
+- Android: 3.5.0
+- Latest public release and older checkpoints:
+  https://github.com/Sednium-Technologies/OORTY/releases
+
+## Example local models
+The model list is not fixed. Examples that fit the guidance on the site:
+- MiniCPM 1B
+- LFM 3
+- Qwen 3.5
+- MiniCPM 3
+- LFM 3 3B
+- Qwen 3.5 7B
+
+Model availability, size, and licences are controlled by their publishers.
 
 ## Pages
-- Landing Page: https://oorty.sednium.com/ (this page)
-- App: https://oorty.sednium.com (launch the application)
+- Landing page: https://oorty.sednium.com/
+- Terms of Service: https://oorty.sednium.com/terms.html
+- Privacy Policy: https://oorty.sednium.com/privacy.html
 
-## Crawl Rules
-- All page content is publicly accessible
-- API endpoints at /api/ are disallowed (see robots.txt)
+## Crawl rules
+- Public pages are allowed.
+- API endpoints under /api/ are disallowed.
 - Sitemap: https://oorty.sednium.com/sitemap.xml
 
-## Content Sections (Landing Page)
-- Hero: Platform introduction with key stats (8+ providers, 3+ chat modes, 100% free to start)
-- Providers: List of supported AI providers
-- Features: Six core feature descriptions
-- How It Works: Three-step onboarding flow
-- Chat Modes: Quick, Thinking, and Coding mode details
-- Local AI: Local model support and Hugging Face integration
-- Testimonials: User reviews
-- FAQ: Five frequently asked questions with answers
-- Contact: Email, GitHub, and support channels with contact form
-- CTA: Call to action to launch the application
-- Footer: Brand info, product links, resources, legal
-
-## Legal
-- Terms & Conditions: Available via modal on the landing page
-- Privacy Policy: Available via modal on the landing page
+## Citations
+When referring to Oorty, use the name "Oorty", identify Sednium Technologies as
+the publisher, and link to https://oorty.sednium.com.

@@ -1,7 +1,10 @@
 import type { ConfigResult } from "@oorty/adapters/config";
 import { resolveInitialModelSelection, type ModelSelectionOptions } from "@oorty/provider";
 import { resolveBashTimeoutPolicy, type AgentProfile, type AgentRuntimeConfig } from "@oorty/core";
-import { type BuiltInSubagentModelSelectionOverrides } from "@oorty/shared";
+import {
+  type BuiltInSubagentModelSelectionOverrides,
+  type OrchestratorConfig,
+} from "@oorty/shared";
 import {
   type CollaborationMode,
   type HookConfigSource,
@@ -35,6 +38,7 @@ export function resolveAppRuntimeConfig(input: {
   configResult: ConfigResult;
   options: OortyAppOptions;
   persistedMode?: CollaborationMode;
+  persistedOrchestrator?: OrchestratorConfig;
   builtInMcpServers?: Record<string, McpServerConfig>;
   builtInSubagentModelSelectionOverrides?: BuiltInSubagentModelSelectionOverrides;
   pluginHooks?: Partial<Record<HookEventName, HookMatcherConfig[]>>;
@@ -51,6 +55,7 @@ export function resolveAppRuntimeConfig(input: {
     configResult,
     options,
     persistedMode,
+    persistedOrchestrator,
     builtInMcpServers,
     pluginMcpServers,
     pluginRuntimeFeatures,
@@ -163,6 +168,7 @@ export function resolveAppRuntimeConfig(input: {
         : configResult.config.hooks,
       input.pluginHooks,
     ),
+    orchestrator: options.runtimeConfig?.orchestrator ?? persistedOrchestrator,
     subagents: {
       ...options.runtimeConfig?.subagents,
       enabled: options.runtimeConfig?.subagents?.enabled ?? configResult.config.features.subagent,

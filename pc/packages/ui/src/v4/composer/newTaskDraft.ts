@@ -1,5 +1,10 @@
 import type { ModelSelectionView } from "@oorty/services";
-import { readComposerRecent, resolveDraftInitialModelSelection } from "@/lib/composerRecent.js";
+import {
+  isSelectionInView,
+  readComposerRecent,
+  readGlobalLastModelSelection,
+  resolveDraftInitialModelSelection,
+} from "@/lib/composerRecent.js";
 import {
   persistV4ComposerDraft,
   readV4ComposerDraft,
@@ -13,15 +18,30 @@ export function initializeNewTaskDraft(
   workspacePath: string,
   workspaceIdentity: string | undefined,
   view: ModelSelectionView,
+  storage?: Storage | null,
 ): V4ComposerDraft {
-  const recent = readComposerRecent(workspacePath, workspaceIdentity);
+  const recent = readComposerRecent(workspacePath, workspaceIdentity, storage as any);
+  const globalLast = readGlobalLastModelSelection(storage as any);
+  const draftSelection =
+    draft.modelSelection && isSelectionInView(view, draft.modelSelection)
+      ? draft.modelSelection
+      : null;
+  const recentSelection =
+    recent?.modelSelection && isSelectionInView(view, recent.modelSelection)
+      ? recent.modelSelection
+      : null;
+  const globalSelection =
+    globalLast && isSelectionInView(view, globalLast) ? globalLast : null;
+
   return {
     ...draft,
     initializeFromNewTask: undefined,
     mode: recent?.mode === "plan" ? "build" : (recent?.mode ?? "build"),
     planEnabled: false,
     modelSelection:
-      recent?.modelSelection ??
+      draftSelection ??
+      recentSelection ??
+      globalSelection ??
       resolveDraftInitialModelSelection(view, null).selection ??
       undefined,
   };

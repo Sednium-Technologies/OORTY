@@ -28,6 +28,8 @@ interface BrokerContext {
   runtimeScope: "main" | "subagent";
   sessionId: string;
   turnId?: string;
+  agentProfileName?: string;
+  browserBackend?: string;
   trace?: { traceId: string; spanId?: string; parentSpanId?: string };
 }
 
@@ -47,9 +49,25 @@ export function createBrowserBridgeGlobals(input: {
   const assertAvailable = (): ActiveNodeReplCall => {
     const active = assertActive();
     // 共享 node_repl 子进程会同时服务 main/subagent。即使每次调用都是新内核，
-    // Browser 权限也必须按当前调用的可信 metadata 拒绝，不能从 session id 或代码内容猜测。
+    // Browser 权限也必须按当前调用的可信 metadata 校验，不能从 session id 或代码内容猜测。
     if (active.requestMeta.runtime_scope === "subagent") {
-      throw new Error(BROWSER_UNAVAILABLE_IN_SUBAGENT_MESSAGE);
+      const callerProfile = (
+        stringMeta(active.requestMeta, "agent_profile_name") ??
+        stringMeta(active.requestMeta, "agent_type") ??
+        ""
+      ).toLowerCase();
+      const isBrowserTester = callerProfile === "browser-tester";
+      if (!isBrowserTester) {
+        throw new Error(BROWSER_UNAVAILABLE_IN_SUBAGENT_MESSAGE);
+      }
+      const backend = (
+        stringMeta(active.requestMeta, "browser_backend") ?? "headless"
+      ).toLowerCase();
+      if (backend !== "headless" && backend !== "chromium_headless") {
+        throw new Error(
+          "Subagent browser execution is strictly restricted to headless Chromium CDP backend",
+        );
+      }
     }
     return active;
   };
@@ -94,10 +112,15 @@ function requestContext(meta: NodeReplRequestMeta): BrokerContext {
   const sessionId = stringMeta(meta, "session_id");
   if (!sessionId) throw new Error("node_repl browser request is missing session_id metadata");
   const traceId = stringMeta(meta, "trace_id");
+  const agentProfileName =
+    stringMeta(meta, "agent_profile_name") ?? stringMeta(meta, "agent_type");
+  const browserBackend = stringMeta(meta, "browser_backend");
   return {
     runtimeScope: meta.runtime_scope === "subagent" ? "subagent" : "main",
     sessionId,
     ...(stringMeta(meta, "turn_id") ? { turnId: stringMeta(meta, "turn_id") } : {}),
+    ...(agentProfileName ? { agentProfileName } : {}),
+    ...(browserBackend ? { browserBackend } : {}),
     ...(traceId
       ? {
           trace: {

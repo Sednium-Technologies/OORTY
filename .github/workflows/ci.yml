@@ -1,0 +1,130 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  pc-lint-typecheck:
+    name: PC Lint & Typecheck
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: pc
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.14.0"
+          cache: pnpm
+          cache-dependency-path: pc/pnpm-lock.yaml
+
+      - name: Install PC workspace dependencies
+        env:
+          CI: "true"
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint PC workspace
+        run: pnpm lint
+
+      - name: Typecheck PC packages
+        run: pnpm typecheck
+
+      - name: Typecheck Tauri desktop frontend
+        run: pnpm --filter @oorty/desktop-tauri typecheck
+
+  tauri-rust-and-build:
+    name: Tauri Rust Tests & Frontend Build
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux Tauri system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libgtk-3-dev \
+            libssl-dev \
+            pkg-config
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.14.0"
+          cache: pnpm
+          cache-dependency-path: pc/pnpm-lock.yaml
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo workspace
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install PC workspace dependencies
+        env:
+          CI: "true"
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+        run: pnpm --dir pc install --frozen-lockfile
+
+      - name: Build Tauri desktop frontend
+        run: pnpm --dir pc --filter @oorty/desktop-tauri build
+
+      - name: Run Rust workspace tests
+        run: cargo test --workspace
+
+  android-unit-tests:
+    name: Android Unit Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: "21"
+          distribution: temurin
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK platform and CMake
+        run: sdkmanager --install "platforms;android-36" "build-tools;35.0.0" "cmake;3.22.1"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run Android debug unit tests
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest --no-daemon

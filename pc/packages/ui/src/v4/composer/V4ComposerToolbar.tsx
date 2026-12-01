@@ -37,7 +37,11 @@ import type {
   SessionPhase,
   SessionUsageState,
 } from "@oorty/shared/oorty-protocol-v4";
-import { ModelConfigSelect, type ModelSelectGroup } from "@/ModelConfigSelect.js";
+import {
+  ModelConfigSelect,
+  type ModelSelectFooterAction,
+  type ModelSelectGroup,
+} from "@/ModelConfigSelect.js";
 import { Button } from "@/components/ui/button.js";
 import { ChatContextUsage } from "@/chat-input-toolbar/display.js";
 import {
@@ -57,6 +61,8 @@ import {
   shouldShowManageModelsAction,
 } from "@/chat-input-toolbar/modelSelection.js";
 import { resolveV4ModelTriggerDisplay } from "@/v4/composer/modelTriggerDisplay.js";
+import { OrchestratorConfigDialog } from "@/v4/composer/OrchestratorConfigDialog.js";
+import { useWorkspaceOrchestratorConfig } from "@/v4/composer/useWorkspaceOrchestratorConfig.js";
 import {
   setPendingSettingsSectionIntent,
   setPendingSettingsUsageCodingPlanIntent,
@@ -407,6 +413,12 @@ function V4ComposerModelControlsImpl({
     suppressProviderFingerprintAutoRefresh: true,
   });
   const openSettingsTab = useTabStore((state) => state.openSettingsTab);
+  const { config: orchestratorConfig, save: saveOrchestratorConfig } =
+    useWorkspaceOrchestratorConfig({
+      workspacePath,
+      ...(workspaceIdentity ? { workspaceIdentity } : {}),
+    });
+  const [orchestratorDialogOpen, setOrchestratorDialogOpen] = useState(false);
   const modelTriggerRef = useRef<HTMLSpanElement | null>(null);
   const thoughtTriggerRef = useRef<HTMLSpanElement | null>(null);
   // Ctrl+M 热键：递增 openRequestKey 请求 ModelConfigSelect 打开菜单（旧 handleOpenModelMenuShortcut 语义）。
@@ -415,6 +427,16 @@ function V4ComposerModelControlsImpl({
   const handleOpenModelMenuShortcut = useCallback(() => {
     setModelMenuOpenRequestKey((current) => current + 1);
   }, []);
+
+  useEffect(() => {
+    const handleOpen = () => {
+      handleOpenModelMenuShortcut();
+    };
+    window.addEventListener("oorty:open-model-menu", handleOpen);
+    return () => {
+      window.removeEventListener("oorty:open-model-menu", handleOpen);
+    };
+  }, [handleOpenModelMenuShortcut]);
   const handleModelPickerOpenChange = useCallback(
     (open: boolean) => {
       onConfigPickerOpenChange("model", open);
@@ -442,8 +464,34 @@ function V4ComposerModelControlsImpl({
   // 空模型/档位曾被 Session 旧值补回，界面显示与实际不可提交状态矛盾。
   // 初始化已经由 Composer owner 完成；显示层只消费它，不能再次补值。
   const effectiveConfig = useMemo<SessionConfigState | null>(() => {
+    if (orchestratorConfig.enabled && orchestratorConfig.leader) {
+      return {
+        modelSelection: orchestratorConfig.leader,
+        provider: orchestratorConfig.leader.providerId,
+        model: orchestratorConfig.leader.modelId,
+        thought: orchestratorConfig.leader.options?.reasoningLevel ?? "",
+        thoughtLevels: [],
+        followupMode: draftConfig?.followupMode ?? "queue",
+        mode: draftConfig?.mode ?? "build",
+      };
+    }
     return resolveDraftDisplayedConfig(draftConfig ?? {});
-  }, [draftConfig]);
+  }, [draftConfig, orchestratorConfig.enabled, orchestratorConfig.leader]);
+
+  useEffect(() => {
+    if (orchestratorConfig.enabled && orchestratorConfig.leader) {
+      const leader = orchestratorConfig.leader;
+      if (draftConfig?.provider !== leader.providerId || draftConfig?.model !== leader.modelId) {
+        onSelectModel(leader.providerId, leader.modelId, null);
+      }
+    }
+  }, [
+    orchestratorConfig.enabled,
+    orchestratorConfig.leader,
+    draftConfig?.provider,
+    draftConfig?.model,
+    onSelectModel,
+  ]);
 
   const handleOpenStartPlanUpgrade = useCallback(
     (providerId: string) => {
@@ -762,6 +810,17 @@ function V4ComposerModelControlsImpl({
     setPendingSettingsSectionIntent("modelProvider");
     openSettingsTab();
   }, [openSettingsTab]);
+  const orchestratorFooterActions = useMemo<ModelSelectFooterAction[]>(
+    () => [
+      {
+        key: "orchestrator-mode",
+        label: intl.formatMessage({ id: "settings.orchestrator.title" }),
+        selected: orchestratorConfig.enabled,
+        onSelect: () => setOrchestratorDialogOpen(true),
+      },
+    ],
+    [intl, orchestratorConfig.enabled],
+  );
   const showManageModelsAction = shouldShowManageModelsAction(handleOpenModelProviderSettings);
   const manageModelsLabel = intl.formatMessage({
     id: "chat.toolbar.model.manageModels",
@@ -795,6 +854,16 @@ function V4ComposerModelControlsImpl({
   const normalizedModelValue = triggerDisplay.value ?? "";
 
   const modelTriggerDisplay = useMemo(() => {
+    if (orchestratorConfig.enabled && orchestratorConfig.leader) {
+      const leader = orchestratorConfig.leader;
+      const leaderModelName = leader.modelId;
+      const displayLabel = `[Orchestrator] ${leaderModelName}`;
+      return {
+        fullLabel: displayLabel,
+        modelLabel: displayLabel,
+        providerPrefix: leader.providerId ? `${leader.providerId}/` : undefined,
+      };
+    }
     // 非可选值（未选 / synthetic / 不可用）：占位文案或默认「选择模型」。
     const fallbackLabel =
       triggerDisplay.placeholder ?? intl.formatMessage({ id: "chat.toolbar.model.label" });
@@ -815,6 +884,8 @@ function V4ComposerModelControlsImpl({
     modelSelectionView,
     modelSelectGroups,
     normalizedModelValue,
+    orchestratorConfig.enabled,
+    orchestratorConfig.leader,
     triggerDisplay.placeholder,
   ]);
   const handleModelValueChange = useCallback(
@@ -1062,6 +1133,7 @@ function V4ComposerModelControlsImpl({
           open={activeConfigPicker === "model"}
           onOpenChange={handleModelPickerOpenChange}
           openRequestKey={modelMenuOpenRequestKey}
+          footerActions={orchestratorFooterActions}
           labelVisibilityClassName="hidden @sm/composer:inline-flex"
           indicatorClassName="block group-data-[composer-model-icon=true]/toolbar:hidden"
           triggerLabelClassName="block min-w-0 text-left group-data-[composer-model-icon=true]/toolbar:hidden [&>span]:max-w-full [&>span>span]:block [&>span>span]:truncate"
@@ -1071,6 +1143,14 @@ function V4ComposerModelControlsImpl({
           providerSubmenuClassName={providerSubmenuClassName}
         />
       ) : null}
+      <OrchestratorConfigDialog
+        open={orchestratorDialogOpen}
+        onOpenChange={setOrchestratorDialogOpen}
+        config={orchestratorConfig}
+        groups={modelSelectGroups}
+        disabled={modelSelectionState.status !== "ready"}
+        onChange={saveOrchestratorConfig}
+      />
       {thoughtOption ? (
         <ThoughtLevelCycleControl
           composerCollapsePriority={3}

@@ -12,6 +12,7 @@ import {
   type ProjectId,
 } from "@oorty/contracts";
 import type { ModelSelection } from "@oorty/provider";
+import type { OrchestratorConfig } from "@oorty/shared";
 import { StartupTimer } from "../startup-logging.js";
 
 export function isClosableSessionStore(
@@ -28,12 +29,24 @@ export function asInputHistoryStore(store: SessionStorePort): InputHistoryStoreP
     : undefined;
 }
 
-export function asLocalSettingStore(store: SessionStorePort): LocalSettingStorePort | undefined {
+export function asLocalSettingStore(
+  store: SessionStorePort | undefined,
+): LocalSettingStorePort | undefined {
+  if (!store) return undefined;
   const candidate = store as Partial<LocalSettingStorePort>;
   return typeof candidate.getProjectPermissionMode === "function" &&
     typeof candidate.saveProjectPermissionMode === "function"
     ? (store as SessionStorePort & LocalSettingStorePort)
     : undefined;
+}
+
+export function readProjectOrchestratorConfig(
+  store: LocalSettingStorePort | undefined,
+  projectID: ProjectId,
+): OrchestratorConfig | undefined {
+  if (!store || typeof store.getProjectOrchestratorConfig !== "function") return undefined;
+  const config = store.getProjectOrchestratorConfig(projectID);
+  return isPromiseLike(config) ? undefined : (config ?? undefined);
 }
 
 export function readProjectPermissionMode(

@@ -1,0 +1,39 @@
+{
+  "name": "@oorty/desktop-tauri",
+  "version": "3.5.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "tauri": "tauri",
+    "tauri:build": "tauri build",
+    "tauri:build:appimage": "tauri build --bundles appimage",
+    "tauri:build:deb": "tauri build --bundles deb",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@oorty/client": "workspace:*",
+    "@oorty/rpc": "workspace:*",
+    "@oorty/services": "workspace:*",
+    "@oorty/shared": "workspace:*",
+    "@oorty/ui": "workspace:*",
+    "@tauri-apps/api": "^2.2.0",
+    "@tauri-apps/plugin-clipboard-manager": "^2.2.0",
+    "@tauri-apps/plugin-dialog": "^2.2.0",
+    "@tauri-apps/plugin-notification": "^2.2.0",
+    "@tauri-apps/plugin-shell": "^2.2.0",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.2.2",
+    "@tauri-apps/cli": "^2.2.0",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.1",
+    "tailwindcss": "^4.2.2",
+    "typescript": "^6.0.2",
+    "vite": "^8.0.2"
+  }
+}

@@ -110,10 +110,10 @@ fun ChatListRow(
                 )
             }
             IconButton(onClick = onRename) {
-                Icon(Icons.Filled.Edit, contentDescription = "Rename", tint = if (isDark) SedniumColors.Gray400 else OrangeAlpha.a60)
+                Icon(Icons.Filled.Edit, contentDescription = "Rename Chat", tint = if (isDark) SedniumColors.Gray400 else OrangeAlpha.a60)
             }
             IconButton(onClick = onDelete) {
-                Icon(Icons.Filled.Delete, contentDescription = "Delete", tint = SedniumColors.Red500.copy(alpha = 0.8f))
+                Icon(Icons.Filled.Delete, contentDescription = "Delete Chat", tint = SedniumColors.Red500.copy(alpha = 0.8f))
             }
         }
     }

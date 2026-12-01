@@ -44,7 +44,7 @@ export const BUILTIN_OORTY_SLASH_COMMAND_HELP_ENTRIES: readonly BuiltinOortySlas
       details: [
         "Runs a normal agent turn that inspects the current workspace and creates or updates AGENTS.md.",
         "Existing AGENTS.md files should be edited rather than overwritten.",
-        "This command targets the workspace root, not the user default ~/.zcode/AGENTS.md.",
+        "This command targets the workspace root, not the user default ~/.oorty/AGENTS.md.",
       ],
       name: "init",
       summary: "Create or update workspace AGENTS.md instructions.",
@@ -186,6 +186,26 @@ export const BUILTIN_OORTY_SLASH_COMMAND_HELP_ENTRIES: readonly BuiltinOortySlas
       name: "goal",
       summary: "Show or set the current session goal.",
       usage: "/goal [pause|resume|clear|replace <objective>|<objective>]",
+    },
+    {
+      details: [
+        "Runs a plan-only adversarial analysis using three independent Explore derivations and a red-team audit.",
+        "Never edits files or implements before explicit approval.",
+      ],
+      name: "zen-mode",
+      summary: "Produce an independent, adversarial plan before implementation.",
+      usage: "/zen-mode <task>",
+    },
+    {
+      details: [
+        "Splits a broad task across named workers and a verifier, using Agent and SendMessage.",
+        "The coordinator keeps a shared board in the transcript and reports each worker's final state.",
+        "Workers start with self-contained briefs; investigate with Explore workers before editing.",
+        "A swarm uses more model calls than a normal turn. Prefer it for parallelizable work.",
+      ],
+      name: "swarm",
+      summary: "Coordinate a team of named workers on a broad task.",
+      usage: "/swarm <task>",
     },
     {
       details: [

@@ -27,6 +27,10 @@ export interface OortySessionWorkspaceTarget {
 
 export type OortySessionReadWorkspacePresentationParams = OortySessionWorkspaceTarget;
 
+export interface OortySessionSetWorkspaceOrchestratorConfigParams extends OortySessionWorkspaceTarget {
+  config: import("@oorty/shared").OrchestratorConfig;
+}
+
 export interface OortyTaskTarget extends OortySessionWorkspaceTarget {
   sessionId: string;
 }
@@ -140,6 +144,9 @@ export interface IOortySessionService {
   readWorkspacePresentation(
     params: OortySessionReadWorkspacePresentationParams,
   ): Promise<OortyWorkspacePresentation>;
+  setWorkspaceOrchestratorConfig(
+    params: OortySessionSetWorkspaceOrchestratorConfigParams,
+  ): Promise<import("@oorty/shared").OortyWorkspaceSetOrchestratorConfigResult>;
   createSession(params: OortySessionCreateParams): Promise<OortySessionStateSnapshot>;
   resumeSession(params: OortySessionResumeParams): Promise<OortySessionStateSnapshot>;
   listSessions(params: OortySessionListParams): Promise<OortySessionInfo[]>;

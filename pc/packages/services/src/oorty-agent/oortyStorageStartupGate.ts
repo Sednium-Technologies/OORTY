@@ -6,7 +6,7 @@ import {
   type DatabaseStartupErrorCode,
 } from "@oorty/shared";
 
-const FIRST_STATUS_TIMEOUT_MS = 30_000;
+const FIRST_STATUS_TIMEOUT_MS = Number(process.env.OORTY_STARTUP_TIMEOUT_MS) || 120_000;
 
 /** 一个 protocol client 对应一个进程代次，状态只来自该连接的合法控制帧。 */
 export class OortyStorageStartupGate {

@@ -8,6 +8,10 @@ export type {
   WorkspaceFileEntry,
   SystemInfo,
   AppSettings,
+  SystemOneConfig,
+  SystemOneFastModelSelection,
+  PocketServerConfig,
+  Harness2Settings,
   ElectronReleaseChannel,
   IntegratedTerminalShellDialect,
   IntegratedTerminalShellOption,
@@ -79,6 +83,7 @@ export * from "./rendererActionTrace.js";
 export * from "./validation.js";
 export * from "./api.js";
 export * from "./oorty-protocol/index.js";
+export * from "./oorty-protocol-v4/orchestrator-config.js";
 export * from "./account-provider-state.js";
 // re-home：旧协议承重面的幸存文件（消费者继续走 barrel，零感知）
 export * from "./oorty-protocol-legacy-types.js";
@@ -220,15 +225,38 @@ export type {
   TaskNotificationPayload,
   OortyAntigravityModel,
   OortyAntigravityStatus,
+  CliAgentInfo,
+  CliAgentModelDefinition,
   OortyGGUFLaunchOptions,
   OortyGGUFStatus,
+  OortyHardwareProfile,
+  OortyModelCapabilities,
   OortyLANSyncStatus,
+  OortyLANSyncRelayStatus,
+  RemoteGatewayConfig,
+  RemoteGatewayStatus,
+  TunnelTransportMode,
+  QuickTunnelProvider,
+  TunnelStartRequest,
+  TunnelStatus,
   OortyNativePlatform,
+  ReleaseUpdateChannel,
+  ReleaseUpdateConfig,
+  RuntimeBinaryStatus,
+  RuntimeEngineKind,
+  RuntimeInstallReceipt,
   UpdateCheckResultPayload,
   UpdateStatePayload,
   WSLDistro,
   OortyStdioTapDevState,
+  DesktopZoomState,
+  WindowControlsOverlayMetrics,
 } from "./platform.js";
+export * from "./brand.js";
+export * from "./aif.js";
+export * from "./nyx.js";
+export * from "./rosette.js";
+export * from "./harness2.js";
 export type {
   CuaAccessibilitySettingsResult,
   CuaPermissionKind,
@@ -254,6 +282,7 @@ export * from "./custom-model-value.js";
 export * from "./model-selection-types.js";
 export * from "./model-selection-key.js";
 export * from "./model-selection.js";
+export * from "./model-capabilities.js";
 export * from "./legacy-model-provider-identity.js";
 export * from "./official-glm-model-id.js";
 export * from "./skills-types.js";
@@ -313,3 +342,6 @@ export * from "./clientConfig.js";
 export * from "./pluginStoreOrdering.js";
 export * from "./session-debug.js";
 export { redactFeedbackText } from "./feedbackPrivacy.js";
+export * from "./ort.js";
+export * from "./systemOnePrompt.js";
+export * from "./systemOneClassifier.js";

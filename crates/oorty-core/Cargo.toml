@@ -1,0 +1,19 @@
+[package]
+name = "oorty-core"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+tokio.workspace = true
+dirs = "6.0"
+sha2 = "0.10"
+hex = "0.4"

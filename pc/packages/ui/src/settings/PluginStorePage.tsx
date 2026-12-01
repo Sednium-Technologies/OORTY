@@ -557,6 +557,9 @@ export function PluginStorePage({
           segment={segment}
           onSegmentChange={setSegment}
           onOpenManage={onManageInstalled}
+          onRefreshCatalog={(marketplaceId) => {
+            void updateMarketplace(marketplaceId, pluginManagementService);
+          }}
         />
       )}
 

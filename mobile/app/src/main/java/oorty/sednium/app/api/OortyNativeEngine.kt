@@ -132,6 +132,65 @@ object OortyNativeEngine {
         }
     }
 
+    /**
+     * Opens a persistent POSIX PTY child shell (`/system/bin/sh`) at [cwd].
+     * Returns a positive handle on success, or -1 if unavailable/failed.
+     */
+    fun openPty(cwd: String, cols: Int = 80, rows: Int = 24, envVars: Array<String>? = null): Int {
+        if (!nativeLibraryLoaded) return -1
+        return try {
+            nativeOpenPty(cwd, cols, rows, envVars)
+        } catch (t: Throwable) {
+            Log.w(TAG, "Failed to open PTY: ${t.message}")
+            -1
+        }
+    }
+
+    fun readPty(handle: Int, timeoutMs: Int = 50): ByteArray? {
+        if (!nativeLibraryLoaded || handle <= 0) return null
+        return try {
+            nativeReadPty(handle, timeoutMs)
+        } catch (t: Throwable) {
+            null
+        }
+    }
+
+    fun writePty(handle: Int, data: ByteArray): Int {
+        if (!nativeLibraryLoaded || handle <= 0) return -1
+        return try {
+            nativeWritePty(handle, data)
+        } catch (t: Throwable) {
+            -1
+        }
+    }
+
+    fun resizePty(handle: Int, cols: Int, rows: Int): Boolean {
+        if (!nativeLibraryLoaded || handle <= 0) return false
+        return try {
+            nativeResizePty(handle, cols, rows)
+        } catch (t: Throwable) {
+            false
+        }
+    }
+
+    fun signalPty(handle: Int, signal: Int): Boolean {
+        if (!nativeLibraryLoaded || handle <= 0) return false
+        return try {
+            nativeSignalPty(handle, signal)
+        } catch (t: Throwable) {
+            false
+        }
+    }
+
+    fun closePty(handle: Int): Int {
+        if (!nativeLibraryLoaded || handle <= 0) return -1
+        return try {
+            nativeClosePty(handle)
+        } catch (t: Throwable) {
+            -1
+        }
+    }
+
     @JvmStatic
     private external fun nativeBindThreadToBigCores(threadIdx: Int): Boolean
 
@@ -152,4 +211,22 @@ object OortyNativeEngine {
 
     @JvmStatic
     private external fun nativeGetHardwareOptimizationSummary(): String
+
+    @JvmStatic
+    private external fun nativeOpenPty(cwd: String, cols: Int, rows: Int, envVars: Array<String>?): Int
+
+    @JvmStatic
+    private external fun nativeReadPty(handle: Int, timeoutMs: Int): ByteArray?
+
+    @JvmStatic
+    private external fun nativeWritePty(handle: Int, data: ByteArray): Int
+
+    @JvmStatic
+    private external fun nativeResizePty(handle: Int, cols: Int, rows: Int): Boolean
+
+    @JvmStatic
+    private external fun nativeSignalPty(handle: Int, signal: Int): Boolean
+
+    @JvmStatic
+    private external fun nativeClosePty(handle: Int): Int
 }

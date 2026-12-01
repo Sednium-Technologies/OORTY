@@ -239,6 +239,7 @@ export class AiSdkModelExecution {
       optionValues,
       rawRequestBodyCapture,
       snapshot.supportsJsonSchemaOutput,
+      snapshot.modelId.toString(),
     );
     return {
       baseURL: providerConfig.baseURL,
@@ -259,6 +260,7 @@ export class AiSdkModelExecution {
     optionValues: ModelOptionValues | undefined,
     rawRequestBodyCapture: RawRequestBodyCapture,
     supportsJsonSchemaOutput: boolean,
+    modelId?: string,
   ): LanguageModelFactory {
     const apiKey = this.resolveApiKey(providerConfig);
     const headers = providerConfig.headers;
@@ -271,9 +273,12 @@ export class AiSdkModelExecution {
     const optionFetch =
       optionMaps && optionValues
         ? createModelOptionMapFetch({
+            baseURL: providerConfig.baseURL,
             capture: rawRequestBodyCapture,
             fetch,
             maps: optionMaps,
+            modelId,
+            providerId,
             values: optionValues,
           })
         : fetch;

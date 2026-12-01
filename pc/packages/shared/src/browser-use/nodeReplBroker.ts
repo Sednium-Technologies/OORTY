@@ -12,6 +12,8 @@ const requestBase = z.object({
   token: z.string().min(32),
   sessionId: z.string().trim().min(1),
   turnId: z.string().trim().min(1).optional(),
+  agentProfileName: z.string().trim().optional(),
+  browserBackend: z.string().trim().optional(),
   trace: z
     .object({
       traceId: z.string().trim().min(1),

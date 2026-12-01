@@ -49,12 +49,14 @@ export function MemorySettingsSection({
   onMemoryEnabledChange,
   projectMemoryViewerAvailable,
   workspaceDisplayNames = [],
+  workspacePaths = [],
 }: {
   memoryEnabled: boolean;
   memoryService: MemoryCatalogService;
   onMemoryEnabledChange: (enabled: boolean) => Promise<void>;
   projectMemoryViewerAvailable: boolean;
   workspaceDisplayNames?: readonly string[];
+  workspacePaths?: readonly string[];
 }) {
   const { intl } = useOortyIntl();
   const catalogRequestIdRef = useRef(0);
@@ -69,7 +71,7 @@ export function MemorySettingsSection({
     setCatalogState("loading");
     setCatalogError(null);
     try {
-      const result = await memoryService.listProjectMemories();
+      const result = await memoryService.listProjectMemories({ workspacePaths });
       if (catalogRequestIdRef.current !== requestId) {
         return null;
       }
@@ -86,7 +88,7 @@ export function MemorySettingsSection({
       setCatalogState("error");
       return null;
     }
-  }, [memoryService]);
+  }, [memoryService, workspacePaths]);
 
   useEffect(() => {
     if (memoryEnabled && projectMemoryViewerAvailable) {

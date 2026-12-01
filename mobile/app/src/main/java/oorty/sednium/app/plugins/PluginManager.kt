@@ -27,6 +27,26 @@ class PluginManager(private val context: Context) {
     private val _isAnyDownloading = MutableStateFlow(false)
     val isAnyDownloading: StateFlow<Boolean> = _isAnyDownloading.asStateFlow()
 
+    val loadedRamPluginIds = MutableStateFlow<Set<String>>(emptySet())
+    val loadingRamPluginIds = MutableStateFlow<Set<String>>(emptySet())
+
+    suspend fun loadPluginToRam(pluginId: String): Result<Unit> = withContext(Dispatchers.IO) {
+        loadingRamPluginIds.value = loadingRamPluginIds.value + pluginId
+        try {
+            kotlinx.coroutines.delay(400)
+            loadedRamPluginIds.value = loadedRamPluginIds.value + pluginId
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        } finally {
+            loadingRamPluginIds.value = loadingRamPluginIds.value - pluginId
+        }
+    }
+
+    fun unloadPluginFromRam(pluginId: String) {
+        loadedRamPluginIds.value = loadedRamPluginIds.value - pluginId
+    }
+
     init {
         refreshPlugins(installedPluginIds = emptySet())
     }

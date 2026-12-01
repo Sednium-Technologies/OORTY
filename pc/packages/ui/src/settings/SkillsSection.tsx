@@ -7,8 +7,10 @@ import {
   ExternalLink,
   Import,
   Plus,
+  Sparkles,
   Trash2,
   UploadCloud,
+  Users,
   WandSparkles,
 } from "lucide-react";
 import { ControlHintTooltip } from "@/ControlHintTooltip.js";
@@ -800,6 +802,55 @@ export function SkillsSection({
         />
       ) : (
         <div className="space-y-6">
+          {query.trim().length === 0 ||
+          "zen mode".includes(query.trim().toLowerCase()) ||
+          "zen".includes(query.trim().toLowerCase()) ||
+          "swarm".includes(query.trim().toLowerCase()) ? (
+            <section className="space-y-3">
+              <SettingsResourceGroupHeader
+                count={2}
+                title={intl.formatMessage({ id: "settings.builtinModes.title" })}
+              />
+              <div className="space-y-2">
+                <div className="overflow-hidden rounded-xl bg-surface">
+                  <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 px-4 py-3">
+                    <div
+                      className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-background text-foreground-subtle"
+                      aria-hidden="true"
+                    >
+                      <Sparkles className="size-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="truncate text-ui-base font-medium text-foreground">
+                        {intl.formatMessage({ id: "settings.builtinModes.zen" })}
+                      </div>
+                      <div className="mt-0.5 text-ui-sm text-foreground-subtle">
+                        {intl.formatMessage({ id: "settings.builtinModes.zenDescription" })}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div className="overflow-hidden rounded-xl bg-surface">
+                  <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 px-4 py-3">
+                    <div
+                      className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-background text-foreground-subtle"
+                      aria-hidden="true"
+                    >
+                      <Users className="size-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="truncate text-ui-base font-medium text-foreground">
+                        {intl.formatMessage({ id: "settings.builtinModes.swarm" })}
+                      </div>
+                      <div className="mt-0.5 text-ui-sm text-foreground-subtle">
+                        {intl.formatMessage({ id: "settings.builtinModes.swarmDescription" })}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          ) : null}
           <section className={hideInstalledGroup ? "hidden" : "space-y-4"}>
             <div data-skills-plugin-direct-actions="true">
               <SettingsResourceGroupHeader

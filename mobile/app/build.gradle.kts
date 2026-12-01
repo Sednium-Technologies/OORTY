@@ -32,8 +32,8 @@ android {
         applicationId = "oorty.sednium.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 314
-        versionName = "3.14"
+        versionCode = 350
+        versionName = "3.5.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             abiFilters.clear()
@@ -55,6 +55,35 @@ android {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
             version = "3.22.1"
+        }
+    }
+    signingConfigs {
+        create("release") {
+            val keystoreFile = file("oorty-release.jks")
+            if (keystoreFile.exists()) {
+                storeFile = keystoreFile
+                storePassword = "oorty-sednium-release-2026"
+                keyAlias = "oorty-release-key"
+                keyPassword = "oorty-sednium-release-2026"
+            } else {
+                initWith(signingConfigs.getByName("debug"))
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            signingConfig = signingConfigs.getByName("release")
+        }
+        debug {
+            isMinifyEnabled = false
+            isDebuggable = true
         }
     }
 
@@ -134,6 +163,7 @@ dependencies {
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.17.0")
     implementation("com.google.mediapipe:tasks-genai:0.10.35")
     implementation("io.github.ljcamargo:llamacpp-kotlin:0.4.0")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.19.2")
     implementation("com.composables:icons-lucide:1.0.0")
 
     // --- Local JVM Unit & Robolectric/Compose UI Tests ---

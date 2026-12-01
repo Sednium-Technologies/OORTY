@@ -167,9 +167,20 @@ function authorizeRequest(request: NodeReplBrowserBrokerRequest, input: { token:
   }
   // 共享 MCP 子进程不能再绑定某一个 session，但 top-level MCP metadata 也不能
   // 直接取得 Browser 权限。私有 socket token 先证明请求来自宿主启动的 node_repl；sessionId
-  // 随后由 BrowserControlPort 的 requireSession 做权威校验，subagent 在到达端口前直接拒绝。
+  // 随后由 BrowserControlPort 的 requireSession 做权威校验。
+  // subagent 仅当 caller 明确是 browser-tester 角色且 backend 为 headless chromium 时允许。
   if (request.runtimeScope === "subagent") {
-    throw new Error("Browser is not available in subagent");
+    const callerProfile = request.agentProfileName?.toLowerCase();
+    const isBrowserTester = callerProfile === "browser-tester";
+    if (!isBrowserTester) {
+      throw new Error("Browser is not available in subagent");
+    }
+    const backend = (request.browserBackend ?? "headless").toLowerCase();
+    if (backend !== "headless" && backend !== "chromium_headless") {
+      throw new Error(
+        "Subagent browser execution is restricted to managed headless Chromium CDP backend",
+      );
+    }
   }
 }
 
@@ -186,7 +197,14 @@ async function executeRequest(
       traceContext,
       signal,
     });
-    return { id: request.id, ok: true, browsers };
+    // 子 agent 严格隔离：仅暴露 headless chromium 后端，隐藏 desktop IAB、插件和外部 computer use
+    const availableBrowsers =
+      request.runtimeScope === "subagent"
+        ? (browsers ?? []).filter(
+            (b) => b.type === "cdp" || b.id.toLowerCase().includes("headless"),
+          )
+        : browsers;
+    return { id: request.id, ok: true, browsers: availableBrowsers };
   }
   const result = await port.execute({
     browserId: request.browserId,

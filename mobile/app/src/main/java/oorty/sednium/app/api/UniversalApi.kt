@@ -296,6 +296,16 @@ fun adaptUrlForAndroid(url: String): String {
     return clean
 }
 
+object RosetteStateStore {
+    private val states = java.util.concurrent.ConcurrentHashMap<String, RockyGatewayState>()
+
+    fun get(key: String): RockyGatewayState = states[key] ?: RockyGatewayState()
+
+    fun put(key: String, state: RockyGatewayState) {
+        states[key] = state
+    }
+}
+
 suspend fun generateContentStream(
     apiKey: String,
     modelName: String,
@@ -322,6 +332,7 @@ suspend fun generateContentStream(
     // conversation stays multi-turn instead of losing the image after the
     // first reply.
     attachments: List<oorty.sednium.app.model.Attachment> = emptyList(),
+    rosetteScopedKey: String = "",
     onChunkReceived: (String, String?) -> Unit // (deltaText, deltaThought)
 ) = withContext(Dispatchers.IO) {
     val cleanApiKey = apiKey.trim()
@@ -334,48 +345,53 @@ suspend fun generateContentStream(
         return@withContext
     }
     if (provider == oorty.sednium.app.model.ModelProvider.ROSETTE) {
-        val endpoint = when (modelName) {
-            "rosette-entities" -> "entities"
-            "rosette-sentiment" -> "sentiment"
-            "rosette-morphology" -> "morphology"
-            "rosette-language" -> "language"
-            else -> "orchestrator"
-        }
-
-        if (endpoint == "orchestrator") {
-            // Simulated Rosette Multi-Agent Orchestrator
-            onChunkReceived("[Orchestrator Agent] Routing request: \"$prompt\" to specialized agents...\n\n", null)
-            kotlinx.coroutines.delay(800)
-            onChunkReceived("[Rosette Text Analytics Agent] Running entity extraction and language checks...\nDetected Language: English (Confidence: 0.99)\n\n", null)
-            kotlinx.coroutines.delay(1000)
-            onChunkReceived("[Oorty Multi-Agent Framework] Formulating response:\n\n", null)
-            
-            // If the user has another provider key, we could call that, otherwise generate a helpful mock
-            val mockResponse = "Hello! I am Oorty, running via the Rosette multi-agent orchestrator. I've routed your prompt to specialized agents and successfully parsed the context. Let me know how I can help you today!"
-            onChunkReceived(mockResponse, null)
-            return@withContext
-        }
-
-        val url = "https://api.rosette.com/rest/v1/$endpoint"
-        val requestJson = kotlinx.serialization.json.buildJsonObject {
-            put("content", kotlinx.serialization.json.JsonPrimitive(prompt))
-        }
-        val requestBody = okhttp3.RequestBody.create("application/json".toMediaType(), requestJson.toString())
-        val headers = mapOf("X-RosetteAPI-Key" to cleanApiKey, "Content-Type" to "application/json", "Accept" to "application/json")
-        
-        try {
-            val response = RetrofitClient.genericService.postChatCompletions(url, headers, requestBody)
-            val jsonResponse = response.string()
-            val prettyJson = try {
-                val element = Json.parseToJsonElement(jsonResponse)
-                Json { prettyPrint = true }.encodeToString(kotlinx.serialization.json.JsonElement.serializer(), element)
-            } catch (e: Exception) {
-                jsonResponse
+        val resolvedBaseUrl = adaptUrlForAndroid(
+            baseUrl.ifBlank { oorty.sednium.app.brand.SedniumBrandConfig.ROSETTE_DEFAULT_BASE_URL }
+        )
+        val flavor = RosetteGatewayClient.resolveFlavor(resolvedBaseUrl)
+        val stateKey = "${resolvedBaseUrl}_${rosetteScopedKey.trim()}"
+        val config = RosetteGatewayConfig(
+            flavor = flavor,
+            baseUrl = resolvedBaseUrl,
+            apiKey = cleanApiKey,
+            scopedKey = rosetteScopedKey.trim(),
+            rockyState = RosetteStateStore.get(stateKey)
+        )
+        val messages = buildList {
+            if (systemInstruction.isNotBlank()) {
+                add(RosetteChatMessage("system", systemInstruction))
             }
-            onChunkReceived(prettyJson, null)
+            history.forEach { msg ->
+                val role = if (msg.role == oorty.sednium.app.model.Role.USER) "user" else "assistant"
+                add(RosetteChatMessage(role, buildOpenAiContent(msg.content, msg.attachments)))
+            }
+            add(RosetteChatMessage("user", buildOpenAiContent(prompt, attachments)))
+        }
+
+        try {
+            val client = RosetteGatewayClient()
+            val reply = client.streamChat(
+                config = config,
+                model = modelName,
+                messages = messages,
+                temperature = temperature,
+                topP = topP,
+                maxTokens = maxTokens
+            ) { deltaText, deltaThought ->
+                emitChunk(deltaText, deltaThought)
+            }
+            RosetteStateStore.put(stateKey, reply.rockyState)
+            thoughtParser.flush()
+        } catch (e: RosetteGatewayException) {
+            RosetteStateStore.put(stateKey, e.rockyState)
+            emitChunk("Error calling Rosette gateway: ${e.message}\n", null)
+            thoughtParser.flush()
+        } catch (e: CancellationException) {
+            thoughtParser.flush()
+            throw e
         } catch (e: Exception) {
-            val errorMsg = e.message ?: "Unknown error"
-            onChunkReceived("Error calling Rosette API: $errorMsg\nEnsure your API key is valid.", null)
+            emitChunk("Error calling Rosette gateway: ${e.message ?: "Unknown error"}\n", null)
+            thoughtParser.flush()
         }
     } else if (provider == oorty.sednium.app.model.ModelProvider.GOOGLE) {
         val contents = history.map { msg ->
@@ -842,8 +858,8 @@ suspend fun generateContentStream(
             headers["Authorization"] = "Bearer $cleanApiKey"
         }
         if (provider == oorty.sednium.app.model.ModelProvider.OPENROUTER) {
-            headers["HTTP-Referer"] = "https://github.com/sednium/localspaces"
-            headers["X-Title"] = "LocalSpaces AI"
+            headers["HTTP-Referer"] = oorty.sednium.app.brand.SedniumBrandConfig.GITHUB_REPO_URL
+            headers["X-Title"] = oorty.sednium.app.brand.SedniumBrandConfig.APP_DISPLAY_NAME
         }
 
         try {
@@ -908,21 +924,63 @@ suspend fun generateContentStream(
     }
 }
 
-suspend fun testApiKey(apiKey: String, provider: oorty.sednium.app.model.ModelProvider, localBaseUrl: String): Boolean = withContext(Dispatchers.IO) {
-    if (apiKey.isBlank() && provider != oorty.sednium.app.model.ModelProvider.LOCAL && provider != oorty.sednium.app.model.ModelProvider.CUSTOM) return@withContext false
+suspend fun testApiKey(
+    apiKey: String,
+    provider: oorty.sednium.app.model.ModelProvider,
+    localBaseUrl: String,
+    rosetteScopedKey: String = ""
+): Boolean = withContext(Dispatchers.IO) {
+    if (apiKey.isBlank() &&
+        provider != oorty.sednium.app.model.ModelProvider.LOCAL &&
+        provider != oorty.sednium.app.model.ModelProvider.CUSTOM &&
+        !(provider == oorty.sednium.app.model.ModelProvider.ROSETTE && (rosetteScopedKey.isNotBlank() || localBaseUrl.isNotBlank()))
+    ) {
+        return@withContext false
+    }
     try {
-        val models = fetchDynamicModels(apiKey, provider, localBaseUrl)
+        val models = fetchDynamicModels(apiKey, provider, localBaseUrl, rosetteScopedKey)
         models.isNotEmpty()
     } catch (e: Exception) {
         false
     }
 }
 
-suspend fun fetchDynamicModels(apiKey: String, provider: oorty.sednium.app.model.ModelProvider, localBaseUrl: String): List<oorty.sednium.app.model.ModelOption> = withContext(Dispatchers.IO) {
-    if (provider == oorty.sednium.app.model.ModelProvider.NONE || provider == oorty.sednium.app.model.ModelProvider.ROSETTE || provider == oorty.sednium.app.model.ModelProvider.LOCAL_GGUF || provider == oorty.sednium.app.model.ModelProvider.LOCAL_LITERT) {
+suspend fun fetchDynamicModels(
+    apiKey: String,
+    provider: oorty.sednium.app.model.ModelProvider,
+    localBaseUrl: String,
+    rosetteScopedKey: String = ""
+): List<oorty.sednium.app.model.ModelOption> = withContext(Dispatchers.IO) {
+    if (provider == oorty.sednium.app.model.ModelProvider.NONE || provider == oorty.sednium.app.model.ModelProvider.LOCAL_GGUF || provider == oorty.sednium.app.model.ModelProvider.LOCAL_LITERT) {
         return@withContext emptyList()
     }
     val cleanApiKey = apiKey.trim()
+    val cleanScopedKey = rosetteScopedKey.trim()
+
+    if (provider == oorty.sednium.app.model.ModelProvider.ROSETTE) {
+        val resolvedBase = adaptUrlForAndroid(
+            localBaseUrl.ifBlank { oorty.sednium.app.brand.SedniumBrandConfig.ROSETTE_DEFAULT_BASE_URL }
+        )
+        val cached = ModelCache.get(provider, "${cleanApiKey}_$cleanScopedKey", resolvedBase)
+        if (cached != null) return@withContext cached
+        return@withContext try {
+            val client = RosetteGatewayClient()
+            val config = RosetteGatewayConfig(
+                flavor = RosetteGatewayClient.resolveFlavor(resolvedBase),
+                baseUrl = resolvedBase,
+                apiKey = cleanApiKey,
+                scopedKey = cleanScopedKey
+            )
+            val models = client.listModels(config)
+            if (models.isNotEmpty()) {
+                ModelCache.put(provider, "${cleanApiKey}_$cleanScopedKey", resolvedBase, models)
+            }
+            models
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
     if (cleanApiKey.isBlank() && provider != oorty.sednium.app.model.ModelProvider.LOCAL && provider != oorty.sednium.app.model.ModelProvider.CUSTOM) return@withContext emptyList()
     
     val cached = ModelCache.get(provider, cleanApiKey, localBaseUrl)
@@ -969,7 +1027,10 @@ suspend fun fetchDynamicModels(apiKey: String, provider: oorty.sednium.app.model
         val headers = if (provider == oorty.sednium.app.model.ModelProvider.ANTHROPIC) {
             mapOf("x-api-key" to cleanApiKey, "anthropic-version" to "2023-06-01")
         } else if (provider == oorty.sednium.app.model.ModelProvider.OPENROUTER) {
-            val h = mutableMapOf("HTTP-Referer" to "https://github.com/sednium/localspaces", "X-Title" to "LocalSpaces AI")
+            val h = mutableMapOf(
+                "HTTP-Referer" to oorty.sednium.app.brand.SedniumBrandConfig.GITHUB_REPO_URL,
+                "X-Title" to oorty.sednium.app.brand.SedniumBrandConfig.APP_DISPLAY_NAME
+            )
             if (cleanApiKey.isNotBlank()) h["Authorization"] = "Bearer $cleanApiKey"
             h
         } else {

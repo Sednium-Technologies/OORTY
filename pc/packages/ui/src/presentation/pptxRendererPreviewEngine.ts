@@ -6,7 +6,7 @@ import {
   parseZipLazyMedia,
   renderSlide,
 } from "@aiden0z/pptx-renderer/browser";
-import type { SlideHandle } from "@aiden0z/pptx-renderer";
+import type { SlideHandle, SlideNode, TableCell, TableRow } from "@aiden0z/pptx-renderer";
 import type {
   PresentationPreviewDocument,
   PresentationPreviewEngine,
@@ -18,35 +18,6 @@ import { buildPresentationPageElements } from "@/presentation/presentationElemen
 
 interface TextBodyLike {
   paragraphs: Array<{ runs: Array<{ text: string }> }>;
-}
-
-interface SlideNodeLike {
-  id: string;
-  name: string;
-  nodeType: "shape" | "picture" | "table" | "group" | "chart" | "unknown";
-  position: { x: number; y: number };
-  size: { w: number; h: number };
-  textBody?: TextBodyLike;
-  columns?: number[];
-  rows?: Array<{
-    height: number;
-    cells: Array<{
-      gridSpan: number;
-      rowSpan: number;
-      hMerge: boolean;
-      vMerge: boolean;
-      textBody?: TextBodyLike;
-    }>;
-  }>;
-}
-
-interface PresentationLike {
-  width: number;
-  height: number;
-  slides: Array<{
-    slidePath: string;
-    nodes: SlideNodeLike[];
-  }>;
 }
 
 interface TextIndexEntryLike {
@@ -73,7 +44,9 @@ class PptxRendererPreviewDocument implements PresentationPreviewDocument {
   private readonly elementCache = new Map<number, readonly PresentationPageElement[]>();
   private disposed = false;
 
-  constructor(private readonly presentation: PresentationLike) {
+  // 直接使用 buildPresentation 的完整返回类型，避免把结构子集当成 PresentationData
+  // 传给 materializeSlideNodes / renderSlide（上游 1.2.4 要求 themes、layouts 等字段）。
+  constructor(private readonly presentation: ReturnType<typeof buildPresentation>) {
     this.pageCount = presentation.slides.length;
     this.pageSize = {
       width: presentation.width,
@@ -103,11 +76,12 @@ class PptxRendererPreviewDocument implements PresentationPreviewDocument {
         includeTables: false,
       },
     ) as TextIndexEntryLike[];
-    const directNodeIds = new Set(slide.nodes.map((node) => node.id));
+    const nodes = slide.nodes as SlideNode[];
+    const directNodeIds = new Set(nodes.map((node) => node.id));
     const elements = buildPresentationPageElements({
       slideIndex: pageIndex,
       slidePart: slide.slidePath,
-      nodes: slide.nodes.map((node) => ({
+      nodes: nodes.map((node) => ({
         id: node.id,
         name: node.name,
         nodeType: node.nodeType,
@@ -117,9 +91,9 @@ class PptxRendererPreviewDocument implements PresentationPreviewDocument {
         ...(node.nodeType === "table"
           ? {
               columns: node.columns ?? [],
-              rows: (node.rows ?? []).map((row) => ({
+              rows: (node.rows ?? []).map((row: TableRow) => ({
                 height: row.height,
-                cells: row.cells.map((cell) => ({
+                cells: row.cells.map((cell: TableCell) => ({
                   gridSpan: cell.gridSpan,
                   rowSpan: cell.rowSpan,
                   hMerge: cell.hMerge,

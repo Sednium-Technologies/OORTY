@@ -60,6 +60,7 @@ import {
   asInputHistoryStore,
   asLocalSettingStore,
   openStartupSessionStore,
+  readProjectOrchestratorConfig,
   readProjectPermissionMode,
   readSessionModelSelection,
 } from "./session-store.js";
@@ -241,12 +242,16 @@ export async function createOortyApp(options: OortyAppOptions): Promise<OortyApp
     const persistedMode = options.runtimeConfig?.mode
       ? undefined
       : readProjectPermissionMode(localSettingStore, projectID);
+    const persistedOrchestrator = options.runtimeConfig?.orchestrator
+      ? undefined
+      : readProjectOrchestratorConfig(localSettingStore, projectID);
     let { configuredMcpServers, runtimeConfig, untrustedProjectMcpServers } =
       resolveAppRuntimeConfig({
         cliStorageRoot,
         configResult,
         options,
         persistedMode,
+        persistedOrchestrator,
         pluginHooks: pluginOutcome.hooks,
         pluginMcpServers: pluginOutcome.mcpServers,
         builtInMcpServers,

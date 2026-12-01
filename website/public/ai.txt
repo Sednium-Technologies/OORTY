@@ -1,18 +1,22 @@
-# Sednium Oorty — AI Crawler Information
+# Oorty by Sednium — AI crawler information
 # https://oorty.sednium.com
 
 # About
-Sednium Oorty is a multi-model AI chat and coding orchestration platform that provides a unified interface for interacting with multiple AI providers.
+Oorty is a local-first AI workspace for desktop and Android. It runs local
+GGUF and LiteRT models, stores conversations as Markdown, and syncs a
+workspace between devices over a local network.
 
 # Allowed
-/                  # Landing page — full public content
+/                  # Landing page
+/terms.html        # Terms of Service
+/privacy.html      # Privacy Policy
 /sitemap.xml       # Sitemap
 
 # Disallowed
-/api/              # API endpoints — not for crawling
+/api/              # API endpoints
 
 # Contact
 # support@sednium.com
 
-# More info
-# See llm.txt for detailed product and feature information
+# More information
+# See https://oorty.sednium.com/llm.txt for a detailed product summary.

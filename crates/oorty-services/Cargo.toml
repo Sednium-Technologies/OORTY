@@ -1,0 +1,55 @@
+[package]
+name = "oorty-services"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+oorty-core = { path = "../oorty-core" }
+tokio = { workspace = true, features = ["full"] }
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+thiserror.workspace = true
+anyhow.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+
+# SQLite
+rusqlite = { version = "0.33", features = ["bundled", "chrono"] }
+
+# Git
+git2 = { version = "0.20", default-features = false, features = ["vendored-libgit2"] }
+
+# PTY
+portable-pty = "0.8"
+
+# Filesystem & Watching
+notify = "8.0"
+walkdir = "2.5"
+ignore = "0.4"
+
+# Networking & WebSockets
+axum = { version = "0.8", features = ["ws"] }
+tokio-tungstenite = "0.26"
+tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.6", features = ["cors"] }
+futures-util = "0.3"
+fastrand = "2.3"
+
+# System & Hardware Info
+sysinfo = "0.33"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+
+# AIF v4.1 Binary Codec & Crypto
+sha2 = "0.10"
+hmac = "0.12"
+flate2 = "1.1"
+hex = "0.4"
+rand = "0.9"
+
+# Nyx-Image ONNX Diffusion & Tokenization
+ort = { version = "2.0.0-rc.15", default-features = false, features = ["load-dynamic"] }
+base64 = "0.22"
+regex = "1.13"

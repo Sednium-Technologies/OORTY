@@ -112,6 +112,7 @@ import { createProtocolBrowserControlBroker } from "./browser-control-broker.js"
 import { mapComputerUseOperationEvent } from "./computer-use-operation-event.js";
 import { protocolMcpServersToRuntimeMcpConfig } from "./protocol-mcp-config.js";
 import { projectIdFromDirectory } from "../app/paths.js";
+import { withPerfPhase } from "../perf-trace.js";
 import {
   collectSubagentChildSessionIds,
   paginateEndedSubagents,
@@ -1687,7 +1688,9 @@ export async function listSessionSubagents(
     };
   }
 
-  const parentSession = await store.getSession(params.sessionId as SessionId);
+  const parentSession = await withPerfPhase("subagent_directory.parent_session", () =>
+    store.getSession(params.sessionId as SessionId),
+  );
   if (!parentSession) {
     // 诊断：hydrate 会复用子任务种子读取；若 task index/旧 ACP task 残留了无效 ID，
     // 这里会把“持久化记录不存在”包装成 v4.hydrate，必须记录调用阶段而不是只看错误文本。
@@ -1704,53 +1707,79 @@ export async function listSessionSubagents(
       `Session not found: ${params.sessionId}`,
     );
   }
-  const messages = persistedMessages ?? (await store.messages({ sessionID: parentSession.id }));
-  const parentEvents = liveParent
-    ? await liveParent.eventStore.getEvents(parentSession.id).catch(() => [])
-    : [];
-  const childSessionIds = collectSubagentChildSessionIds(parentSession, messages, parentEvents);
-  const childEntries = await Promise.all(
-    childSessionIds.map(async (childSessionId) => {
-      const childSession = await store.getSession(childSessionId as SessionId);
-      if (!childSession || childSession.taskType !== "subagent_child") return null;
-      const childMessages = await store.messages({
-        sessionID: childSession.id,
-      });
-      const liveChild = context.sessions.get(childSessionId);
-      const childProjection = liveChild
-        ? await liveChild.app.runtime.getProjection().catch(() => undefined)
-        : undefined;
-      return { childMessages, childProjection, childSession, childSessionId };
-    }),
+  const messages = await withPerfPhase(
+    "subagent_directory.parent_messages",
+    () => persistedMessages ?? store.messages({ sessionID: parentSession.id }),
+  );
+  const parentEvents = await withPerfPhase("subagent_directory.parent_events", () =>
+    liveParent ? liveParent.eventStore.getEvents(parentSession.id).catch(() => []) : [],
+  );
+  const childSessionIds = await withPerfPhase("subagent_directory.candidates", () =>
+    collectSubagentChildSessionIds(parentSession, messages, parentEvents),
+  );
+  const parentProjection = liveParent
+    ? await withPerfPhase("subagent_directory.parent_projection", () =>
+        liveParent.app.runtime.getProjection().catch(() => undefined),
+      )
+    : undefined;
+  const runningChildIds = new Set(
+    parentProjection?.backgroundTasks
+      .filter((task) => task.status === "running")
+      .map((task) => task.childSessionId)
+      .filter((id): id is string => Boolean(id)) ?? [],
+  );
+  const childEntries = await withPerfPhase(
+    "subagent_directory.child_sessions",
+    () =>
+      Promise.all(
+        childSessionIds.map(async (childSessionId) => {
+          const childSession = await store.getSession(childSessionId as SessionId);
+          if (!childSession || childSession.taskType !== "subagent_child") return null;
+          const liveChild = context.sessions.get(childSessionId);
+          const childProjection = liveChild
+            ? await liveChild.app.runtime.getProjection().catch(() => undefined)
+            : undefined;
+          const childIsRunning =
+            runningChildIds.has(childSessionId) ||
+            childProjection?.status === "running" ||
+            childProjection?.status === "waiting";
+          const childMessages = childIsRunning
+            ? []
+            : await store.messages({ sessionID: childSession.id });
+          return { childMessages, childProjection, childSession, childSessionId };
+        }),
+      ),
+    { count: childSessionIds.length },
   );
   const persistedChildren = childEntries.filter(
     (entry): entry is NonNullable<typeof entry> => entry !== null,
   );
-  const parentProjection = liveParent
-    ? await liveParent.app.runtime.getProjection().catch(() => undefined)
-    : undefined;
-  const projection = projectSessionSubagents({
-    revision: liveParent?.stateRevision ?? parentSession.time.updated,
-    parentSession,
-    messages,
-    childSessionsById: new Map(
-      persistedChildren.map((entry) => [entry.childSessionId, entry.childSession]),
-    ),
-    childMessagesById: new Map(
-      persistedChildren.map((entry) => [entry.childSessionId, entry.childMessages]),
-    ),
-    childProjectionsById: new Map(
-      persistedChildren.flatMap((entry) =>
-        entry.childProjection ? [[entry.childSessionId, entry.childProjection]] : [],
+  const projection = await withPerfPhase("subagent_directory.projection", () =>
+    projectSessionSubagents({
+      revision: liveParent?.stateRevision ?? parentSession.time.updated,
+      parentSession,
+      messages,
+      childSessionsById: new Map(
+        persistedChildren.map((entry) => [entry.childSessionId, entry.childSession]),
       ),
-    ),
-    ...(parentProjection ? { parentProjection } : {}),
-    ...(parentEvents.length > 0 ? { parentEvents } : {}),
-  });
-  const ended = paginateEndedSubagents(projection.ended, {
-    cursor: params.endedCursor,
-    limit: params.endedLimit,
-  });
+      childMessagesById: new Map(
+        persistedChildren.map((entry) => [entry.childSessionId, entry.childMessages]),
+      ),
+      childProjectionsById: new Map(
+        persistedChildren.flatMap((entry) =>
+          entry.childProjection ? [[entry.childSessionId, entry.childProjection]] : [],
+        ),
+      ),
+      ...(parentProjection ? { parentProjection } : {}),
+      ...(parentEvents.length > 0 ? { parentEvents } : {}),
+    }),
+  );
+  const ended = await withPerfPhase("subagent_directory.pagination", () =>
+    paginateEndedSubagents(projection.ended, {
+      cursor: params.endedCursor,
+      limit: params.endedLimit,
+    }),
+  );
   return {
     revision: projection.revision,
     childSessionIds: persistedChildren.map((entry) => entry.childSessionId),

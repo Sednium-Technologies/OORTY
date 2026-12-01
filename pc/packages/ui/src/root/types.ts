@@ -3,9 +3,13 @@ import type { IServiceAccessor } from "@oorty/services";
 import type { ReactNode } from "react";
 import type { CreateTaskRequest } from "@/app-shell/types.js";
 
+export type SurfaceMode = "desktop" | "mobile-remote";
+
 export interface RootProps {
   services: IServiceAccessor;
   platform: IPlatformService;
+  /** Responsive surface mode: desktop window vs. mobile remote WebView. */
+  surfaceMode?: SurfaceMode;
   /** 如果从 main 进程传入则跳过项目选择页 */
   initialWorkspaceAbsPath?: string;
   /** app-owned workspace 展示分类；缺省为真实项目。 */

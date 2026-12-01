@@ -1,0 +1,13 @@
+services:
+  oorty-sync-relay:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8787:8787"
+    environment:
+      OORTY_RELAY_HOST: 0.0.0.0
+      OORTY_RELAY_PORT: 8787
+      OORTY_RELAY_ROOM_TTL_MS: 600000
+      OORTY_RELAY_IDLE_TTL_MS: 21600000
+      OORTY_RELAY_MAX_ROOMS: 10000
+      OORTY_RELAY_MAX_CONNECTIONS_PER_IP: 32

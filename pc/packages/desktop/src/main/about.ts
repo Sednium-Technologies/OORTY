@@ -10,7 +10,7 @@ import {
   OORTY_ENV,
   OORTY_VERSION,
 } from "@oorty/shared";
-import { createCustomAboutDialogHtml } from "./aboutWindow.js";
+import { createCustomAboutDialogHtml, type CustomAboutCredit } from "./aboutWindow.js";
 
 interface DesktopBuildMetadata {
   appVersion?: string;
@@ -53,10 +53,10 @@ interface AboutSnapshotOptions {
 }
 
 const ABOUT_APPLICATION_NAME = "Oorty";
-// 自定义 About 内容本体是 256x280；原生窗口如果同尺寸会让内容贴满透明窗口边界。
+// 自定义 About 内容本体是 256x380；原生窗口如果同尺寸会让内容贴满透明窗口边界。
 // 这里给 BrowserWindow 额外留出背景呼吸空间，避免正式 About 看起来比 demo 更局促。
 const ABOUT_WINDOW_WIDTH = 256;
-const ABOUT_WINDOW_HEIGHT = 312;
+const ABOUT_WINDOW_HEIGHT = 396;
 const ABOUT_MESSAGES: Record<
   Locale,
   {
@@ -81,6 +81,24 @@ const ABOUT_MESSAGES: Record<
     optimizedForAppleSilicon: "Optimized for Apple Silicon.",
     copyright: (year) => `Copyright © ${year} Sednium. All rights reserved.`,
   },
+};
+
+// 项目归属与贡献者：由 Ayush Pal 独立开发，Sednium Technologies 发布，技术支持由 support@sednium.com 提供。
+const ABOUT_CREDITS: Record<Locale, readonly CustomAboutCredit[]> = {
+  "zh-CN": [
+    { role: "项目", value: "Oorty" },
+    { role: "发布方", value: "Sednium Technologies" },
+    { role: "独立开发者", value: "Ayush Pal" },
+    { role: "官网", value: "https://sednium.com" },
+    { role: "支持与反馈", value: "support@sednium.com" },
+  ],
+  "en-US": [
+    { role: "Project", value: "Oorty" },
+    { role: "Publisher", value: "Sednium Technologies" },
+    { role: "Sole Developer", value: "Ayush Pal" },
+    { role: "Website", value: "https://sednium.com" },
+    { role: "Support & Feedback", value: "support@sednium.com" },
+  ],
 };
 
 function normalizeValue(value: string | undefined | null): string {
@@ -261,6 +279,7 @@ export async function showAboutDialog(
         optimizationLine: formatAboutOptimizationLine(snapshot, locale),
         versionLabel: aboutMessages.versionLabel,
         okButtonLabel: aboutMessages.okButtonLabel,
+        credits: ABOUT_CREDITS[locale] ?? ABOUT_CREDITS[DEFAULT_LOCALE],
       }),
     )}`,
   );

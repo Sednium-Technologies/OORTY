@@ -26,6 +26,7 @@ import { prepareWorkspaceWithOortySessionService } from "@/hooks/useWorkspacePre
 import { useOortySessionService } from "@/hooks/useOortySessionService.js";
 import { useSettings } from "@/hooks/useSettingService.js";
 import { parseModelPickerValue } from "@/lib/oortySessionProjection.js";
+import { persistGlobalLastModelSelection } from "@/lib/composerRecent.js";
 import { initializeNewTaskDraft } from "@/v4/composer/newTaskDraft.js";
 import {
   clearV4ComposerDraft,
@@ -425,8 +426,24 @@ export function useDraftConfigControl(params: {
         workspaceIdentity: workspaceIdentity ?? null,
       });
       updateDraftConfig((current) => applyDraftModelSelection(current, modelSelection));
+      persistGlobalLastModelSelection(modelSelection);
+      // 草稿与 Composer Recent 都是按 workspace 分区的 localStorage：切换窗口、切换
+      // workspace 或重启应用都会回到 Registry 顺序兜底，看起来就像选择被重置。把同一次
+      // 选择落到 provider_config.json 的 defaultModelSelection，preferredSelection 才能
+      // 在新窗口和重启后读回同一个模型。失败不阻断本次选择：草稿仍然是本窗口的即时意图。
+      void modelSelectionService
+        ?.saveConfiguredDefault(modelSelection)
+        .catch((error: unknown) => {
+          logger.warn("[v4-draft-config] 持久化默认模型选择失败", {
+            error,
+            modelSelectionProviderId: modelSelection.providerId,
+            modelSelectionModelId: modelSelection.modelId,
+            workspaceIdentity: workspaceIdentity ?? null,
+            workspacePath,
+          });
+        });
     },
-    [modelSelectionView, updateDraftConfig, workspaceIdentity, workspacePath],
+    [modelSelectionService, modelSelectionView, updateDraftConfig, workspaceIdentity, workspacePath],
   );
 
   const handleDraftSelectThought = useCallback(

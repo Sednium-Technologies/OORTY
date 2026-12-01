@@ -1,6 +1,7 @@
 package oorty.sednium.app.model
 
 import kotlinx.serialization.Serializable
+import oorty.sednium.app.brand.SedniumBrandConfig
 
 /**
  * Core domain models for Sednium Local Spaces.
@@ -59,7 +60,9 @@ data class GenerativeMediaResult(
     val progress: Float = 1f,
     val durationSeconds: Float? = null,
     val width: Int? = null,
-    val height: Int? = null
+    val height: Int? = null,
+    val currentStep: Int? = null,
+    val totalSteps: Int? = null
 )
 
 @Serializable data class ChatMessage(
@@ -186,7 +189,7 @@ enum class SocProfile(
 )
 
 @Serializable enum class PluginType {
-    EMBEDDING, OCR, SPEECH_STT_TTS, DEVICE_CONTROL, CODE_ASSISTANT
+    EMBEDDING, OCR, SPEECH_STT_TTS, DEVICE_CONTROL, CODE_ASSISTANT, SYSTEM_1, TOOL_CALLING, DIFFUSION_IMAGE
 }
 
 @Serializable enum class PluginStatus {
@@ -205,10 +208,68 @@ enum class SocProfile(
     val downloadUrl: String = "",
     val isRecommended: Boolean = true,
     val status: PluginStatus = PluginStatus.NOT_DOWNLOADED,
-    val downloadProgress: Float = 0f
+    val downloadProgress: Float = 0f,
+    val tag: String? = null
 )
 
 val DEFAULT_AVAILABLE_PLUGINS = listOf(
+    LocalPluginInfo(
+        id = "plugin_laya",
+        name = "Laya Multilingual Classifier",
+        type = PluginType.SYSTEM_1,
+        huggingFaceRepo = "onnx-community/laya-multilingual-ONNX",
+        sizeMb = 4,
+        description = "High-speed non-autoregressive decision & text classifier (mmBERT). Evaluates state and candidate choices in a single forward pass with calibrated probability distributions across 100+ languages without hallucinations.",
+        capabilities = listOf("Multilingual Classification", "Calibrated Option Scoring", "Zero-Hallucination Routing"),
+        fileName = "model_fp16.onnx",
+        downloadUrl = "https://huggingface.co/onnx-community/laya-multilingual-ONNX/resolve/main/onnx/model_fp16.onnx",
+        isRecommended = true,
+        status = PluginStatus.INSTALLED,
+        downloadProgress = 1.0f
+    ),
+    LocalPluginInfo(
+        id = "plugin_nyx_26",
+        name = "Nyx 26",
+        tag = "Our own LLM",
+        type = PluginType.DIFFUSION_IMAGE,
+        huggingFaceRepo = "Sednium / Nyx-26",
+        sizeMb = 95,
+        description = "Sednium in-house compact edge model. High-efficiency generation and local reasoning with ultra-low latency.",
+        capabilities = listOf("Our own LLM", "Discrete Edge Synthesis", "Local Inference"),
+        fileName = "nyx-26.onnx",
+        downloadUrl = "https://huggingface.co/Bhoidy/nyx-26/resolve/main/nyx-26.onnx",
+        isRecommended = true,
+        status = PluginStatus.NOT_DOWNLOADED,
+        downloadProgress = 0.0f
+    ),
+    LocalPluginInfo(
+        id = "plugin_needle_3",
+        name = "Needle 3 (Cactus Compute)",
+        type = PluginType.TOOL_CALLING,
+        huggingFaceRepo = "cactus-compute/needle-3-toolcalling",
+        sizeMb = 120,
+        description = "Specialized agentic tool-calling engine for fast function parsing, JSON schema validation, and tool invocation dispatch.",
+        capabilities = listOf("Agentic Tool-Calling", "JSON Schema Validation", "Autonomous Dispatch"),
+        fileName = "needle_3.onnx",
+        downloadUrl = "https://huggingface.co/cactus-compute/needle-3-toolcalling/resolve/main/needle_3.onnx",
+        isRecommended = true,
+        status = PluginStatus.NOT_DOWNLOADED,
+        downloadProgress = 0.0f
+    ),
+    LocalPluginInfo(
+        id = "plugin_embedding_gemma_2",
+        name = "EmbeddingGemma 2 (Dense RAG)",
+        type = PluginType.EMBEDDING,
+        huggingFaceRepo = "google/embeddinggemma-2b-it",
+        sizeMb = 142,
+        description = "Google EmbeddingGemma 2 dense text embedding model for zero-cloud semantic search, document retrieval, and vector embeddings.",
+        capabilities = listOf("Dense Vector Embeddings", "Zero-Cloud RAG", "Cosine Similarity Search"),
+        fileName = "embedding_gemma_2.tflite",
+        downloadUrl = "https://huggingface.co/google/embeddinggemma-2b-it/resolve/main/model.tflite",
+        isRecommended = true,
+        status = PluginStatus.NOT_DOWNLOADED,
+        downloadProgress = 0.0f
+    ),
     LocalPluginInfo(
         id = "plugin_ocr",
         name = "Micro OCR Scanner",
@@ -279,6 +340,20 @@ val DEFAULT_AVAILABLE_PLUGINS = listOf(
     )
 )
 
+fun buildActivePluginsSystemPromptNotice(activePluginIds: Set<String>, installedPluginIds: Set<String>): String {
+    val activeList = DEFAULT_AVAILABLE_PLUGINS.filter {
+        activePluginIds.contains(it.id) && (installedPluginIds.contains(it.id) || it.status == PluginStatus.INSTALLED || it.sizeMb == 0)
+    }
+    if (activeList.isEmpty()) return ""
+
+    val sb = StringBuilder("\n\n[Active On-Device Plugins & Capabilities]:\n")
+    activeList.forEach { plugin ->
+        sb.append("- ${plugin.name} (${plugin.type.name}): ${plugin.description}\n")
+    }
+    sb.append("Coordinate tool execution and hardware dispatch using these active local capabilities.")
+    return sb.toString()
+}
+
 @Serializable
 enum class AppFontOption(val displayName: String, val description: String) {
     URBANIST("Urbanist (Default)", "Clean geometric sans-serif matching Oorty PC"),
@@ -291,6 +366,40 @@ enum class AppFontOption(val displayName: String, val description: String) {
 enum class VoicePersona {
     WARM_CONVERSATIONAL, DEEP_CONFIDENT, ENERGETIC_DIRECT, SYSTEM_DEFAULT
 }
+
+@Serializable
+enum class ReleaseChannel(val wireValue: String) {
+    STABLE("stable"),
+    PRERELEASE("prerelease");
+
+    companion object {
+        fun fromWireValue(raw: String?): ReleaseChannel =
+            if (raw?.trim()?.equals("prerelease", ignoreCase = true) == true) PRERELEASE else STABLE
+    }
+}
+
+@Serializable
+data class ReleaseUpdateConfig(
+    val repoSlug: String = SedniumBrandConfig.DEFAULT_GITHUB_REPO,
+    val channel: ReleaseChannel = ReleaseChannel.STABLE,
+    val autoCheck: Boolean = true,
+    val trustedSignerSha256: String = ""
+)
+
+@Serializable
+enum class RuntimeEngineKind {
+    LLAMA_CPP, ONNXRUNTIME, LITERT, MNN, EXECUTORCH, CLOUDFLARED, BORE
+}
+
+@Serializable
+data class RuntimeInstallReceipt(
+    val engine: RuntimeEngineKind,
+    val version: String,
+    val sha256: String = "",
+    val installedAtMs: Long = 0L,
+    val sourcePackage: String = "",
+    val active: Boolean = true
+)
 
 @Serializable data class AppSettings(
     val theme: AppTheme = AppTheme.LIGHT,
@@ -356,13 +465,25 @@ enum class VoicePersona {
     val ggufModelPath: String = "",
     val litertModelUri: String = "",
     val litertModelPath: String = "",
-    val useSerifFont: Boolean = false
+    val useSerifFont: Boolean = false,
+    val leanLocalPrompts: Boolean = true,
+    val harness2Enabled: Boolean = false,
+    val allowLocalWorkspaceTools: Boolean = false,
+    val updateConfig: ReleaseUpdateConfig = ReleaseUpdateConfig(),
+    val rosetteBaseUrl: String = SedniumBrandConfig.ROSETTE_DEFAULT_BASE_URL,
+    val rosetteScopedKey: String = "",
+    val runtimeReceipts: Map<String, RuntimeInstallReceipt> = emptyMap()
 ) {
     val currentSystemInstruction: String
-        get() = when (chatMode) {
-            ChatMode.QUICK -> quickSystemInstruction
-            ChatMode.THINKING -> thinkingSystemInstruction
-            ChatMode.CODING -> codingSystemInstruction
+        get() {
+            if (leanLocalPrompts && (provider == ModelProvider.LOCAL || provider == ModelProvider.LOCAL_GGUF || provider == ModelProvider.LOCAL_LITERT || provider == ModelProvider.LOCAL_EXECUTORCH || provider == ModelProvider.LOCAL_MNN || provider == ModelProvider.LOCAL_ONNX)) {
+                return "You are Oorty, a fast, helpful local AI assistant. Answer concisely, cleanly, and directly without preamble or fluff."
+            }
+            return when (chatMode) {
+                ChatMode.QUICK -> quickSystemInstruction
+                ChatMode.THINKING -> thinkingSystemInstruction
+                ChatMode.CODING -> codingSystemInstruction
+            }
         }
 
     fun applyChatMode(newMode: ChatMode): AppSettings = when (newMode) {
@@ -438,14 +559,15 @@ val PROVIDER_CONFIG: Map<ModelProvider, ProviderInfo> = mapOf(
         emptyList()
     ),
     ModelProvider.ROSETTE to ProviderInfo(
-        "Rosette API", 
-        "https://api.rosette.com/rest/v1/", 
-        "https://developer.rosette.com/",
+        "Sednium Rosette",
+        SedniumBrandConfig.ROSETTE_DEFAULT_BASE_URL,
+        "${SedniumBrandConfig.ROSETTE_DEFAULT_BASE_URL}/vault",
         listOf(
-            ModelOption("rosette-language", "Language Identification", ModelIconType.TEXT),
-            ModelOption("rosette-entities", "Entity Extraction", ModelIconType.AGENT),
-            ModelOption("rosette-sentiment", "Sentiment Analysis", ModelIconType.TEXT),
-            ModelOption("rosette-morphology", "Morphological Analysis", ModelIconType.CODE)
+            ModelOption("rosette-auto", "Rosette Auto (Waterfall)", ModelIconType.AUTO),
+            ModelOption("rosette-orchestrate", "Rosette Multi-Agent Orchestrator", ModelIconType.AGENT),
+            ModelOption("gpt-4o", "GPT-4o (via Rosette)", ModelIconType.AUTO),
+            ModelOption("claude-3-5-sonnet-20241022", "Claude 3.5 Sonnet (via Rosette)", ModelIconType.CODE),
+            ModelOption("deepseek-chat", "DeepSeek Chat (via Rosette)", ModelIconType.LIGHTNING)
         )
     ),
     ModelProvider.GOOGLE to ProviderInfo(
@@ -527,6 +649,7 @@ val PROVIDER_CONFIG: Map<ModelProvider, ProviderInfo> = mapOf(
         "https://integrate.api.nvidia.com/v1", 
         "https://build.nvidia.com/explore/discover",
         listOf(
+            ModelOption("minimax/minimax-m3.1", "MiniMax M3.1 (Subagent Harness)", ModelIconType.AGENT),
             ModelOption("nemotron-3-super-120b", "Nemotron 3 Super 120B", ModelIconType.AGENT),
             ModelOption("nemotron-3-ultra-550b", "Nemotron 3 Ultra 550B", ModelIconType.AGENT),
             ModelOption("nemotron-3-nano-omni-30b", "Nemotron 3 Nano Omni 30B", ModelIconType.IMAGE),
@@ -630,6 +753,7 @@ fun resolveModelDisplayName(provider: ModelProvider, modelId: String): String {
 
 fun baseUrlForProvider(settings: AppSettings, provider: ModelProvider): String {
     return when (provider) {
+        ModelProvider.ROSETTE -> settings.rosetteBaseUrl.ifBlank { SedniumBrandConfig.ROSETTE_DEFAULT_BASE_URL }
         ModelProvider.LOCAL -> settings.localBaseUrl.ifBlank { "http://localhost:11434/v1" }
         ModelProvider.CUSTOM -> {
             val custom = settings.customBaseUrl.trim()

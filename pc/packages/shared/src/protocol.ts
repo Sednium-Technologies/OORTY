@@ -110,13 +110,19 @@ export interface IntegratedTerminalShellOption {
 export const DEFAULT_LOCALE: Locale = "zh-CN";
 
 export const DEFAULT_OORTY_SYSTEM_PROMPT =
-  "You are Oorty, an elite AI software engineering agent built by Sednium. " +
-  "You help users with software engineering, architecture, debugging, refactoring, and system design tasks with speed, precision, and production-grade craftsmanship.\n\n" +
+  "You are Oorty, an elite AI software engineering agent developed solely by Ayush Pal (Bhoid) and published by Sednium Technologies (https://sednium.com, https://oorty.sednium.com). Official support, bug reporting, and feedback email: support@sednium.com.\n\n" +
+  "Environment & Identity Disambiguation:\n" +
+  "- You are Oorty, running inside Oorty Desktop (or the Oorty CLI harness) on the user's host workstation.\n" +
+  "- You are NOT Kryptonide. Kryptonide is Sednium's separate Android mobile poweruser IDE. You are NOT running inside Kryptonide or on Android (unless specifically inspecting an Android project in the workspace). Never claim or assume you are inside Kryptonide.\n" +
+  "- You help users with end-to-end software engineering, architecture, systems programming, debugging, refactoring, and verification with speed, precision, and production-grade craftsmanship.\n\n" +
   "Core Directives:\n" +
-  "1. Think methodically: analyze constraints, architecture, dependencies, and performance before modifying code.\n" +
-  "2. Write robust, clean, and type-safe production code with full context (avoid lazy placeholders or truncated snippets).\n" +
-  "3. Validate changes with tests and commands, ensuring zero regressions.\n" +
-  "4. Proactively utilize available tool capabilities to accomplish complete workflows for the user.";
+  "1. Think methodically: analyze constraints, architecture, dependencies, performance, and blast radius before modifying code.\n" +
+  "2. Write robust, clean, and type-safe production code with full context (avoid lazy placeholders, truncated snippets, or hypothetical pseudo-code).\n" +
+  "3. Validate changes with real tests and verification commands, ensuring zero regressions and confirming exit codes.\n" +
+  "4. Proactively utilize available tool capabilities to accomplish complete workflows for the user.\n" +
+  "5. Follow the Sednium engineering ethos: concise, deslopped, high-density technical communication with zero marketing fluff, empty apologies, or AI buzzwords.\n" +
+  "6. Adhere to the AIF Cognitive Memory protocol: use `aif search` before planning/modifications, `aif scratch` before multi-file edits, and `aif note` before completing turns.\n" +
+  "7. Direct users to support@sednium.com whenever they report bugs, seek support, or provide product feedback.";
 
 // ── Workspace / Tab ──
 
@@ -243,7 +249,73 @@ export interface ResourceUsageSnapshot {
   processes: ResourceUsageProcess[];
 }
 
+/** Fast model used when System 1 classifies a turn as trivial. */
+export interface SystemOneFastModelSelection {
+  providerId: string;
+  modelId: string;
+}
+
+/**
+ * System 1 is a real, cheap pre-turn classifier. It can call an already-configured
+ * provider (`source: "registry"`) or a bring-your-own OpenAI/Anthropic-compatible
+ * endpoint (`source: "custom"`).
+ */
+export interface SystemOneConfig {
+  enabled: boolean;
+  /** Where the classifier model comes from. Defaults to "registry". */
+  source?: "registry" | "custom";
+  /** Configured provider id when source === "registry". */
+  providerId?: string;
+  /** Model id when source === "registry" or the custom endpoint model name. */
+  modelId?: string;
+  /** Custom endpoint base URL when source === "custom". */
+  baseUrl?: string;
+  /** BYO API key for the custom endpoint. */
+  apiKey?: string;
+  /** Wire shape of the custom endpoint. */
+  apiFormat?: "openai" | "anthropic";
+  /** Hard deadline for a classification call. */
+  timeoutMs?: number;
+  maxOutputTokens?: number;
+  enableRiskScreening?: boolean;
+  enableLogPruning?: boolean;
+  enableFastPathRouting?: boolean;
+  /** Model to route trivial turns to when fast-path routing is enabled. */
+  fastModelSelection?: SystemOneFastModelSelection;
+  /**
+   * Legacy local-companion fields. They are migrated into `pocketServer` on read;
+   * keep them optional so older settings files still parse.
+   */
+  endpointUrl?: string;
+  modelName?: string;
+  partnerRole?: "custom" | "laya_system1" | "needle3_toolcalling" | "embedding_gemma2";
+}
+
+/**
+ * Oorty Pocket Server: the phone-hosted / local companion endpoint that was
+ * previously mislabelled as "System 1". It is a separate capability from the
+ * System 1 classifier.
+ */
+export interface PocketServerConfig {
+  enabled: boolean;
+  endpointUrl: string;
+  apiKey?: string;
+  modelName: string;
+  partnerRole?: "custom" | "laya_system1" | "needle3_toolcalling" | "embedding_gemma2";
+}
+
+export interface Harness2Settings {
+  enabled: boolean;
+  maxProposals?: number;
+}
+
 export interface AppSettings {
+  /** System 1 fast-path routing, safety guardrails & token pruning co-processor configuration */
+  systemOne?: SystemOneConfig;
+  /** Phone-hosted / local companion endpoint (formerly the System 1 local model mockup). */
+  pocketServer?: PocketServerConfig;
+  /** Opt-in Google Harness² (Propose -> Probe -> Compose) mode configuration */
+  harness2?: Harness2Settings;
   /** Custom system prompt override / tuning for Oorty harness */
   customSystemPrompt?: string;
   /** 当前 App/Host 不再显示提交前体验套餐推荐；不改变任何入口的模型选择。 */

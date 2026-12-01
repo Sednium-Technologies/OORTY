@@ -30,6 +30,7 @@ import type { SessionGoal, GoalStatus } from "../tools/target.js";
 import type { PermissionRuleset } from "./permission.port.js";
 import type { CollaborationMode } from "./session.port.js";
 import type { EnvInfo } from "./context-source.port.js";
+import type { OrchestratorConfig } from "@oorty/shared";
 
 export const SESSION_TASK_TYPES = [
   "interactive",
@@ -1084,6 +1085,13 @@ export interface LocalSettingStorePort {
     mode: CollaborationMode;
     projectID: ProjectId;
   }): CollaborationMode | Promise<CollaborationMode>;
+  getProjectOrchestratorConfig(
+    projectID: ProjectId,
+  ): OrchestratorConfig | null | Promise<OrchestratorConfig | null>;
+  saveProjectOrchestratorConfig(input: {
+    config: OrchestratorConfig;
+    projectID: ProjectId;
+  }): OrchestratorConfig | Promise<OrchestratorConfig>;
 }
 
 export interface SessionStorePort {

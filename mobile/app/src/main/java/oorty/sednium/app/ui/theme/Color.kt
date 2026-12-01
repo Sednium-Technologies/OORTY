@@ -25,11 +25,12 @@ object SedniumColors {
     val SedRed = Orange
 
     // ---- Theme-aware surfaces ----
-    val DarkBackground   = Color(0xFF333333)  // pure neutral dark background
-    val DarkSurfaceAlt   = Color(0xFF333333)  // dark card / surface
-    val Charcoal900      = Color(0xFF121212)
-    val Charcoal800      = Color(0xFF1A1A1A)
-    val Charcoal700      = Color(0xFF262626)
+    val DarkBackground   = Color(0xFF0F0F10)  // modern neutral dark background (Sednium sovereign)
+    val DarkSurface      = Color(0xFF18181B)  // dark card / sheet / composer surface
+    val DarkSurfaceAlt   = Color(0xFF222226)  // dark card / surface alternate
+    val Charcoal900      = Color(0xFF0F0F10)
+    val Charcoal800      = Color(0xFF18181B)
+    val Charcoal700      = Color(0xFF27272A)
     val Charcoal600      = Color(0xFF383838)
     val Charcoal500      = Color(0xFF666666)
     val Charcoal400      = Color(0xFF9E9E9E)

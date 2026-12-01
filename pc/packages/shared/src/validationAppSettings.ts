@@ -135,6 +135,111 @@ const oortyEndpointOriginSchema = z.preprocess((value) => {
   }
 }, z.string().optional());
 
+const systemOneFastModelSelectionSchema = z.object({
+  providerId: z.string().trim().min(1),
+  modelId: z.string().trim().min(1),
+});
+
+export const systemOneConfigSchema = z.object({
+  enabled: z.boolean().default(false),
+  source: z.enum(["registry", "custom"]).default("registry"),
+  providerId: z.string().trim().optional(),
+  modelId: z.string().trim().optional(),
+  baseUrl: z.string().trim().optional(),
+  apiKey: z.string().trim().optional(),
+  apiFormat: z.enum(["openai", "anthropic"]).default("openai"),
+  timeoutMs: z.number().int().positive().max(60_000).default(8_000),
+  maxOutputTokens: z.number().int().positive().max(4_096).default(256),
+  enableRiskScreening: z.boolean().default(true),
+  enableLogPruning: z.boolean().default(true),
+  enableFastPathRouting: z.boolean().default(false),
+  fastModelSelection: systemOneFastModelSelectionSchema.optional(),
+  // Legacy local-companion fields. Parsed for migration only; new writes use pocketServer.
+  endpointUrl: z.string().trim().optional(),
+  modelName: z.string().trim().optional(),
+  partnerRole: z
+    .enum(["laya_system1", "needle3_toolcalling", "embedding_gemma2", "custom"])
+    .optional(),
+});
+export type SystemOneConfig = z.infer<typeof systemOneConfigSchema>;
+
+export const pocketServerConfigSchema = z.object({
+  enabled: z.boolean().default(false),
+  endpointUrl: z.string().trim().default("http://localhost:8000"),
+  apiKey: z.string().trim().optional(),
+  modelName: z.string().trim().default("laya-multilingual-fp16"),
+  partnerRole: z
+    .enum(["laya_system1", "needle3_toolcalling", "embedding_gemma2", "custom"])
+    .default("laya_system1"),
+});
+export type PocketServerConfig = z.infer<typeof pocketServerConfigSchema>;
+
+export const harness2ConfigSchema = z.object({
+  enabled: z.boolean().default(false),
+  maxProposals: z.number().int().min(1).max(3).optional(),
+});
+export type Harness2Config = z.infer<typeof harness2ConfigSchema>;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+/**
+ * The old "System 1" section was a local-companion mockup. Move those fields to
+ * `pocketServer` and leave System 1 as a real classifier config. The migration is
+ * idempotent and preserves an explicit `pocketServer` the user already has.
+ */
+function migrateLegacySystemOneCompanion(value: unknown): unknown {
+  if (!isRecord(value)) return value;
+  const systemOne = value.systemOne;
+  if (!isRecord(systemOne)) return value;
+
+  const hasLegacyCompanionFields =
+    typeof systemOne.endpointUrl === "string" ||
+    typeof systemOne.modelName === "string" ||
+    typeof systemOne.partnerRole === "string";
+  const hasClassifierFields =
+    typeof systemOne.providerId === "string" || typeof systemOne.source === "string";
+  if (!hasLegacyCompanionFields || hasClassifierFields) return value;
+
+  const pocketServer = isRecord(value.pocketServer)
+    ? value.pocketServer
+    : {
+        enabled: systemOne.enabled === true,
+        endpointUrl:
+          typeof systemOne.endpointUrl === "string" && systemOne.endpointUrl.trim()
+            ? systemOne.endpointUrl
+            : "http://localhost:8000",
+        ...(typeof systemOne.apiKey === "string" && systemOne.apiKey.trim()
+          ? { apiKey: systemOne.apiKey }
+          : {}),
+        modelName:
+          typeof systemOne.modelName === "string" && systemOne.modelName.trim()
+            ? systemOne.modelName
+            : "laya-multilingual-fp16",
+        partnerRole:
+          typeof systemOne.partnerRole === "string" ? systemOne.partnerRole : "laya_system1",
+      };
+
+  const {
+    endpointUrl: _endpointUrl,
+    modelName: _modelName,
+    partnerRole: _partnerRole,
+    ...classifierFields
+  } = systemOne;
+
+  return {
+    ...value,
+    pocketServer,
+    systemOne: {
+      ...classifierFields,
+      // The mockup never performed real classification, so never silently enable it.
+      enabled: false,
+      source: "registry",
+    },
+  };
+}
+
 function sanitizeOortyEndpointOrigin(value: unknown): unknown {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return value;
@@ -472,16 +577,21 @@ const appSettingsObjectSchema = z.object({
   skippedElectronUpdateVersions: skippedElectronUpdateVersionsSchema,
   settingsSyncFirstRunPromptHandled: z.boolean().optional(),
   oortyEndpointOrigin: oortyEndpointOriginSchema.optional(),
+  systemOne: systemOneConfigSchema.optional(),
+  pocketServer: pocketServerConfigSchema.optional(),
+  harness2: harness2ConfigSchema.optional(),
 });
 
 export const appSettingsSchema = z.preprocess(
   (value) =>
-    sanitizeEmbeddedBrowserViewportPreference(
-      sanitizeDesktopWindowSize(
-        migrateMessageStreamShowReasoningDefault(
-          migrateCloseToTrayOnWindowsDefault(
-            migrateLegacyLocalePreference(
-              sanitizeOortyEndpointOrigin(migrateLegacyWorkspaceSession(value)),
+    migrateLegacySystemOneCompanion(
+      sanitizeEmbeddedBrowserViewportPreference(
+        sanitizeDesktopWindowSize(
+          migrateMessageStreamShowReasoningDefault(
+            migrateCloseToTrayOnWindowsDefault(
+              migrateLegacyLocalePreference(
+                sanitizeOortyEndpointOrigin(migrateLegacyWorkspaceSession(value)),
+              ),
             ),
           ),
         ),
@@ -559,4 +669,7 @@ export const appSettingsPatchSchema = z.object({
     .optional(),
   settingsSyncFirstRunPromptHandled: z.boolean().optional(),
   oortyEndpointOrigin: oortyEndpointOriginSchema.optional(),
+  systemOne: systemOneConfigSchema.optional(),
+  pocketServer: pocketServerConfigSchema.optional(),
+  harness2: harness2ConfigSchema.optional(),
 });

@@ -16,6 +16,9 @@ import {
   testId,
 } from "@oorty/shared";
 import { Alert, AlertDescription } from "@/components/ui/alert.js";
+import { Button } from "@/components/ui/button.js";
+import { AifInspectorModal } from "@/components/aif/AifInspectorModal.js";
+import { usePlatform } from "@/hooks/usePlatform.js";
 import { useOortyIntl } from "@/i18n/IntlProvider.js";
 import { FileDisplayIcon, resolveFileDisplayDescriptor } from "@/lib/fileDisplay.js";
 import { PluginScopeMenu } from "@/settings/PluginScopeMenu.js";
@@ -43,6 +46,12 @@ export function MemorySettingsViewer({
   onScopeKeyChange: (workspaceId: string) => void;
 }) {
   const { intl, locale } = useOortyIntl();
+  const platform = usePlatform();
+  const canInspectAif = Boolean(platform.oortyNative?.aifInspect);
+  const [inspectingAifFile, setInspectingAifFile] = useState<{
+    path: string;
+    name: string;
+  } | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -191,8 +200,21 @@ export function MemorySettingsViewer({
                   </div>
                   <span
                     data-testid={testId(TID_SETTINGS_MEMORY_FILE_EDITOR_ACTIONS, file.name)}
-                    className="mr-3 shrink-0"
+                    className="mr-3 flex shrink-0 items-center gap-2"
                   >
+                    {file.kind === "aif" && canInspectAif ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          setInspectingAifFile({ path: file.path, name: file.name })
+                        }
+                        className="font-mono text-ui-xs"
+                      >
+                        Inspect AIF
+                      </Button>
+                    ) : null}
                     <WorkspaceEditorButtonGroup workspaceAbsPath={file.path} />
                   </span>
                 </div>
@@ -201,6 +223,17 @@ export function MemorySettingsViewer({
           </div>
         </>
       )}
+      <AifInspectorModal
+        open={Boolean(inspectingAifFile)}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) {
+            setInspectingAifFile(null);
+            void onRefresh();
+          }
+        }}
+        filePath={inspectingAifFile?.path ?? null}
+        fileName={inspectingAifFile?.name}
+      />
     </section>
   );
 }

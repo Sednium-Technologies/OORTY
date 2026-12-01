@@ -34,7 +34,7 @@ export function ProviderTemplatePicker({
   const { intl, locale } = useOortyIntl();
   const { dismissFeedback, showFeedback } = useProviderDetailFeedback();
   const customLabel = intl.formatMessage({ id: "settings.modelProvider.newProviderName" });
-  const localTemplateIds = ["ollama-local", "lmstudio-local", "local-native"];
+  const localTemplateIds = ["ollama-local", "lmstudio-local", "local-native", "opencode-local"];
   const cloudFrontierIds = [
     "openai",
     "anthropic",

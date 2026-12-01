@@ -60,5 +60,6 @@ export async function prepareWorkspaceWithOortySessionService(params: {
     provider: params.provider,
     configOptions,
     slashCommands: presentation.slashCommands,
+    ...(presentation.orchestrator ? { orchestrator: presentation.orchestrator } : {}),
   };
 }

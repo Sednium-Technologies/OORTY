@@ -28,6 +28,10 @@ interface SubagentCandidate {
   stoppedAt?: number;
   stoppedStatus?: "success" | "failed" | "cancelled";
   title: string;
+  model?: string;
+  provider?: string;
+  selectionReason?: string;
+  budgetHit?: boolean;
 }
 
 interface SubagentEventRelation {
@@ -39,6 +43,10 @@ interface SubagentEventRelation {
   stoppedStatus?: "success" | "failed" | "cancelled";
   subagentType?: string;
   summary?: string;
+  model?: string;
+  provider?: string;
+  selectionReason?: string;
+  budgetHit?: boolean;
 }
 
 interface SessionSubagentProjection {
@@ -122,6 +130,9 @@ function subagentEventRelations(
         description: stringField(payload, "description", "prompt") ?? current.description,
         startedAt: event.timestamp.getTime(),
         subagentType: stringField(payload, "agentType") ?? current.subagentType,
+        model: stringField(payload, "model") ?? current.model,
+        provider: stringField(payload, "provider") ?? current.provider,
+        selectionReason: stringField(payload, "selectionReason") ?? current.selectionReason,
       });
       continue;
     }
@@ -139,6 +150,7 @@ function subagentEventRelations(
             : "success",
       summary:
         stringField(payload, "summaryText", "result", "error", "description") ?? current.summary,
+      budgetHit: payload.budgetHit === true ? true : current.budgetHit,
     });
   }
   return relations;
@@ -209,6 +221,10 @@ function candidateFromToolPart(
     ...(relation?.startedAt !== undefined ? { startedAt: relation.startedAt } : {}),
     ...(relation?.stoppedAt !== undefined ? { stoppedAt: relation.stoppedAt } : {}),
     ...(relation?.stoppedStatus ? { stoppedStatus: relation.stoppedStatus } : {}),
+    model: stringField(output ?? {}, "model") ?? relation?.model,
+    provider: stringField(output ?? {}, "provider") ?? relation?.provider,
+    selectionReason: stringField(output ?? {}, "selectionReason") ?? relation?.selectionReason,
+    budgetHit: output?.budgetHit === true || relation?.budgetHit === true ? true : undefined,
   };
 }
 
@@ -412,6 +428,10 @@ export function projectSessionSubagents(
       ...(startedAt(candidate, background) !== undefined
         ? { startedAt: startedAt(candidate, background) }
         : {}),
+      ...(candidate.model ? { model: candidate.model } : {}),
+      ...(candidate.provider ? { provider: candidate.provider } : {}),
+      ...(candidate.selectionReason ? { selectionReason: candidate.selectionReason } : {}),
+      ...(candidate.budgetHit ? { budgetHit: candidate.budgetHit } : {}),
     };
     if (liveStatus) {
       running.push({ ...common, status: liveStatus });

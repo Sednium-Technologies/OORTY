@@ -29,6 +29,43 @@ export type UpdateCheckResultPayload =
 /**
  * 桌面自动更新器的持续状态，用于同步原生菜单和 Windows 自绘标题栏菜单。
  */
+export type ReleaseUpdateChannel = "stable" | "prerelease";
+
+export interface ReleaseUpdateConfig {
+  repoSlug: string;
+  channel: ReleaseUpdateChannel;
+  autoCheck: boolean;
+  allowCustomForkSha256?: boolean;
+}
+
+export type RuntimeEngineKind =
+  | "llama_cpp"
+  | "onnxruntime"
+  | "litert"
+  | "mnn"
+  | "executorch"
+  | "cloudflared"
+  | "bore";
+
+export interface RuntimeBinaryStatus {
+  engine: RuntimeEngineKind;
+  installed: boolean;
+  activeVersion: string | null;
+  previousVersion?: string | null;
+  binaryPath: string | null;
+  healthy: boolean;
+  lastError?: string;
+}
+
+export interface RuntimeInstallReceipt {
+  engine: RuntimeEngineKind;
+  version: string;
+  binaryPath: string;
+  sha256: string;
+  installedAt: string;
+  rolledBackFrom?: string;
+}
+
 export type UpdateStatePayload =
   | { kind: "idle"; enabled: boolean }
   | { kind: "checking"; enabled: boolean }

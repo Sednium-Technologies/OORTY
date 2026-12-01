@@ -145,6 +145,28 @@ pnpm bundle:desktop -- --help
 
 The default target is macOS arm64, and the default output directory is `packages/desktop/dist/`. `--os` accepts `mac`, `win`, or `linux`; `--arch` accepts `x64` or `arm64`. Packaging and signing require the tools and configuration for the target platform.
 
+Release bundles are built with `OORTY_ENV=production`; without it the packaged app falls back to the `test` backend environment and ships test provider configuration. Use `pnpm build:linux` or `pnpm build:linux:appimage` for a production Linux AppImage.
+
+#### Linux AppImage requires libfuse2
+
+The Linux AppImage uses the AppImageKit runtime, which mounts through **FUSE 2** (`libfuse.so.2`). Recent distributions ship only FUSE 3, so the image fails to start with `dlopen(): error loading libfuse.so.2` or `Cannot mount AppImage, please check your FUSE setup.`
+
+Install the compatibility package:
+
+```bash
+sudo pacman -S fuse2          # Arch Linux, CachyOS
+sudo apt install libfuse2     # Ubuntu 22.04+, Debian 12+
+sudo dnf install fuse         # Fedora (fuse2 package)
+```
+
+Arch-family distributions no longer ship `fuse2` in the official repositories. On those systems, extract and run the image instead of installing anything:
+
+```bash
+./Oorty-<version>-linux-x86_64.AppImage --appimage-extract-and-run
+```
+
+The `deb`, `rpm`, and `pacman` packages built alongside the AppImage have no FUSE dependency and are the better choice on these distributions.
+
 ### Oorty CLI distribution
 
 Run `pnpm build:oorty` to build the CLI/TUI, backend, and Web client, collect the TUI native libraries, workers, and runtime dependencies, then assemble the distribution. Running the distribution still requires Node.js; use the version specified in `mise.toml`.
@@ -205,6 +227,21 @@ Open `http://127.0.0.1:3030` to validate the complete flow, with one backend ser
 | `packages/provider`, `packages/provider-node`        | Common provider capabilities and Node implementations                                   |
 | `apps/oorty-cli`                                     | Agent CLI, TUI, runtime, and tools                                                      |
 | `scripts`, `config`, `third-party`                   | Build and maintenance scripts, built-in configuration, and third-party notice materials |
+
+## Terminal CLI Agent Frontend
+
+Oorty can act as a clean graphical frontend for running terminal CLI agents (such as Opencode, Commandcode, or Oorty CLI). Run the agent in your terminal; Oorty connects via background stdio streams and displays formatted text, markdown, and diffs cleanly without visual terminal clutter:
+
+```bash
+# 1. Run your CLI agent with --stdio in terminal:
+opencode app-server --stdio     # or: commandcode app-server --stdio
+# 2. Open Oorty to interact with the agent via a polished graphical interface.
+```
+
+## Sole Developer & Attribution
+
+Oorty is solely developed by **Ayush Pal** and published by **Sednium Technologies** (https://sednium.com).
+Official support, bug reporting, and feedback: **support@sednium.com**.
 
 ## Project Notice
 

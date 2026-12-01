@@ -36,7 +36,11 @@ import {
   matchesRequiredMcpServer,
 } from "../../subagent/mcp-config.js";
 import { mirrorSubagentToolEvent } from "../../subagent/tool-event-mirror.js";
-import { isBuiltInExploreAgentProfile } from "../../subagent/profile.js";
+import {
+  isBuiltInExploreAgentProfile,
+  getRoleDefaultModelSelection,
+  BROWSER_TESTER_AGENT_TYPE,
+} from "../../subagent/profile.js";
 import {
   buildSubagentChildDisallowRules,
   filterSubagentChildToolNames,
@@ -55,6 +59,7 @@ import {
   type OfficialCuaPolicy,
 } from "../../subagent/computer-use-policy.js";
 import { computeOfficialCuaServerNames } from "./mcp.js";
+import { withPerfPhase } from "../../perf-trace.js";
 
 export function createDefaultSubagentPort(
   this: AgentRuntimeInternal,
@@ -97,14 +102,22 @@ export function createDefaultSubagentPort(
         request.profile.injectAgentsMd !== false
           ? this.contextSourceSnapshot?.userInstructions
           : undefined;
-      const { selection: profileChildSelection, hasConcreteModel } = resolveSubagentSelection({
-        profileSelection: request.profile.modelSelection,
-        parentSelection: this.getSessionModelSelection(),
-        overrideSelection: options?.modelOverride?.selection,
-        resolveSelection: deps.resolveEffectiveModelSelection,
-      });
+      const roleDefault = getRoleDefaultModelSelection(request.profile.name, request.agentType);
+      const { selection: profileChildSelection, hasConcreteModel } = await withPerfPhase(
+        "subagent.profile_resolution",
+        () =>
+          resolveSubagentSelection({
+            profileSelection: request.profile.modelSelection,
+            parentSelection: this.getSessionModelSelection(),
+            overrideSelection: options?.modelOverride?.selection,
+            roleDefaultSelection: roleDefault,
+            resolveSelection: deps.resolveEffectiveModelSelection,
+          }),
+        { agentType: request.agentType },
+      );
       const modelOverride = options?.modelOverride;
-      const inheritedModel = !modelOverride && !hasConcreteModel ? options?.model : undefined;
+      const inheritedModel =
+        !modelOverride && !hasConcreteModel && !roleDefault ? options?.model : undefined;
       // Core Server override 优先于持久化 profile 与父模型继承，但仍只是标准 Selection。
       const childSelection = inheritedModel
         ? modelSelectionFromActiveModel(inheritedModel)
@@ -128,14 +141,16 @@ export function createDefaultSubagentPort(
         builtInExplore && request.systemPrompt?.trim() === ""
           ? buildExploreAgentPrompt({ embeddedSearchEnabled })
           : request.systemPrompt?.trim();
-      const persistentMemory = await loadPersistentAgentMemory({
-        fileSystemPort: deps.fileSystemPort,
-        logger: this.logger,
-        memory: this.config.memory,
-        profile: request.profile,
-        traceContext: request.traceContext,
-        workspaceRoot: request.workspaceRoot,
-      });
+      const persistentMemory = await withPerfPhase("subagent.memory", () =>
+        loadPersistentAgentMemory({
+          fileSystemPort: deps.fileSystemPort,
+          logger: this.logger,
+          memory: this.config.memory,
+          profile: request.profile,
+          traceContext: request.traceContext,
+          workspaceRoot: request.workspaceRoot,
+        }),
+      );
       // 空 agent prompt 不是一个语义段；先硬拼 `\n\n` 会把缺失段的边界
       // 泄漏到 persistent Memory 开头。这里只组合非空正文，block 左边界由 builder 统一添加。
       const agentPrompt = [baseAgentPrompt, persistentMemory?.prompt]
@@ -156,15 +171,15 @@ export function createDefaultSubagentPort(
         this.config.pluginReferenceCatalog,
       );
       await validateSubagentComputerUseConfiguration(request, preflightCuaPolicy, this.skillPort);
-      const childMcpAccess = await resolveSubagentMcpAccess.call(
-        this,
-        request,
-        officialCuaServerNames,
+      const childMcpAccess = await withPerfPhase("subagent.mcp_access", () =>
+        resolveSubagentMcpAccess.call(this, request, officialCuaServerNames),
       );
-      const childToolAllowlist = resolveSubagentToolAllowlist.call(
-        this,
-        request,
-        childMcpAccess.snapshot?.tools.map((descriptor) => toMcpToolName(descriptor)) ?? [],
+      const childToolAllowlist = await withPerfPhase("subagent.tool_allowlist", () =>
+        resolveSubagentToolAllowlist.call(
+          this,
+          request,
+          childMcpAccess.snapshot?.tools.map((descriptor) => toMcpToolName(descriptor)) ?? [],
+        ),
       );
       validateSubagentMcpRequirements(request, childToolAllowlist, childMcpAccess);
       const childMode = resolveSubagentPermissionMode(
@@ -195,7 +210,9 @@ export function createDefaultSubagentPort(
           { recoverable: true },
         );
       }
-      const childModel = baseChildModelFactory({ selection: childSelection });
+      const childModel = await withPerfPhase("subagent.model_creation", () =>
+        baseChildModelFactory({ selection: childSelection }),
+      );
       const childModelFactory: NonNullable<AgentRuntimeDeps["modelFactory"]> = (target) =>
         target.selection.providerId === childSelection.providerId &&
         target.selection.modelId === childSelection.modelId &&
@@ -236,135 +253,147 @@ export function createDefaultSubagentPort(
         childSessionId: request.sessionId,
         agentType: request.agentType,
       });
-      const childRuntime = new AgentRuntime(
-        request.sessionId,
-        {
-          // 旧 plan 枚举不包含基础权限；拆分后继承完整状态，避免被构造器回退成 build。
-          mode: childMode === "plan" ? this.config.mode : childMode,
-          planEnabled: childMode === "plan",
-          // 模型选择的影响不只在最终 request.model：MCS、内建搜索与 token/media 预算会在
-          // child runtime 内按 default model 预先塑形。同步 child 因此必须把整套执行
-          // 配置都指向父 turn 快照；runner 禁止它转后台，provider registry 则由父 turn
-          // finally 清理，快照不会成为可恢复的 session 配置。
-          modelSelection: cloneModelSelection(childSelection),
-          modelContextBudgetStrategy: this.config.modelContextBudgetStrategy,
-          workingDirectory: request.workingDirectory,
-          // 执行模型只由 child Active Model 投影进 Context；envInfo 不保存第二份模型事实。
-          envInfo: childRuntimeEnvInfo,
-          // Explore 子运行时之前没有继承主会话的流式配置，Protocol 桌面端虽已默认
-          // 开启 modelStreaming，子请求仍会退回 generateText。部分 OpenAI-compatible 端点在
-          // 非流式请求里也返回 SSE `data:` 帧，generateText 会按普通 JSON 解析并报
-          // Invalid JSON response；继承父配置可让子 agent 与主链路走同一 streamText 语义。
-          modelStreaming: this.config.modelStreaming,
-          bashTimeoutPolicy: this.config.bashTimeoutPolicy,
-          midConversationSystem: this.config.midConversationSystem,
-          bashShellSelection,
-          // child 只复用父 runtime 已解析的 instructions snapshot；Project Context 仍不继承。
-          currentDate: this.contextSourceSnapshot?.currentDate ?? this.config.currentDate,
-          subagentContext: {
-            agentPrompt: agentPrompt ?? "",
-            ...(agentsMdInstructions ? { userInstructions: agentsMdInstructions } : {}),
-          },
-          agentName: `oorty-${request.agentType}`,
-          maxTurns: request.maxTurns ?? this.config.subagents?.maxTurns ?? 4,
-          parentSessionId: this.sessionId,
-          taskType: "subagent_child",
-          // 动态工作流灰度门必须结构性继承：
-          // 父会话关着而子代理开着，等于 Agent 工具变成绕过灰度的后门。默认路径（child 继承
-          // 父 registry 可见的工具名）本来就够，但**自定义 agent profile 显式写
-          // `allowedTools: ["CreateWorkflow"]` 时会跳过那次交集**，只剩这一道能挡住。
-          dynamicWorkflowEnabled: this.config.dynamicWorkflowEnabled,
-          // 默认 subagent 已从 Explore 调整为 general-purpose。
-          // toolset 不能再依赖 DEFAULT_SUBAGENT_TYPE，否则默认通用 agent 会被误降级为只读搜索工具面。
-          toolset: builtInExplore ? "explore" : "main",
-          toolAllowlist: childToolAllowlist,
-          toolDisallowlist: this.config.toolDisallowlist,
-          embeddedSearchBackend: this.config.embeddedSearchBackend,
-          nativeSearchEnhancementsEnabled: this.config.nativeSearchEnhancementsEnabled,
-          subagents: {
-            backgroundBashMaxMs: this.config.subagents?.backgroundBashMaxMs,
-            enabled: false,
-          },
-          mcp: childMcpAccess.config,
-        },
-        {
-          agentTelemetry: this.agentTelemetry.port,
-          agentTelemetryCausation: this.agentTelemetry.captureCausation(),
-          // 前台 child 的生命周期被父 Agent Tool await，使用真实父子 Span；后台 child
-          // 可能晚于父 Tool/Turn 结束，只能作为独立 Trace 用 Link 保留因果关系。
-          agentTelemetryCausationMode: request.background ? "linked_root" : "child",
-          eventStore: this.eventStore,
-          sessionStore: deps.sessionStore,
-          // 子 runtime 继承父的模型请求准入端口：subagent 的请求 provider 同样看得见，
-          // 它们该与父一样喂治理器信号（父是 observer 则子也是 observer）。
-          modelRequestAdmission: this.modelRequestAdmission,
-          modelFactory: childModelFactory,
-          resolveEffectiveModelSelection: deps.resolveEffectiveModelSelection,
-          // 子 runtime 自己仍使用 request.sessionId 做事件持久化和 trace 归档；对外阻塞交互
-          // （permission / AskUserQuestion / provider runtime headers）一律路由回父 session——
-          // 桌面 UI 只认识父 task 的 sessionId。派生收敛在 deriveChildClientPorts 一处，
-          // dwf actor 与 legacy workflow child 走同一条。
-          ...childClientPorts,
-          coordinatorResponsePort: createCoordinatorResponsePort({
-            agentId: request.agentId,
-            agentType: request.agentType,
-            childSessionId: request.sessionId,
-            parentToolCallId,
-            enqueue: (input) => this.enqueueSubagentMessage(input),
-          }),
-          // Explore 使用独立只读权限配置；general-purpose 和自定义 agent 继承父权限服务。
-          permissionService: builtInExplore
-            ? new PermissionService(defaultPermissionConfig)
-            : this.permissionService,
-          toolScheduler: deps.toolScheduler ?? defaultScheduler,
-          executionPort: deps.executionPort,
-          fileSystemPort: deps.fileSystemPort,
-          // Explore 子运行时会暴露 WebFetch，但之前没有继承主 runtime 的
-          // HTTP client port，导致工具在真正发请求前抛出配置错误，而不是网络请求失败。
-          httpClientPort: deps.httpClientPort,
-          imageProcessorPort: deps.imageProcessorPort,
-          pdfDocumentPort: deps.pdfDocumentPort,
-          memoryRoot: persistentMemory?.rootDir,
-          mcpPort: childMcpAccess.port,
-          skillPort: childSkillPort,
-          artifactStore: deps.artifactStore,
-          appVersion: this.appVersion,
-          eventSink: {
-            onSessionEvent: async (event) => {
-              request.reportActivity?.();
-              // child runtime 的事件已经按 childSessionId 落库，但旧链路只把
-              // 少量工具事件镜像给 parent sink，导致 UI 订阅 child topic 后只能拿到打开时
-              // 的 hydration，后续流式内容不会更新。raw child event 只通知父 runtime 的
-              // 外部 sinks，不再次 append，因此不会重复持久化；bootstrap 再按 event.sessionId
-              // 把它路由到 child publisher。
-              await this.notifyEventSinks(event, {
-                ...request.traceContext,
-                sessionId: request.sessionId,
-              });
-              const mirroredEvent = mirrorSubagentToolEvent(event, {
+      const childRuntime = await withPerfPhase(
+        "subagent.child_runtime_construction",
+        () =>
+          new AgentRuntime(
+            request.sessionId,
+            {
+              // 旧 plan 枚举不包含基础权限；拆分后继承完整状态，避免被构造器回退成 build。
+              mode: childMode === "plan" ? this.config.mode : childMode,
+              planEnabled: childMode === "plan",
+              // 模型选择的影响不只在最终 request.model：MCS、内建搜索与 token/media 预算会在
+              // child runtime 内按 default model 预先塑形。同步 child 因此必须把整套执行
+              // 配置都指向父 turn 快照；runner 禁止它转后台，provider registry 则由父 turn
+              // finally 清理，快照不会成为可恢复的 session 配置。
+              modelSelection: cloneModelSelection(childSelection),
+              modelContextBudgetStrategy: this.config.modelContextBudgetStrategy,
+              workingDirectory: request.workingDirectory,
+              // 执行模型只由 child Active Model 投影进 Context；envInfo 不保存第二份模型事实。
+              envInfo: childRuntimeEnvInfo,
+              // Explore 子运行时之前没有继承主会话的流式配置，Protocol 桌面端虽已默认
+              // 开启 modelStreaming，子请求仍会退回 generateText。部分 OpenAI-compatible 端点在
+              // 非流式请求里也返回 SSE `data:` 帧，generateText 会按普通 JSON 解析并报
+              // Invalid JSON response；继承父配置可让子 agent 与主链路走同一 streamText 语义。
+              modelStreaming: this.config.modelStreaming,
+              bashTimeoutPolicy: this.config.bashTimeoutPolicy,
+              midConversationSystem: this.config.midConversationSystem,
+              bashShellSelection,
+              // child 只复用父 runtime 已解析的 instructions snapshot；Project Context 仍不继承。
+              currentDate: this.contextSourceSnapshot?.currentDate ?? this.config.currentDate,
+              subagentContext: {
+                agentPrompt: agentPrompt ?? "",
+                ...(agentsMdInstructions ? { userInstructions: agentsMdInstructions } : {}),
+              },
+              agentName: `oorty-${request.agentType}`,
+              maxTurns: request.maxTurns ?? this.config.subagents?.maxTurns ?? 4,
+              parentSessionId: this.sessionId,
+              taskType: "subagent_child",
+              // 动态工作流灰度门必须结构性继承：
+              // 父会话关着而子代理开着，等于 Agent 工具变成绕过灰度的后门。默认路径（child 继承
+              // 父 registry 可见的工具名）本来就够，但**自定义 agent profile 显式写
+              // `allowedTools: ["CreateWorkflow"]` 时会跳过那次交集**，只剩这一道能挡住。
+              dynamicWorkflowEnabled: this.config.dynamicWorkflowEnabled,
+              // 默认 subagent 已从 Explore 调整为 general-purpose。
+              // toolset 不能再依赖 DEFAULT_SUBAGENT_TYPE，否则默认通用 agent 会被误降级为只读搜索工具面。
+              toolset: builtInExplore ? "explore" : "main",
+              toolAllowlist: childToolAllowlist,
+              toolDisallowlist: this.config.toolDisallowlist,
+              embeddedSearchBackend: this.config.embeddedSearchBackend,
+              nativeSearchEnhancementsEnabled: this.config.nativeSearchEnhancementsEnabled,
+              subagents: {
+                backgroundBashMaxMs: this.config.subagents?.backgroundBashMaxMs,
+                enabled: false,
+              },
+              runtimeFeatures: {
+                ...this.config.runtimeFeatures,
+                browserUse:
+                  request.agentType === BROWSER_TESTER_AGENT_TYPE ||
+                  request.profile.name.toLowerCase() === BROWSER_TESTER_AGENT_TYPE,
+                nodeRepl: !builtInExplore,
+              },
+              mcp: childMcpAccess.config,
+            },
+            {
+              agentTelemetry: this.agentTelemetry.port,
+              agentTelemetryCausation: this.agentTelemetry.captureCausation(),
+              // 前台 child 的生命周期被父 Agent Tool await，使用真实父子 Span；后台 child
+              // 可能晚于父 Tool/Turn 结束，只能作为独立 Trace 用 Link 保留因果关系。
+              agentTelemetryCausationMode: request.background ? "linked_root" : "child",
+              eventStore: this.eventStore,
+              sessionStore: deps.sessionStore,
+              // 子 runtime 继承父的模型请求准入端口：subagent 的请求 provider 同样看得见，
+              // 它们该与父一样喂治理器信号（父是 observer 则子也是 observer）。
+              modelRequestAdmission: this.modelRequestAdmission,
+              modelFactory: childModelFactory,
+              resolveEffectiveModelSelection: deps.resolveEffectiveModelSelection,
+              // 子 runtime 自己仍使用 request.sessionId 做事件持久化和 trace 归档；对外阻塞交互
+              // （permission / AskUserQuestion / provider runtime headers）一律路由回父 session——
+              // 桌面 UI 只认识父 task 的 sessionId。派生收敛在 deriveChildClientPorts 一处，
+              // dwf actor 与 legacy workflow child 走同一条。
+              ...childClientPorts,
+              coordinatorResponsePort: createCoordinatorResponsePort({
                 agentId: request.agentId,
                 agentType: request.agentType,
-                background: request.background,
                 childSessionId: request.sessionId,
-                description: request.description,
-                parentSessionId: this.sessionId,
                 parentToolCallId,
-                parentTurnId: request.traceContext.turnId,
-                toolNameByChildToolCallId: mirroredToolNameByChildToolCallId,
-              });
-              if (!mirroredEvent) return;
+                enqueue: (input) => this.enqueueSubagentMessage(input),
+              }),
+              // Explore 使用独立只读权限配置；general-purpose 和自定义 agent 继承父权限服务。
+              permissionService: builtInExplore
+                ? new PermissionService(defaultPermissionConfig)
+                : this.permissionService,
+              toolScheduler: deps.toolScheduler ?? defaultScheduler,
+              executionPort: deps.executionPort,
+              fileSystemPort: deps.fileSystemPort,
+              // Explore 子运行时会暴露 WebFetch，但之前没有继承主 runtime 的
+              // HTTP client port，导致工具在真正发请求前抛出配置错误，而不是网络请求失败。
+              httpClientPort: deps.httpClientPort,
+              imageProcessorPort: deps.imageProcessorPort,
+              pdfDocumentPort: deps.pdfDocumentPort,
+              memoryRoot: persistentMemory?.rootDir,
+              mcpPort: childMcpAccess.port,
+              skillPort: childSkillPort,
+              artifactStore: deps.artifactStore,
+              browserControlPort: this.browserControlPort ?? deps.browserControlPort,
+              appVersion: this.appVersion,
+              eventSink: {
+                onSessionEvent: async (event) => {
+                  request.reportActivity?.();
+                  // child runtime 的事件已经按 childSessionId 落库，但旧链路只把
+                  // 少量工具事件镜像给 parent sink，导致 UI 订阅 child topic 后只能拿到打开时
+                  // 的 hydration，后续流式内容不会更新。raw child event 只通知父 runtime 的
+                  // 外部 sinks，不再次 append，因此不会重复持久化；bootstrap 再按 event.sessionId
+                  // 把它路由到 child publisher。
+                  await this.notifyEventSinks(event, {
+                    ...request.traceContext,
+                    sessionId: request.sessionId,
+                  });
+                  const mirroredEvent = mirrorSubagentToolEvent(event, {
+                    agentId: request.agentId,
+                    agentType: request.agentType,
+                    background: request.background,
+                    childSessionId: request.sessionId,
+                    description: request.description,
+                    parentSessionId: this.sessionId,
+                    parentToolCallId,
+                    parentTurnId: request.traceContext.turnId,
+                    toolNameByChildToolCallId: mirroredToolNameByChildToolCallId,
+                  });
+                  if (!mirroredEvent) return;
 
-              // parent mirror 保留原语义：父会话只看到 subagent 摘要/工具活动，raw child
-              // 正文不会污染父 timeline。
-              await this.notifyEventSinks(mirroredEvent, {
-                ...request.traceContext,
-                sessionId: this.sessionId,
-              });
+                  // parent mirror 保留原语义：父会话只看到 subagent 摘要/工具活动，raw child
+                  // 正文不会污染父 timeline。
+                  await this.notifyEventSinks(mirroredEvent, {
+                    ...request.traceContext,
+                    sessionId: this.sessionId,
+                  });
+                },
+              },
+              logger: this.logger,
+              traceContext: request.traceContext,
             },
-          },
-          logger: this.logger,
-          traceContext: request.traceContext,
-        },
+          ),
       );
 
       const resumesExistingChild = request.resumeFromStore === true;
@@ -375,9 +404,11 @@ export function createDefaultSubagentPort(
       } else {
         // 父会话过去先发布 SubagentSpawned，child 的首轮 executeTurn 才落库。
         // 并发派生时目录查询会在两者之间读到少一个 child。这里把持久化提升为发布前闸门。
-        await childRuntime.ensureSessionPersistedForExternalActivity(request.prompt, {
-          traceContext: request.traceContext,
-        });
+        await withPerfPhase("subagent.session_persist", () =>
+          childRuntime.ensureSessionPersistedForExternalActivity(request.prompt, {
+            traceContext: request.traceContext,
+          }),
+        );
       }
       await notifySessionReady();
       if (!resumesExistingChild) {
@@ -396,14 +427,16 @@ export function createDefaultSubagentPort(
       }
       request.registerMessageSink?.(createSubagentMessageSink(childRuntime, request));
       try {
-        return await childRuntime.executeTurn(request.prompt, undefined, {
-          abortSignal: options?.signal,
-          // 子 Runtime 的首轮输入来自父 Agent，而不是真实用户直接输入；保留源事实，避免
-          // Subagent Turn 在 Trace 和成功率报表里被误归类为 user。
-          inputSource: "subagent",
-          inputPresentation: "coordinator_input",
-          traceContext: request.traceContext,
-        });
+        return await withPerfPhase("subagent.turn", () =>
+          childRuntime.executeTurn(request.prompt, undefined, {
+            abortSignal: options?.signal,
+            // 子 Runtime 的首轮输入来自父 Agent，而不是真实用户直接输入；保留源事实，避免
+            // Subagent Turn 在 Trace 和成功率报表里被误归类为 user。
+            inputSource: "subagent",
+            inputPresentation: "coordinator_input",
+            traceContext: request.traceContext,
+          }),
+        );
       } finally {
         const cancelled = options?.signal?.aborted === true;
         childRuntime.sealBackgroundTaskNotifications({

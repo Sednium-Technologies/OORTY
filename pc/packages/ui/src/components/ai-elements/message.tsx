@@ -11,8 +11,8 @@ import { ButtonGroup, ButtonGroupText } from "../ui/button-group.js";
 import { cn } from "../lib/utils.js";
 import { cjk } from "@streamdown/cjk";
 import { code } from "@streamdown/code";
-import { createMathPlugin } from "@streamdown/math";
-import { mermaid } from "@streamdown/mermaid";
+import type { MathPlugin } from "@streamdown/math";
+import type { DiagramPlugin } from "@streamdown/mermaid";
 import type { EditorInfo, FileStat, OpenInEditorOptions } from "@oorty/shared";
 import type { UIMessage } from "ai";
 import { ChevronLeftIcon, ChevronRightIcon, CopyIcon, ExternalLinkIcon } from "lucide-react";
@@ -397,9 +397,60 @@ export interface MessageFileLinkTarget {
   workspaceRemoteSessionId?: string;
 }
 
-// @streamdown/math 默认不解析 `$...$` 行内公式，导致客户消息里块级 `$$...$$`
-// 能渲染而 `$c(\mathbf{r})$` 会原样显示；聊天消息需要兼容常见 Markdown/LaTeX 输出。
-const messageMathPlugin = createMathPlugin({ singleDollarTextMath: true });
+// @streamdown/math 与 @streamdown/mermaid 体积较大，仅在消息正文实际包含公式或 mermaid 围栏时按需加载。
+let cachedMessageMathPlugin: MathPlugin | null = null;
+let messageMathPluginPromise: Promise<MathPlugin> | null = null;
+let cachedMessageMermaidPlugin: DiagramPlugin | null = null;
+let messageMermaidPluginPromise: Promise<DiagramPlugin> | null = null;
+
+function markdownContainsMath(markdown: string): boolean {
+  return markdown.includes("$") || markdown.includes("\\(") || markdown.includes("\\[");
+}
+
+const mermaidFenceHintPattern = /(?:^|\n)[ \t]*(?:`{3,}|~{3,})[ \t]*(?:mermaid|mmd)\b/i;
+
+function markdownContainsMermaidFence(markdown: string): boolean {
+  return mermaidFenceHintPattern.test(markdown);
+}
+
+function loadMessageMathPlugin(): Promise<MathPlugin> {
+  if (cachedMessageMathPlugin) {
+    return Promise.resolve(cachedMessageMathPlugin);
+  }
+  if (!messageMathPluginPromise) {
+    messageMathPluginPromise = import("@streamdown/math")
+      .then(({ createMathPlugin }) => {
+        // @streamdown/math 默认不解析 `$...$` 行内公式，导致客户消息里块级 `$$...$$`
+        // 能渲染而 `$c(\mathbf{r})$` 会原样显示；聊天消息需要兼容常见 Markdown/LaTeX 输出。
+        const plugin = createMathPlugin({ singleDollarTextMath: true });
+        cachedMessageMathPlugin = plugin;
+        return plugin;
+      })
+      .catch((error) => {
+        messageMathPluginPromise = null;
+        throw error;
+      });
+  }
+  return messageMathPluginPromise;
+}
+
+function loadMessageMermaidPlugin(): Promise<DiagramPlugin> {
+  if (cachedMessageMermaidPlugin) {
+    return Promise.resolve(cachedMessageMermaidPlugin);
+  }
+  if (!messageMermaidPluginPromise) {
+    messageMermaidPluginPromise = import("@streamdown/mermaid")
+      .then(({ mermaid }) => {
+        cachedMessageMermaidPlugin = mermaid;
+        return mermaid;
+      })
+      .catch((error) => {
+        messageMermaidPluginPromise = null;
+        throw error;
+      });
+  }
+  return messageMermaidPluginPromise;
+}
 
 function disableSingleTilde(plugin: Pluggable): Pluggable {
   if (!Array.isArray(plugin)) {
@@ -425,7 +476,7 @@ const messageCjkPlugin: typeof cjk = {
   remarkPlugins: [...cjk.remarkPluginsBefore, ...messageCjkRemarkPluginsAfter],
   remarkPluginsAfter: messageCjkRemarkPluginsAfter,
 };
-const streamdownPlugins = { cjk: messageCjkPlugin, code, math: messageMathPlugin, mermaid };
+const baseStreamdownPlugins = { cjk: messageCjkPlugin, code };
 const messageLinkSafety = { enabled: false } as const;
 // `decoration-dashed` 会把原有的细圆点下划线绘制成短线段；这里只改变下划线的
 // 出现时机，继续使用 `dotted` 保留原视觉形态。
@@ -1348,6 +1399,72 @@ export const MessageResponse = memo(
           ),
         ),
       [projectedCitationMarkdown],
+    );
+    const needsMathPlugin = useMemo(() => markdownContainsMath(targetMarkdown), [targetMarkdown]);
+    const needsMermaidPlugin = useMemo(
+      () => markdownContainsMermaidFence(targetMarkdown),
+      [targetMarkdown],
+    );
+    const [mathPlugin, setMathPlugin] = useState<MathPlugin | null>(() =>
+      needsMathPlugin ? cachedMessageMathPlugin : null,
+    );
+    const [mermaidPlugin, setMermaidPlugin] = useState<DiagramPlugin | null>(() =>
+      needsMermaidPlugin ? cachedMessageMermaidPlugin : null,
+    );
+
+    useEffect(() => {
+      if (!needsMathPlugin) {
+        return;
+      }
+      if (cachedMessageMathPlugin) {
+        setMathPlugin(cachedMessageMathPlugin);
+        return;
+      }
+      let cancelled = false;
+      void loadMessageMathPlugin()
+        .then((loaded) => {
+          if (!cancelled) {
+            setMathPlugin(loaded);
+          }
+        })
+        .catch((error) => {
+          logger.warn("[MessageResponse] 加载 @streamdown/math 失败", error);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }, [needsMathPlugin]);
+
+    useEffect(() => {
+      if (!needsMermaidPlugin) {
+        return;
+      }
+      if (cachedMessageMermaidPlugin) {
+        setMermaidPlugin(cachedMessageMermaidPlugin);
+        return;
+      }
+      let cancelled = false;
+      void loadMessageMermaidPlugin()
+        .then((loaded) => {
+          if (!cancelled) {
+            setMermaidPlugin(loaded);
+          }
+        })
+        .catch((error) => {
+          logger.warn("[MessageResponse] 加载 @streamdown/mermaid 失败", error);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }, [needsMermaidPlugin]);
+
+    const streamdownPlugins = useMemo(
+      () => ({
+        ...baseStreamdownPlugins,
+        ...(needsMathPlugin && mathPlugin ? { math: mathPlugin } : {}),
+        ...(needsMermaidPlugin && mermaidPlugin ? { mermaid: mermaidPlugin } : {}),
+      }),
+      [mathPlugin, mermaidPlugin, needsMathPlugin, needsMermaidPlugin],
     );
     const streamdownMode = resolveMessageStreamdownMode(renderStreaming);
     const messageRemarkPlugins = useMemo<PluggableList>(

@@ -15,6 +15,7 @@ import type {
   OortySessionMessagesParams,
   OortySessionReadParams,
   OortySessionReadWorkspacePresentationParams,
+  OortySessionSetWorkspaceOrchestratorConfigParams,
   OortySessionResumeParams,
   OortySessionSetModeParams,
   OortySessionSetModelParams,
@@ -216,6 +217,10 @@ export function createOortySessionService({
 
     readWorkspacePresentation(params: OortySessionReadWorkspacePresentationParams) {
       return agentService.readWorkspacePresentation(params);
+    },
+
+    setWorkspaceOrchestratorConfig(params: OortySessionSetWorkspaceOrchestratorConfigParams) {
+      return agentService.setWorkspaceOrchestratorConfig(params);
     },
 
     async createSession(params: OortySessionCreateParams) {

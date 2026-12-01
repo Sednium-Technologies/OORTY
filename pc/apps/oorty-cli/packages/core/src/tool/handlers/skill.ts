@@ -83,7 +83,9 @@ export const skillToolEntry: ToolEntry = {
 
 When users ask you to perform tasks, check if any of the available skills match. Skills provide specialized capabilities and domain knowledge.
 
-When users reference a "slash command" or "/<something>", they are referring to a skill. Use this tool to invoke it.
+When users reference a skill by name or with a \`$name\` mention, use this tool to invoke it.
+
+Slash commands such as \`/swarm\`, \`/zen-mode\`, \`/goal\`, or \`/help\` are built-in CLI commands, not skills. Never call this tool for a slash command name.
 
 How to invoke:
 - Set \`skill\` to the exact name of an available skill (no leading slash). For plugin-namespaced skills use the fully qualified \`plugin:skill\` form.

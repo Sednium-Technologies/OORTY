@@ -585,7 +585,7 @@ function AssistantHistoryStatus({
           : intl.formatMessage({ id: "chat.history.worked" });
 
   return (
-    <div className="flex w-full border-b border-[var(--color-border)]/50 pb-2">
+    <div className="flex w-full py-1">
       <CollapsibleTrigger asChild>
         <button
           type="button"

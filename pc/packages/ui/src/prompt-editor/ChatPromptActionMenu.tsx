@@ -9,7 +9,15 @@ import { getSessionMentionWorkspaceScope } from "@/mentions/mentionPanelRouting.
 import { useChatViewActiveTaskProvider } from "@/v4/activeTaskProvider.js";
 import { useMemo, useRef, useState, type MutableRefObject } from "react";
 import type { EditorState } from "lexical";
-import { GoalIcon, Info, PaperclipIcon, PlusIcon, Workflow } from "lucide-react";
+import {
+  BrainCircuit,
+  GoalIcon,
+  Info,
+  PaperclipIcon,
+  PlusIcon,
+  Users,
+  Workflow,
+} from "lucide-react";
 import { ControlHintTooltip } from "@/ControlHintTooltip.js";
 import { Button } from "@/components/ui/button.js";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover.js";
@@ -28,6 +36,8 @@ import { usePluginsMentionProvider } from "@/mentions/providers/pluginsMentionPr
  */
 const QUICK_COMMANDS = {
   goal: { id: "add-goal", labelId: "chat.goalBanner.label", Icon: GoalIcon },
+  "zen-mode": { id: "add-zen-mode", labelId: "chat.composer.addZen", Icon: BrainCircuit },
+  swarm: { id: "add-swarm", labelId: "chat.composer.addSwarm", Icon: Users },
   workflow: { id: "add-workflow", labelId: "chat.composer.addWorkflow", Icon: Workflow },
 } as const;
 type QuickCommand = keyof typeof QUICK_COMMANDS;
@@ -230,6 +240,18 @@ export function ChatPromptActionMenu({
             emptyDraft && available && !excludedSlashCommandNames?.includes(command);
           setQuickCommands([
             ...(offered("goal", sessionId === null) ? (["goal"] as const) : []),
+            ...(offered(
+              "zen-mode",
+              slashCommands.some((entry) => normalizeSlashCommandValue(entry.name) === "zen-mode"),
+            )
+              ? (["zen-mode"] as const)
+              : []),
+            ...(offered(
+              "swarm",
+              slashCommands.some((entry) => normalizeSlashCommandValue(entry.name) === "swarm"),
+            )
+              ? (["swarm"] as const)
+              : []),
             ...(offered(
               "workflow",
               slashCommands.some((entry) => normalizeSlashCommandValue(entry.name) === "workflow"),

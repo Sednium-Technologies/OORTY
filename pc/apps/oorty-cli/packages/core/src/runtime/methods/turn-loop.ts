@@ -10,6 +10,7 @@ import {
   buildRuntimeModeReminderBody,
   buildPlanModeExitReminderBody,
   buildRuntimeOutputStyleReminderBody,
+  buildAifTurnReminderBody,
   buildTodoReminderBody,
   buildRuntimeProviderRequestMessages,
   createCompactRapidRefillError,
@@ -163,6 +164,14 @@ export async function runRegularTurnLoop(
       // 需要进入内存历史参与后续 request 的增量轨迹；但不把它落 session。
       commitTurnRequestEntries(this, state.turnRequestState, [
         systemReminderAttachmentEntry("output_style", outputStyleReminderBody),
+      ]);
+    }
+    const aifReminderBody = !outputTokenRecoveryActive
+      ? buildAifTurnReminderBody(state.turnRequestState.entries, state.modelStepCount)
+      : null;
+    if (aifReminderBody) {
+      commitTurnRequestEntries(this, state.turnRequestState, [
+        systemReminderAttachmentEntry("aif_reminder", aifReminderBody),
       ]);
     }
     const providerEntries = [...state.turnRequestState.entries];

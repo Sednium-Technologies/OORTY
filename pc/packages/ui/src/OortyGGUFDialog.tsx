@@ -25,10 +25,12 @@ export const OortyGGUFDialog = memo(function OortyGGUFDialog({
   const native = platform.oortyNative;
   const [status, setStatus] = useState<OortyGGUFStatus | null>(null);
   const [modelPath, setModelPath] = useState("");
+  const [mmprojPath, setMmprojPath] = useState("");
   const [gpuLayers, setGpuLayers] = useState(99);
   const [contextSize, setContextSize] = useState(8192);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [hardwareInfo, setHardwareInfo] = useState<string>("");
 
   const fetchStatus = useCallback(async () => {
     if (!native) return;
@@ -36,6 +38,13 @@ export const OortyGGUFDialog = memo(function OortyGGUFDialog({
       const nextStatus = await native.getGGUFStatus();
       setStatus(nextStatus);
       setModelPath((currentPath) => currentPath || nextStatus.modelPath || "");
+      setMmprojPath((currentMmproj) => currentMmproj || nextStatus.mmprojPath || "");
+      if (native.getHardwareProfile) {
+        const profile = await native.getHardwareProfile();
+        setHardwareInfo(
+          `${profile.gpuVendor.toUpperCase()} (${profile.vulkanAvailable ? "Vulkan" : profile.cudaAvailable ? "CUDA" : "CPU"}) • ${profile.cpuCores} Cores • ${profile.totalRamGb}GB RAM`
+        );
+      }
     } catch (error) {
       logger.warn("Oorty GGUF status unavailable", error);
     }
@@ -52,9 +61,27 @@ export const OortyGGUFDialog = memo(function OortyGGUFDialog({
     if (!native) return;
     try {
       const path = await native.selectGGUFModel();
-      if (path) setModelPath(path);
+      if (path) {
+        setModelPath(path);
+        if (native.inspectModel) {
+          const cap = await native.inspectModel(path, mmprojPath);
+          if (cap.vision) {
+            logger.info("Selected model has vision capabilities");
+          }
+        }
+      }
     } catch (error) {
       logger.warn("Oorty GGUF model selection failed", error);
+    }
+  };
+
+  const handleSelectMmproj = async () => {
+    if (!native) return;
+    try {
+      const path = await native.selectMmproj?.();
+      if (path) setMmprojPath(path);
+    } catch (error) {
+      logger.warn("Oorty GGUF mmproj selection failed", error);
     }
   };
 
@@ -67,7 +94,12 @@ export const OortyGGUFDialog = memo(function OortyGGUFDialog({
     setErrorMessage(null);
     setLoading(true);
     try {
-      await native.startGGUFServer({ modelPath, gpuLayers, contextSize });
+      await native.startGGUFServer({
+        modelPath,
+        gpuLayers,
+        contextSize,
+        mmprojPath: mmprojPath.trim() || undefined,
+      });
       await fetchStatus();
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Failed to start llama-server");
@@ -141,9 +173,16 @@ export const OortyGGUFDialog = memo(function OortyGGUFDialog({
 
           {/* Model File Selection */}
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-              Model File (.gguf):
-            </label>
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                Model File (.gguf):
+              </label>
+              {status?.isVisionReady && (
+                <Badge variant="outline" className="text-[10px] bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/30">
+                  Vision Ready
+                </Badge>
+              )}
+            </div>
             <div className="flex gap-2">
               <Input
                 value={modelPath}
@@ -164,6 +203,41 @@ export const OortyGGUFDialog = memo(function OortyGGUFDialog({
               </Button>
             </div>
           </div>
+
+          {/* Optional Vision Projector (mmproj) */}
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-neutral-700 dark:text-neutral-300 flex items-center justify-between">
+              <span>Vision Projector (optional .gguf mmproj):</span>
+              {mmprojPath && (
+                <span className="text-[10px] text-purple-500 font-normal">Enabled</span>
+              )}
+            </label>
+            <div className="flex gap-2">
+              <Input
+                value={mmprojPath}
+                onChange={(e) => setMmprojPath(e.target.value)}
+                placeholder="/path/to/mmproj-model-f16.gguf"
+                disabled={status?.running || loading}
+                className="text-xs font-mono bg-white dark:bg-[#222222] border-neutral-200 dark:border-neutral-700"
+              />
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleSelectMmproj}
+                disabled={status?.running || loading}
+                className="shrink-0 gap-1.5 text-xs border-neutral-200 dark:border-neutral-700"
+              >
+                <FolderOpen className="w-3.5 h-3.5 text-purple-500" />
+                Browse
+              </Button>
+            </div>
+          </div>
+
+          {hardwareInfo && (
+            <div className="text-[11px] font-mono text-neutral-500 px-1">
+              ⚡ Hardware: {hardwareInfo}
+            </div>
+          )}
 
           {/* Execution Configuration */}
           <div className="grid grid-cols-2 gap-3">

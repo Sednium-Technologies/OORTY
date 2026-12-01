@@ -1,6 +1,6 @@
 import type { OortyEnv } from "./env.js";
 
-export const DEFAULT_OORTY_ENDPOINT_ORIGIN = "https://oorty.z.ai";
+export const DEFAULT_OORTY_ENDPOINT_ORIGIN = "https://oorty.sednium.com";
 export const DEFAULT_BIGMODEL_API_ORIGIN = "https://bigmodel.cn";
 export const DEFAULT_ZAI_OAUTH_ORIGIN = "https://chat.z.ai";
 export const DEFAULT_ZAI_BUSINESS_BASE_URL = "https://api.z.ai";

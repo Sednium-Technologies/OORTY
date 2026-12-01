@@ -46,8 +46,15 @@ import { dirname, join } from "node:path";
 import {
   isBuiltInExploreAgentProfile,
   normalizeAgentProfiles,
+  getRoleDefaultModelSelection,
+  getRoleFallbackChain,
+  getRoleDefaultBudget,
+  evaluateSubagentBudget,
   type AgentProfile,
+  type SubagentExecutionBudget,
+  type SubagentRunTelemetry,
 } from "./profile.js";
+import type { ModelSelection } from "@oorty/shared";
 import { EXPLORE_AGENT_ALLOWED_TOOLS } from "./explore-tools.js";
 import { formatLocalAgentTaskNotification } from "./completion-notification.js";
 import { filterSubagentChildToolNames } from "./tool-policy.js";
@@ -126,6 +133,64 @@ export interface ExploreSubagentPortOptions {
   inactivityTimeoutMs?: number;
   autoBackgroundMs?: number;
   logger?: Logger;
+}
+
+export function resolveSubagentEffectiveModel(
+  profile: AgentProfile,
+  agentType: string,
+  modelOverride?: ModelSelection,
+): {
+  effectiveModel: ModelSelection;
+  provider: string;
+  model: string;
+  selectionReason: "override" | "explicit" | "role_default" | "inherited";
+} {
+  if (modelOverride) {
+    return {
+      effectiveModel: modelOverride,
+      provider: modelOverride.providerId,
+      model: `${modelOverride.providerId}/${modelOverride.modelId}`,
+      selectionReason: "override",
+    };
+  }
+  if (profile.modelSelection) {
+    return {
+      effectiveModel: profile.modelSelection,
+      provider: profile.modelSelection.providerId,
+      model: `${profile.modelSelection.providerId}/${profile.modelSelection.modelId}`,
+      selectionReason: "explicit",
+    };
+  }
+  const roleDefault = getRoleDefaultModelSelection(profile.name, agentType);
+  if (roleDefault) {
+    return {
+      effectiveModel: roleDefault,
+      provider: roleDefault.providerId,
+      model: `${roleDefault.providerId}/${roleDefault.modelId}`,
+      selectionReason: "role_default",
+    };
+  }
+  const inherited: ModelSelection = { providerId: "opencode", modelId: "deepseek-v4.1-flash" };
+  return {
+    effectiveModel: inherited,
+    provider: inherited.providerId,
+    model: `${inherited.providerId}/${inherited.modelId}`,
+    selectionReason: "inherited",
+  };
+}
+
+export function calculateEstimatedModelCost(
+  _model: ModelSelection,
+  usage?: { inputTokens?: number; outputTokens?: number; cacheReadTokens?: number },
+): number {
+  if (!usage) return 0;
+  const input = usage.inputTokens ?? 0;
+  const output = usage.outputTokens ?? 0;
+  const cacheRead = usage.cacheReadTokens ?? 0;
+  return (
+    Math.round(((cacheRead * 0.1 + (input - cacheRead) * 0.5 + output * 1.5) / 1_000_000) * 100_000) /
+    100_000
+  );
 }
 
 export function createExploreSubagentPort(options: ExploreSubagentPortOptions): SubagentPort {
@@ -232,6 +297,14 @@ export function createExploreSubagentPort(options: ExploreSubagentPortOptions): 
         },
         {
           onSessionReady: async () => {
+            const effective = resolveSubagentEffectiveModel(
+              profile,
+              request.agentType,
+              runOptions?.modelOverride?.selection,
+            );
+            const budget = profile.budget ?? getRoleDefaultBudget(profile.name, request.agentType);
+            const fallbackChain = getRoleFallbackChain(profile.name, request.agentType);
+
             await emitSubagentEvent(
               options,
               SessionEventType.SubagentSpawned,
@@ -246,9 +319,12 @@ export function createExploreSubagentPort(options: ExploreSubagentPortOptions): 
                 parentToolCallId: request.parentToolCallId,
                 status: "running",
                 allowedTools: [...resolveAllowedTools(profile, options)],
-                model: profile.modelSelection
-                  ? `${profile.modelSelection.providerId}/${profile.modelSelection.modelId}`
-                  : undefined,
+                model: effective.model,
+                provider: effective.provider,
+                effectiveModel: effective.effectiveModel,
+                selectionReason: effective.selectionReason,
+                budget,
+                fallbackChain,
               },
             );
             readyGate.resolve();
@@ -478,6 +554,14 @@ export function createExploreSubagentPort(options: ExploreSubagentPortOptions): 
         },
         {
           onSessionReady: async () => {
+            const effective = resolveSubagentEffectiveModel(
+              profile,
+              request.agentType,
+              startOptions?.model,
+            );
+            const budget = profile.budget ?? getRoleDefaultBudget(profile.name, request.agentType);
+            const fallbackChain = getRoleFallbackChain(profile.name, request.agentType);
+
             await emitSubagentEvent(
               options,
               SessionEventType.SubagentSpawned,
@@ -494,9 +578,12 @@ export function createExploreSubagentPort(options: ExploreSubagentPortOptions): 
                 status: "running",
                 allowedTools: [...resolveAllowedTools(profile, options)],
                 outputFile: lifecycle.outputFile,
-                model: profile.modelSelection
-                  ? `${profile.modelSelection.providerId}/${profile.modelSelection.modelId}`
-                  : undefined,
+                model: effective.model,
+                provider: effective.provider,
+                effectiveModel: effective.effectiveModel,
+                selectionReason: effective.selectionReason,
+                budget,
+                fallbackChain,
               },
             );
             readyGate.resolve();
@@ -1021,6 +1108,13 @@ async function resumeTerminalAgentInBackground(
     {
       resumeFromStore: true,
       onSessionReady: async () => {
+        const effective = resolveSubagentEffectiveModel(
+          lifecycle.profile,
+          resumeRequest.agentType,
+        );
+        const budget = lifecycle.profile.budget ?? getRoleDefaultBudget(lifecycle.profile.name, resumeRequest.agentType);
+        const fallbackChain = getRoleFallbackChain(lifecycle.profile.name, resumeRequest.agentType);
+
         await emitSubagentEvent(
           options,
           SessionEventType.SubagentSpawned,
@@ -1037,6 +1131,12 @@ async function resumeTerminalAgentInBackground(
             prompt: resumeRequest.prompt,
             resumed: true,
             status: "running",
+            model: effective.model,
+            provider: effective.provider,
+            effectiveModel: effective.effectiveModel,
+            selectionReason: effective.selectionReason,
+            budget,
+            fallbackChain,
           },
         );
         readyGate.resolve();
@@ -1167,6 +1267,51 @@ async function runAgentToCompletion(
   const totalToolUseCount = resolveSubagentToolUseCount(childResult.events);
   const totalDurationMs = Date.now() - lifecycle.startedAt;
 
+  const budget = lifecycle.profile.budget ?? getRoleDefaultBudget(lifecycle.profile.name, request.agentType);
+  const budgetResult = evaluateSubagentBudget(budget, {
+    durationMs: totalDurationMs,
+    totalTokens: totalTokens ?? 0,
+    toolCalls: totalToolUseCount,
+  });
+
+  let responseText = childResult.response;
+  if (budgetResult.exceeded) {
+    const budgetPrefix = `[BUDGET LIMIT REACHED: ${budgetResult.reason} (limit: ${budgetResult.limit}, actual: ${budgetResult.actual})]\n\n`;
+    if (!responseText.startsWith("[BUDGET LIMIT REACHED:")) {
+      responseText = `${budgetPrefix}${responseText}`;
+    }
+  }
+
+  const effective = resolveSubagentEffectiveModel(
+    lifecycle.profile,
+    request.agentType,
+    runOptions?.modelOverride?.selection,
+  );
+  const estimatedCost = calculateEstimatedModelCost(effective.effectiveModel, usage);
+
+  const telemetry: SubagentRunTelemetry = {
+    effectiveModel: effective.effectiveModel,
+    selectionReason: effective.selectionReason,
+    retryAndFallbackLog: [],
+    tokenUsage: {
+      inputTokens: usage?.inputTokens ?? 0,
+      outputTokens: usage?.outputTokens ?? 0,
+      cacheReadTokens: usage?.cacheReadTokens ?? 0,
+      totalTokens: totalTokens ?? 0,
+    },
+    estimatedCost,
+    toolCallsCount: totalToolUseCount,
+    totalDurationMs,
+    budget,
+    budgetHit: budgetResult.exceeded
+      ? {
+          reason: budgetResult.reason!,
+          limit: budgetResult.limit!,
+          actual: budgetResult.actual!,
+        }
+      : undefined,
+  };
+
   const output: AgentCompletedOutput = {
     status: "completed",
     agentId: lifecycle.agentId,
@@ -1176,13 +1321,15 @@ async function runAgentToCompletion(
     content: [
       {
         type: "text",
-        text: childResult.response,
+        text: responseText,
       },
     ],
     totalToolUseCount,
     totalDurationMs,
     ...(totalTokens === undefined ? {} : { totalTokens }),
     ...(usage === undefined ? {} : { usage }),
+    telemetry: telemetry as unknown as Record<string, unknown>,
+    budgetHit: budgetResult.exceeded,
   };
 
   return { events: childResult.events, output };
@@ -1934,6 +2081,8 @@ async function writeCompletedAgentArtifacts(
     totalTokens: output.totalTokens,
     totalToolUseCount: output.totalToolUseCount,
     usage: output.usage,
+    telemetry: output.telemetry,
+    budgetHit: output.budgetHit,
   });
 }
 

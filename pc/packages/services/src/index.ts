@@ -285,6 +285,12 @@ export { ISettingsSyncService } from "./settings-sync/settingsSync.js";
 
 export { IFeedbackService } from "./feedback/feedback.js";
 export type { FeedbackUploadProgress } from "./feedback/feedback.js";
+export {
+  buildIssueReport,
+  redactDiagnosticSecrets,
+  type IssueReportInput,
+  type IssueReportResult,
+} from "./feedback/issueReportBuilder.js";
 export { IPromptAttachmentTransferService } from "./prompt-attachment-transfer/promptAttachmentTransfer.js";
 export type {
   PromptAttachmentStageParams,
@@ -310,3 +316,24 @@ export type {
   FeedbackTicketType,
 } from "@oorty/shared";
 export { IClientConfigService } from "./client-config/clientConfig.js";
+export {
+  Harness2Orchestrator,
+  MAX_HARNESS2_PROPOSALS,
+  DEFAULT_HARNESS2_TIMEOUT_MS,
+  DEFAULT_HARNESS2_RECALL_TOP_K,
+  boundMaxProposals,
+  scoreProbeVerdict,
+  selectWinningVerdict,
+  computeExperienceImportance,
+  type ProbeRunner,
+  type Harness2ProposeInput,
+  type Harness2ComposeInput,
+  type Harness2OrchestratorDeps,
+} from "./harness2/harness2Orchestrator.js";
+export {
+  RosetteGatewayClient,
+  type RosetteFetchFn,
+  type RosetteModelEntry,
+  type RosetteOrchestrateRequest,
+  type RosetteOrchestrateResult,
+} from "./rosette/rosetteGatewayClient.js";

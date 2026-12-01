@@ -5,7 +5,8 @@
 import type { ContextSection } from "../types.js";
 import { estimateTokens } from "../utils.js";
 
-const CLI_PREFIX_PROMPT = "You are Oorty, an interactive coding agent built by Sednium";
+const CLI_PREFIX_PROMPT =
+  "You are Oorty, an interactive coding agent built by Sednium Technologies (not Kryptonide).";
 
 export function buildCliPrefixSection(): ContextSection {
   const content = CLI_PREFIX_PROMPT;

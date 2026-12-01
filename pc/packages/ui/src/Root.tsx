@@ -144,6 +144,7 @@ export function Root(props: RootProps) {
 function RootInner({
   services,
   platform,
+  surfaceMode = "desktop",
   initialWorkspaceAbsPath,
   unavailableWorkspacePath,
   initialWorkspaceIdentity,
@@ -160,6 +161,10 @@ function RootInner({
   allowRemoteWorkspace = true,
   initialWorkspaceLoadingFallback,
 }: RootProps) {
+  const isMobileRemote = surfaceMode === "mobile-remote";
+  const effectiveIsDesktop = isMobileRemote ? false : isDesktop;
+  const effectiveIsMacDesktop = isMobileRemote ? false : isMacDesktop;
+  const effectiveIsWindowsDesktop = isMobileRemote ? false : isWindowsDesktop;
   useEffect(() => {
     setMcpStorePlatform(platform);
     // 对话 UI perf 只属于 desktop-continuous；Web/mobile 即使能看到权威状态也不装 reporter。
@@ -318,6 +323,7 @@ function RootInner({
         askUserQuestionAutoResolutionEnabled:
           appSettings.askUserQuestionAutoResolutionEnabled !== false,
         modelIoFullRetentionEnabled: appSettings.modelIoFullRetentionEnabled === true,
+        ...(appSettings.harness2 ? { harness2: appSettings.harness2 } : {}),
       })
       .catch((error) => {
         logger.warn("[settings] 初始化运行时偏好失败", error);
@@ -327,6 +333,7 @@ function RootInner({
         askUserQuestionAutoResolutionEnabled:
           appSettings.askUserQuestionAutoResolutionEnabled !== false,
         modelIoFullRetentionEnabled: appSettings.modelIoFullRetentionEnabled === true,
+        ...(appSettings.harness2 ? { harness2: appSettings.harness2 } : {}),
       })
       .catch((error) => {
         logger.warn("[settings] 初始化 Bot 运行时偏好失败", error);
@@ -334,6 +341,7 @@ function RootInner({
   }, [
     appSettings?.askUserQuestionAutoResolutionEnabled,
     appSettings?.modelIoFullRetentionEnabled,
+    appSettings?.harness2,
     services.botsService,
     services.oortyAgentService,
   ]);
@@ -951,15 +959,15 @@ function RootInner({
   }, [remoteConnectionInProgress, resetRemoteConnectionLogs]);
 
   const settingsLayerProps = {
-    isDesktop,
-    isMacDesktop,
-    isWindowsDesktop,
+    isDesktop: effectiveIsDesktop,
+    isMacDesktop: effectiveIsMacDesktop,
+    isWindowsDesktop: effectiveIsWindowsDesktop,
     captionWorkspacePath: activeWorkspacePath,
     onBack: activeWorkspacePath ? handleBackFromSettings : undefined,
     onCreateTask: handleCreateTask,
     onOpenWorkspace: handleOpenWorkspace,
     allowOpenWorkspace,
-    onLogin: !user && !isDesktop ? handleOpenLoginEntry : undefined,
+    onLogin: !user && !effectiveIsDesktop ? handleOpenLoginEntry : undefined,
     onLogout: user ? handleLogout : undefined,
     user,
   };
@@ -967,7 +975,7 @@ function RootInner({
   if (isStartupRenderBlocked) {
     const loadingLabel = intl.formatMessage({ id: "common.loading" });
     return (
-      <RootShell>
+      <RootShell surfaceMode={surfaceMode}>
         {rootModelSelectionErrorNode}
         {remoteConnectionDialog}
         {directoryBrowserDialog}
@@ -981,7 +989,7 @@ function RootInner({
 
   if (welcomeScreenOpenReason) {
     return (
-      <RootShell>
+      <RootShell surfaceMode={surfaceMode}>
         {rootModelSelectionErrorNode}
         {remoteConnectionDialog}
         {directoryBrowserDialog}
@@ -992,14 +1000,14 @@ function RootInner({
 
   if (
     !workspaceShellPath &&
-    !isDesktop &&
+    !effectiveIsDesktop &&
     initialWorkspaceAbsPath &&
     initialWorkspaceLoadingFallback
   ) {
     // 非桌面入口的 workspace tab 由 effect 注入，首帧不能返回 null。
     // 这里延续入口 loading，等任务列表有 workspaceShellPath 后再切换，避免露出浏览器白底。
     return (
-      <RootShell>
+      <RootShell surfaceMode={surfaceMode}>
         {rootModelSelectionErrorNode}
         {initialWorkspaceLoadingFallback}
         {directoryBrowserDialog}
@@ -1008,15 +1016,17 @@ function RootInner({
   }
 
   return (
-    <RootShell>
+    <RootShell surfaceMode={surfaceMode}>
       {rootModelSelectionErrorNode}
       {remoteConnectionDialog}
       {directoryBrowserDialog}
       <OccupationOnboarding
-        showWindowControls={Boolean(isWindowsDesktop || (isDesktop && !isMacDesktop))}
+        showWindowControls={Boolean(
+          !isMobileRemote && (effectiveIsWindowsDesktop || (effectiveIsDesktop && !effectiveIsMacDesktop)),
+        )}
         showChildrenWhileLoading={!workspaceShellPath && isSettingsTabActive}
-        isMacDesktop={isMacDesktop}
-        isWindowsDesktop={isWindowsDesktop}
+        isMacDesktop={effectiveIsMacDesktop}
+        isWindowsDesktop={effectiveIsWindowsDesktop}
       >
         {/* 新引导属于应用级偏好；无项目时也要挂载，才能响应设置页的手动打开请求。 */}
         {!workspaceShellPath ? (
@@ -1057,7 +1067,7 @@ function RootInner({
             allowRemoteWorkspace={allowRemoteWorkspace}
             handleBackFromSettings={handleBackFromSettings}
             handleLogout={user ? handleLogout : undefined}
-            onLogin={!user && !isDesktop ? handleOpenLoginEntry : undefined}
+            onLogin={!user && !effectiveIsDesktop ? handleOpenLoginEntry : undefined}
             user={user}
             reconnectingRemoteWorkspaceKeys={reconnectingRemoteWorkspaceKeys}
             remoteWorkspaceErrorByWorkspaceKey={remoteWorkspaceErrorByWorkspaceKey}
@@ -1066,10 +1076,11 @@ function RootInner({
             }
             remoteConnectionLogs={remoteConnectionLogs}
             allowOpenWorkspace={allowOpenWorkspace}
-            isDesktop={isDesktop}
-            isMacDesktop={isMacDesktop}
-            isWindowsDesktop={isWindowsDesktop}
+            isDesktop={effectiveIsDesktop}
+            isMacDesktop={effectiveIsMacDesktop}
+            isWindowsDesktop={effectiveIsWindowsDesktop}
             supportsEmbeddedBrowser={supportsEmbeddedBrowser}
+            surfaceMode={surfaceMode}
           />
         )}
         <ScopedErrorBoundary
@@ -1080,7 +1091,7 @@ function RootInner({
           <OnboardingDialog
             workspacePath={workspaceShellPath || undefined}
             workspaceIdentity={workspaceShellIdentity}
-            isDesktop={isDesktop}
+            isDesktop={effectiveIsDesktop}
           />
         </ScopedErrorBoundary>
       </OccupationOnboarding>

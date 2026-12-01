@@ -224,6 +224,8 @@ export interface McpCallToolRequest {
   trace?: TraceContext;
   /** 调用来源；宿主 MCP 可据此限制不能安全继承到 subagent 的能力。 */
   runtimeScope?: "main" | "subagent";
+  agentProfileName?: string;
+  browserBackend?: string;
   /** 请求上下文仅用于 shared-host 隔离，不改变 MCP tool 参数。 */
   workspacePath?: string;
   workspaceIdentity?: string;

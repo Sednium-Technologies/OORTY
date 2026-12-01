@@ -1,15 +1,20 @@
 <div align="center">
   <img src="assets/oorty_icon.png" width="80" height="80" alt="Oorty Logo" />
   <h1>Oorty</h1>
-  <p><strong>Sovereign Dual-Platform AI Assistant (Desktop & Mobile)</strong></p>
-  <p><em>Zero-Telemetry Neural Inference, Obsidian-Compatible Markdown Vault, P2P LAN Migration & Google Antigravity Cloud Integration</em></p>
+  <h3>Autonomous Agentic Development Environment — Built by Sednium</h3>
+  <p>Sole Developer: Ayush Pal · Publisher: Sednium Technologies</p>
+  <p>Offline-Capable · GGUF/LiteRT Model Supervisor · Mobile LAN Sync · Terminal CLI Agent Frontend</p>
+</div>
 
-  <p>
-    <a href="https://github.com/Sednium-Technologies/OORTY/releases"><img src="https://img.shields.io/badge/version-3.14.3-EC5E27?style=for-the-badge&logo=electron&logoColor=white" alt="Version" /></a>
-    <a href="https://oorty.sednium.com"><img src="https://img.shields.io/badge/website-oorty.sednium.com-EC5E27?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Website" /></a>
-    <a href="https://sednium.com"><img src="https://img.shields.io/badge/publisher-sednium.com-333333?style=for-the-badge&logo=shield&logoColor=white" alt="Publisher" /></a>
-    <a href="#-attribution--licenses"><img src="https://img.shields.io/badge/License-Apache_2.0_%2F_MIT-green?style=for-the-badge" alt="License" /></a>
-  </p>
+---
+
+<div align="center">
+  <a href="https://github.com/Sednium-Technologies/OORTY/releases"><img src="https://img.shields.io/badge/Desktop-v3.5.0-EC5E27?style=for-the-badge&logo=tauri&logoColor=white" alt="Desktop Version" /></a>
+  <a href="https://github.com/Sednium-Technologies/OORTY/releases"><img src="https://img.shields.io/badge/Android-v3.5.0-EC5E27?style=for-the-badge&logo=android&logoColor=white" alt="Android Version" /></a>
+  <a href="https://sednium.com"><img src="https://img.shields.io/badge/publisher-sednium.com-333333?style=for-the-badge&logo=shield&logoColor=white" alt="Publisher" /></a>
+  <a href="mailto:support@sednium.com"><img src="https://img.shields.io/badge/support-support@sednium.com-EC5E27?style=for-the-badge&logo=gmail&logoColor=white" alt="Support" /></a>
+  <a href="#-attribution--licenses"><img src="https://img.shields.io/badge/License-Apache_2.0_%2F_MIT-green?style=for-the-badge" alt="License" /></a>
+</div>
 
   <br />
 
@@ -29,7 +34,7 @@
   - [Oorty Desktop (PC)](#1-oorty-desktop-pc)
   - [Oorty Mobile (Android)](#2-oorty-mobile-android)
   - [Zero-Knowledge LAN Migration & Remote Control](#3-zero-knowledge-lan-migration--remote-control)
-  - [Google Antigravity Integration](#4-google-antigravity-integration)
+  - [Terminal CLI Agent Frontend](#4-terminal-cli-agent-frontend)
 - [🏗️ System Architecture & Repository Layout](#️-system-architecture--repository-layout)
 - [🛠️ Prerequisites](#️-prerequisites)
 - [🚀 Getting Started & Local Development](#-getting-started--local-development)
@@ -51,7 +56,7 @@
 Unlike cloud-dependent assistants that require central accounts and continuous data telemetry, Oorty is designed from the ground up for **data sovereignty**:
 1. **Local Neural Execution**: Run GGUF quantization models (Llama 3.3, Qwen 2.5 Coder, DeepSeek-R1) directly on your CPU/GPU/NPU without an internet connection.
 2. **Encrypted P2P Sync**: Migrate chat histories, non-secret preferences, and model presets between your PC and Android phone over a local Wi-Fi connection with zero cloud middleman.
-3. **Google Antigravity Bridge**: Automatically detect and inherit local Antigravity (`agy`) / Gemini credentials without generating manual API keys or duplicating sign-ins.
+3. **Terminal CLI Agent Frontend**: Seamlessly connect to external CLI agent runtimes (Opencode, Commandcode, or Oorty CLI) running in your terminal; Oorty acts as a clean graphical frontend displaying rich markdown and diffs without raw terminal clutter.
 4. **Obsidian-Compatible Knowledge Base**: All conversations are written dual-mode to Android SharedPreferences/LevelDB and clean Markdown files in `Documents/Oorty/chats/` for instant integration into personal knowledge management (PKM) workflows.
 
 ---
@@ -59,10 +64,11 @@ Unlike cloud-dependent assistants that require central accounts and continuous d
 ## ✨ Key Features
 
 ### 1. Oorty Desktop (PC)
-- **Multi-Window Electron Runtime**: Highly responsive workspace with split panes, terminal execution, and markdown/code diff views.
+- **Rust + Tauri v2 Runtime (`v3.5.0`) & Electron**: High-performance native desktop shell (`oorty-desktop-tauri`) backed by `oorty-core` and `oorty-services` Rust crates, with full Electron parity.
 - **Local GGUF Model Supervisor**: Seamlessly scan, select, and run local `.gguf` weights with automated memory footprint and context sizing.
 - **Dynamic Model Discovery**: Auto-detects local inference daemons (Ollama at `localhost:11434`, LM Studio at `localhost:1234`) and normalizes models into unified chat sessions.
 - **Cloud Frontier Orchestration**: Native API support for OpenAI, Anthropic, Google Gemini, Groq, OpenRouter, and DeepSeek.
+- **Signed GitHub Auto-Updates**: Automatically tracks `Sednium-Technologies/OORTY` releases (Stable & Prerelease channels) with Minisign and SHA-256 verification.
 - **Zero Proprietary Branding**: Clean, focused interface without unwanted upstream provider ads or pinned vendor plans.
 
 ### 2. Oorty Mobile (Android)
@@ -79,9 +85,20 @@ Unlike cloud-dependent assistants that require central accounts and continuous d
 - **Deterministic Chunk Verification**: Large conversation vaults are projected into portable canonical JSON, chunked with strict bounds, and validated via SHA-256 hashes.
 - **Fail-Safe Secret Handling**: Portable settings exclude sensitive keystore secrets by default unless explicit provider-scoped consent is granted by the user.
 
-### 4. Google Antigravity Integration
-- **Zero-Config Discovery**: Oorty reads `~/.gemini/jetski-standalone-oauth-token` to authenticate with Google's Gemini models directly.
-- **Quota & Rate Limit Telemetry**: Real-time monitoring of request and token ceilings (`x-ratelimit-remaining-*`) directly within the desktop application.
+### 4. Terminal CLI Agent Frontend
+- **Headless Terminal Integration**: Run any terminal-based agent (such as Opencode, Commandcode, or Oorty CLI) in your terminal.
+- **Clean Graphical Frontend**: Oorty connects via background stdio / protocol streams without displaying raw terminal clutter or xterm windows.
+- **Rich Text & Diff Rendering**: View code diffs, markdown formatting, syntax highlighting, and progress cleanly in the native UI.
+- **How to Use**:
+  ```bash
+  # 1. Run your preferred CLI agent with --stdio:
+  opencode app-server --stdio
+  # or: commandcode app-server --stdio
+  # or: oorty app-server --stdio
+
+  # 2. Launch Oorty Desktop:
+  # Oorty connects to the background stream, acting as its clean graphical frontend.
+  ```
 
 ---
 
@@ -91,18 +108,22 @@ The Oorty repository is structured with canonical root subdirectories for PC and
 
 ```text
 Oorty/
-├── pc/                          # Desktop Application (Electron, React, Node.js)
+├── .github/workflows/           # CI & multi-platform Release pipelines (Android, Linux AppImage, Windows, macOS)
+├── crates/                      # Shared Rust workspace crates (oorty-core, oorty-services)
+├── pc/                          # Desktop Applications (Rust + Tauri v2, Electron, React, Node.js)
+│   ├── apps/
+│   │   ├── oorty-desktop-tauri/ # Native Rust + Tauri v2 desktop app & signed GitHub updater
+│   │   └── oorty-cli/           # Oorty CLI runtime
 │   ├── packages/
 │   │   ├── client/              # Main-to-renderer RPC client protocols
 │   │   ├── desktop/             # Electron main process, windows & preload
-│   │   │   ├── src/main/antigravity/ # Antigravity OAuth bridge & model discovery
-│   │   │   ├── src/main/gguf/   # GGUF runtime process supervisor
-│   │   │   └── src/main/sync/   # LAN migration controller (ephemeral TLS/HTTP)
 │   │   ├── services/            # Task execution, migration service & models
 │   │   ├── shared/              # Shared data contracts, schemas & projections
 │   │   └── ui/                  # React workspace, chat canvas & settings
 │   ├── config/                  # Provider templates & model presets
 │   └── package.json             # Root pnpm workspace configuration
+├── mobile/                      # Android Application (Kotlin, Jetpack Compose, C++ llama.cpp, LiteRT, ONNX)
+└── website/                     # Official SEO-optimized landing site (oorty.sednium.com)
 │
 ├── mobile/                      # Mobile Application (Android Native)
 │   ├── app/
@@ -119,7 +140,6 @@ Oorty/
 │   └── settings.gradle.kts      # Gradle project settings
 │
 ├── docs/                        # Architecture specs & research docs
-│   ├── research_antigravity_login.md # In-depth Antigravity OAuth PKCE research
 │   └── OORTY_REMOTE_CONTROL_MIGRATION.md # LAN migration contract spec
 │
 ├── website/                     # Landing page & documentation web assets
@@ -203,7 +223,7 @@ Oorty provides an intuitive Model Settings interface (`Settings -> Model setting
 - **Cloud Providers**:
   - **OpenAI**: GPT-4o, GPT-4o-mini, o1, o3-mini
   - **Anthropic**: Claude 3.5 Sonnet, Claude 3.5 Haiku, Claude 3 Opus
-  - **Google Gemini**: Gemini 2.5 Flash, Gemini 2.5 Pro (supports zero-config Antigravity token inheritance)
+  - **Google Gemini**: Gemini 2.0 Flash, Gemini 1.5 Pro, Gemini 2.5 Flash
   - **DeepSeek**: DeepSeek-V3, DeepSeek-R1
   - **OpenRouter & Groq**: High-throughput distributed inference
 
@@ -266,7 +286,8 @@ Covers:
 
 ## 📜 Attribution & Licenses
 
-Oorty is developed and maintained by **Sednium Technologies** (https://sednium.com).
+Oorty is solely developed by **Ayush Pal** and published by **Sednium Technologies** (https://sednium.com).
+Official support, bug reporting, and feedback: **support@sednium.com**.
 
 ### Upstream Open-Source Projects & Credits:
 - **ZCode Desktop Engine**: Portions of the PC desktop application architecture are derived from the open-source **ZCode** project under the **Apache License 2.0**.
@@ -274,7 +295,6 @@ Oorty is developed and maintained by **Sednium Technologies** (https://sednium.c
   - Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with the License. You may obtain a copy of the License in [pc/LICENSE](pc/LICENSE) or at [http://www.apache.org/licenses/LICENSE-2.0](http://www.apache.org/licenses/LICENSE-2.0).
   - Complete third-party dependency acknowledgments are preserved in [pc/THIRD-PARTY-NOTICES.md](pc/THIRD-PARTY-NOTICES.md).
 - **llama.cpp**: Created by Georgi Gerganov and the llama.cpp open-source community (MIT License).
-- **Google Antigravity & Gemini**: Powered by Google DeepMind technologies and Google Generative Language APIs.
 
 ---
 

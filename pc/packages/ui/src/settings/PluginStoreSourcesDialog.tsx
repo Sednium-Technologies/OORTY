@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button.js";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog.js";
 import { useOortyIntl } from "@/i18n/IntlProvider.js";
 import { resolveMarketplaceDisplayName } from "@/settings/pluginSourceLabel.js";
+import { classifyMarketplaceRefreshFailure } from "@/settings/pluginStoreRefreshFailure.js";
 import {
   isPublicStoreMarketplaceId,
   sortMarketplaceSources,
@@ -20,6 +21,15 @@ function PluginStoreSourceRefreshFailure({
   failure: NonNullable<OortyPluginMarketplaceSummary["refreshFailure"]>;
 }) {
   const { intl } = useOortyIntl();
+  // agent 透传的是底层错误原文（Node 的 DNS 失败只给 "fetch failed"），直接展示等于
+  // 把一句无法行动的字符串丢给用户。不可达与"内容非法"要走不同的下一步。
+  const kind = classifyMarketplaceRefreshFailure(failure);
+  const detail =
+    kind === "unreachable"
+      ? intl.formatMessage({ id: "settings.plugins.store.sources.unreachableHint" })
+      : kind === "http"
+        ? intl.formatMessage({ id: "settings.plugins.store.sources.httpStatusHint" })
+        : failure.message;
   return (
     <div
       className="mt-1 flex min-w-0 items-start gap-1 text-ui-base text-destructive"
@@ -31,7 +41,7 @@ function PluginStoreSourceRefreshFailure({
           { id: "settings.plugins.store.sources.refreshFailed" },
           { time: formatSourceTime(failure.failedAt) },
         )}
-        {`: ${failure.message}`}
+        {`: ${detail}`}
       </span>
     </div>
   );

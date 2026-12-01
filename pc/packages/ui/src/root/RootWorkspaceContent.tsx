@@ -5,7 +5,7 @@ import { ServiceProvider } from "@/hooks/useServices.js";
 import { logger } from "@/logger.js";
 import { WorkspaceSettingsLayer } from "@/root/WorkspaceSettingsLayer.js";
 import type { AppProps } from "@/app-shell/types.js";
-import type { RootProps } from "@/root/types.js";
+import type { RootProps, SurfaceMode } from "@/root/types.js";
 import type { IFeedbackService, IServiceAccessor } from "@oorty/services";
 import { ConversationTelemetryWorkspaceAttachment } from "@/v4/telemetry/ConversationTelemetryAttachment.js";
 
@@ -47,6 +47,7 @@ interface RootWorkspaceContentProps {
   isWindowsDesktop?: RootProps["isWindowsDesktop"];
   supportsEmbeddedBrowser: NonNullable<RootProps["supportsEmbeddedBrowser"]>;
   windowsWindowControlsRightPaddingPx?: number;
+  surfaceMode?: SurfaceMode;
 }
 
 export function RootWorkspaceContent({
@@ -85,6 +86,7 @@ export function RootWorkspaceContent({
   isWindowsDesktop,
   supportsEmbeddedBrowser,
   windowsWindowControlsRightPaddingPx,
+  surfaceMode,
 }: RootWorkspaceContentProps) {
   const workspaceKey = workspaceIdentity?.trim() || workspaceShellPath;
 
@@ -172,6 +174,7 @@ export function RootWorkspaceContent({
                 isMacDesktop={isMacDesktop}
                 isWindowsDesktop={isWindowsDesktop}
                 supportsEmbeddedBrowser={supportsEmbeddedBrowser}
+                surfaceMode={surfaceMode}
               />
             </ScopedErrorBoundary>
           </ServiceProvider>

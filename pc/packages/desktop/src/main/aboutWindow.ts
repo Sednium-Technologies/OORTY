@@ -5,15 +5,35 @@ interface CustomAboutDialogHtmlInput {
   optimizationLine: string;
   versionLabel: string;
   okButtonLabel: string;
+  /** 项目归属与贡献者信息；为空时不渲染 credits 区块。 */
+  credits?: readonly CustomAboutCredit[];
 }
 
-function escapeHtml(value: string): string {
-  return value
+export interface CustomAboutCredit {
+  /** 例如 "Publisher"、"Authors"、"Contact"。 */
+  role: string;
+  value: string;
+}
+
+function escapeHtml(value: string | undefined | null): string {
+  if (value == null) return "";
+  return String(value)
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+}
+
+function renderCredits(credits: CustomAboutCredit[] | undefined): string {
+  if (!credits?.length) return "";
+  const rows = credits
+    .map(
+      (credit) =>
+        `<div class="credit-row"><span class="credit-role">${escapeHtml(credit.role)}</span><span class="credit-value">${escapeHtml(credit.value)}</span></div>`,
+    )
+    .join("");
+  return `<div class="credits" data-testid="about-credits">${rows}</div>`;
 }
 
 export function createCustomAboutDialogHtml(input: CustomAboutDialogHtmlInput): string {
@@ -59,7 +79,7 @@ export function createCustomAboutDialogHtml(input: CustomAboutDialogHtmlInput): 
       .about-window {
         width: 100%;
         max-width: 256px;
-        height: 280px;
+        height: 396px;
         display: grid;
         place-items: stretch;
         padding: 0;
@@ -86,6 +106,13 @@ export function createCustomAboutDialogHtml(input: CustomAboutDialogHtmlInput): 
         margin: 0 auto;
         flex: 1;
         min-height: 0;
+        /* 贡献者条目在不同字体/locale 下高度会变；固定高度窗口必须能兜住，否则会被裁掉。 */
+        overflow-y: auto;
+        scrollbar-width: none;
+      }
+
+      .content::-webkit-scrollbar {
+        display: none;
       }
 
       .app-icon {
@@ -116,15 +143,46 @@ export function createCustomAboutDialogHtml(input: CustomAboutDialogHtmlInput): 
       }
 
       .meta {
-        margin-top: 28px;
+        margin-top: 22px;
         display: flex;
         flex-direction: column;
-        gap: 17px;
+        gap: 14px;
         font-size: 13px;
         line-height: 1.2;
         font-weight: 400;
         letter-spacing: 0;
         color: #303033;
+      }
+
+      .credits {
+        margin-top: 20px;
+        padding-top: 16px;
+        border-top: 1px solid rgba(0, 0, 0, 0.12);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        font-size: 11.5px;
+        line-height: 1.32;
+        color: #6b6b70;
+      }
+
+      .credit-row {
+        display: flex;
+        gap: 8px;
+      }
+
+      .credit-role {
+        flex: 0 0 62px;
+        text-align: right;
+        color: #8b8b90;
+        user-select: text;
+      }
+
+      .credit-value {
+        min-width: 0;
+        flex: 1;
+        color: #45454a;
+        user-select: text;
       }
 
 
@@ -163,6 +221,19 @@ export function createCustomAboutDialogHtml(input: CustomAboutDialogHtmlInput): 
         .meta {
           color: #e2e2e2;
         }
+
+        .credits {
+          border-top-color: rgba(255, 255, 255, 0.14);
+          color: #9a9aa0;
+        }
+
+        .credit-role {
+          color: #7c7c82;
+        }
+
+        .credit-value {
+          color: #c9c9ce;
+        }
       }
     </style>
   </head>
@@ -199,6 +270,7 @@ export function createCustomAboutDialogHtml(input: CustomAboutDialogHtmlInput): 
             ${input.optimizationLine ? `<div>${escapeHtml(input.optimizationLine)}</div>` : ""}
             <div>${escapeHtml(input.copyright)}</div>
           </div>
+          ${renderCredits(input.credits)}
         </div>
         <div class="spacer"></div>
         <button class="ok-button" type="button" autofocus>${escapeHtml(input.okButtonLabel)}</button>

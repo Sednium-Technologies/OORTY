@@ -63,6 +63,7 @@ import { scheduleProjectMemoryExtraction } from "../helpers/project-memory-extra
 import { appendBrowserTurnScreenshot } from "./browser-turn-screenshot.js";
 import { clearBrowserTurnState } from "../../repl/browser-turn-state.js";
 import { applySubmissionExecutionState, createTurnModel } from "./turn-model.js";
+import { resolveOrchestratorTurnSelection } from "./orchestrator-selection.js";
 import { rebuildContextPrefix } from "./context-refresh.js";
 
 const TARGET_RUN_HEARTBEAT_MS = 15_000;
@@ -100,7 +101,8 @@ export async function executeTurnCommand(
   // 普通 Turn 过去在异步初始化完成后才读取 Session Selection/输出样式，
   // 初始化期间发生的切模会越过 admission 边界，错误影响已经开始的 Turn。
   // 这里在任何 await 之前冻结本轮事实；后续配置变化只作用于下一轮。
-  const admittedModelSelection = options?.intent?.modelSelection ?? this.getSessionModelSelection();
+  const admittedModelSelection =
+    resolveOrchestratorTurnSelection(this) ?? options?.intent?.modelSelection;
   const admittedOutputStyle = this.config.outputStyle;
   const compactInstructions = parseCompactCommand(input);
   const rewindCommand = parseRewindCommand(input);
@@ -574,7 +576,9 @@ export async function executeTurnCommand(
           ...(options?.modelExecution?.selectionScope === "execution"
             ? { modelSelectionScope: "execution" as const }
             : {}),
-          ...(options?.modelExecution?.subagents && options.intent?.modelSelection
+          ...(!this.config.orchestrator?.enabled &&
+          options?.modelExecution?.subagents &&
+          options.intent?.modelSelection
             ? {
                 subagentModelOverride: {
                   selection: options.intent.modelSelection,

@@ -7,13 +7,17 @@ import {
   type ClipboardEvent as ReactClipboardEvent,
 } from "react";
 import {
+  SEDNIUM_BRAND,
   type FeedbackTicketModule,
   type FeedbackTicketSeverity,
   type FeedbackTicketType,
 } from "@oorty/shared";
 import { toast } from "@/components/ui/toast.js";
 import { FeedbackErrorTip } from "@/feedback/feedbackBadges.js";
-import { readFeedbackContactPreference } from "@/feedback/feedbackContactPreference.js";
+import {
+  persistFeedbackContactPreference,
+  readFeedbackContactPreference,
+} from "@/feedback/feedbackContactPreference.js";
 import {
   FeedbackScreenshotPicker,
   readScreenshotDraft,
@@ -40,14 +44,13 @@ import {
   type FeedbackSubmissionJob,
   type FeedbackSubmissionProgressState,
 } from "@/feedback/feedbackSubmissionJob.js";
-import { useFeedbackSubmissionCopy } from "@/feedback/feedbackSubmissionCopy.js";
 import {
   DEFAULT_FEEDBACK_MODULE,
   DEFAULT_FEEDBACK_SEVERITY,
   DEFAULT_FEEDBACK_TYPE,
-  startSimplifiedFeedbackSubmission,
 } from "@/feedback/feedbackSubmitSubmission.js";
-import type { IFeedbackService } from "@oorty/services";
+import { buildFeedbackTitle } from "@/feedback/feedbackSubmitDescription.js";
+import { buildIssueReport, type IFeedbackService } from "@oorty/services";
 import type { IPlatformService } from "@oorty/shared";
 import { useOortyIntl } from "@/i18n/IntlProvider.js";
 import { useTabStore } from "@/store/TabStoreProvider.js";
@@ -62,22 +65,12 @@ const MAX_SCREENSHOT_ATTACHMENTS = 5;
 
 type SubmitProgressState = FeedbackSubmissionProgressState;
 
-function shouldAutoCloseFeedbackOnTicketCreated({
-  includeLogs,
-  screenshotCount,
-}: {
-  includeLogs: boolean;
-  screenshotCount: number;
-}): boolean {
-  return includeLogs || screenshotCount > 0;
-}
-
 export function FeedbackSubmitForm({
   feedbackService,
-  platform: _platform,
+  platform,
   initialDraft,
   submissionJobId,
-  onSubmitted,
+  onSubmitted: _onSubmitted,
   onViewTickets,
   onCancel,
 }: {
@@ -110,7 +103,6 @@ export function FeedbackSubmitForm({
   const [submitProgress, setSubmitProgress] = useState<SubmitProgressState | null>(null);
   const [submissionJob, setSubmissionJob] = useState<FeedbackSubmissionJob | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const submissionCopy = useFeedbackSubmissionCopy(formatMessage);
 
   const applySubmitDraft = useCallback((draft: FeedbackSubmitDraft) => {
     appliedDraftRef.current = draft;
@@ -235,6 +227,46 @@ export function FeedbackSubmitForm({
     onCancel();
   }, [onCancel, submitting]);
 
+  const buildRedactedReport = useCallback(async () => {
+    const trimmedDescription = description.trim();
+    const trimmedContact = contact.trim();
+    persistFeedbackContactPreference(trimmedContact);
+    const device = await feedbackService.getDeviceSnapshot().catch(() => undefined);
+    const title = buildFeedbackTitle(trimmedDescription, intl.formatMessage);
+    return buildIssueReport({
+      title,
+      description: trimmedDescription,
+      diagnostics: {
+        type: ticketType,
+        severity: ticketSeverity,
+        module: ticketModule,
+        locale,
+        model: modelContext.display || modelContext.model || undefined,
+        includeLogs,
+        screenshotCount: screenshots.length,
+        device,
+      },
+      labels: [ticketType],
+    });
+  }, [
+    contact,
+    description,
+    feedbackService,
+    includeLogs,
+    intl.formatMessage,
+    locale,
+    modelContext,
+    screenshots.length,
+    ticketModule,
+    ticketSeverity,
+    ticketType,
+  ]);
+
+  const handleOpenSupportEmail = useCallback(async () => {
+    const report = await buildRedactedReport();
+    platform.openExternal(report.supportMailtoUrl);
+  }, [buildRedactedReport, platform]);
+
   const handleSubmit = useCallback(async () => {
     const trimmedDescription = description.trim();
     if (!trimmedDescription) {
@@ -242,83 +274,22 @@ export function FeedbackSubmitForm({
       return;
     }
     setSubmitting(true);
-    setSubmitProgress({
-      kind: "working",
-      label: formatMessage("feedback.submission.connectingLabel"),
-      detail: formatMessage("feedback.submission.connectingDetail"),
-      indeterminate: true,
-    });
     setError(null);
     try {
-      const shouldCloseOnTicketCreated = shouldAutoCloseFeedbackOnTicketCreated({
-        includeLogs,
-        screenshotCount: screenshots.length,
-      });
-      const job = await startSimplifiedFeedbackSubmission({
-        feedbackService,
-        // 后端正文使用 trim 后的内容，但后台卡片恢复时必须保留用户输入原文。
-        description,
-        contact,
-        screenshots,
-        includeLogs,
-        ticketType,
-        ticketSeverity,
-        ticketModule,
-        modelContext,
-        locale,
-        copy: submissionCopy,
-        formatMessage: intl.formatMessage,
-        onTicketCreated: shouldCloseOnTicketCreated
-          ? () => {
-              if (mountedRef.current) {
-                onCancel();
-              }
-            }
-          : undefined,
-        onCompleted: (ticketId) => {
-          toast(formatMessage("feedback.submission.submittedToast"), { durationMs: 3000 });
-          if (!mountedRef.current) return;
-          window.setTimeout(() => {
-            if (mountedRef.current && activeSubmissionJobRef.current?.id === job.id) {
-              onSubmitted(ticketId);
-            }
-          }, 1200);
-        },
-        onError: (message) => {
-          if (mountedRef.current) setError(message);
-        },
-      });
-      activeSubmissionJobRef.current = job;
+      const report = await buildRedactedReport();
+      platform.openExternal(report.githubIssueUrl);
+      toast(formatMessage("feedback.submission.submittedToast"), { durationMs: 3000 });
       if (mountedRef.current) {
-        setSubmissionJob(job);
+        onCancel();
       }
-      void job.done
-        .catch(() => undefined)
-        .finally(() => {
-          if (mountedRef.current && activeSubmissionJobRef.current?.id === job.id) {
-            setSubmitting(false);
-          }
-        });
     } catch (submitError) {
       setError(getErrorMessage(submitError));
-      setSubmitting(false);
+    } finally {
+      if (mountedRef.current) {
+        setSubmitting(false);
+      }
     }
-  }, [
-    contact,
-    description,
-    feedbackService,
-    formatMessage,
-    includeLogs,
-    locale,
-    modelContext,
-    onCancel,
-    onSubmitted,
-    screenshots,
-    submissionCopy,
-    ticketModule,
-    ticketSeverity,
-    ticketType,
-  ]);
+  }, [buildRedactedReport, description, formatMessage, onCancel, platform]);
 
   return (
     <div
@@ -365,6 +336,16 @@ export function FeedbackSubmitForm({
             label={formatMessage("feedback.submit.simple.logsLabel")}
             hint={formatMessage("feedback.submit.simple.logsHint")}
           />
+          <div className="flex flex-wrap items-center justify-between gap-2 text-ui-xs text-foreground-subtle">
+            <span>GitHub Issues: {SEDNIUM_BRAND.defaultGitHubRepo}</span>
+            <button
+              type="button"
+              onClick={() => void handleOpenSupportEmail()}
+              className="text-primary underline underline-offset-2 hover:opacity-80"
+            >
+              {SEDNIUM_BRAND.supportEmail}
+            </button>
+          </div>
           {error ? <FeedbackErrorTip message={error} /> : null}
         </div>
       </ScrollFadeViewport>

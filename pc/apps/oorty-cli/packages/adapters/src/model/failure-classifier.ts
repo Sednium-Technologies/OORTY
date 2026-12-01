@@ -204,6 +204,18 @@ export function classifyModelFailure(
     };
   }
 
+  // 修复 402 被 provider 的 retryable 标记带入通用重试：付款失败不会因重试自行恢复。
+  if (statusCode === 402) {
+    return {
+      code: ModelErrorCode.ProviderNotConfigured,
+      message: "Provider payment is required.",
+      reason: ModelFailureReasonValue.AuthFailed,
+      retryReason: ModelRetryReasonValue.AuthRefresh,
+      retryable: false,
+      statusCode,
+    };
+  }
+
   if (statusCode === 401 || statusCode === 403) {
     return {
       code: ModelErrorCode.ProviderNotConfigured,

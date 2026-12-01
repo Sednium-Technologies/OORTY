@@ -390,6 +390,11 @@ export const runningSubagentSummarySchema = z.object({
   summary: z.string().optional(),
   status: z.enum(["running", "waiting", "blocked"]),
   startedAt: timestampSchema.optional(),
+  model: z.string().optional(),
+  provider: z.string().optional(),
+  selectionReason: z.string().optional(),
+  totalTokens: z.number().optional(),
+  budgetHit: z.boolean().optional(),
 });
 export type RunningSubagentSummary = z.infer<typeof runningSubagentSummarySchema>;
 

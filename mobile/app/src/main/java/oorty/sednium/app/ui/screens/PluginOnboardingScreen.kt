@@ -339,6 +339,9 @@ private fun PluginSelectionCard(
         PluginType.EMBEDDING -> Icons.Filled.Memory
         PluginType.DEVICE_CONTROL -> Icons.Filled.PhoneAndroid
         PluginType.CODE_ASSISTANT -> Icons.Filled.Terminal
+        PluginType.SYSTEM_1 -> Icons.Filled.AutoAwesome
+        PluginType.TOOL_CALLING -> Icons.Filled.Terminal
+        PluginType.DIFFUSION_IMAGE -> Icons.Filled.AutoAwesome
     }
 
     Card(

@@ -1,13 +1,57 @@
 "use client";
 
-import type { CSSProperties, HTMLAttributes } from "react";
-import { memo, useMemo } from "react";
+import type { ComponentProps, CSSProperties, HTMLAttributes } from "react";
+import { Suspense, lazy, memo, useMemo } from "react";
+import { Loader2Icon } from "lucide-react";
 import type { BundledTheme } from "shiki";
 import type { FileContents, FileDiffOptions } from "@pierre/diffs";
-import { MultiFileDiff, PatchDiff } from "@pierre/diffs/react";
+import type { MultiFileDiffProps, PatchDiffProps } from "@pierre/diffs/react";
 
 import { cn } from "@/components/lib/utils.js";
-import { DIFFS_PREFERRED_HIGHLIGHTER } from "@/lib/diffsHighlighterEngine.js";
+
+const LazyPatchDiff = lazy(async () => {
+  const [{ PatchDiff }, { DIFFS_PREFERRED_HIGHLIGHTER }] = await Promise.all([
+    import("@pierre/diffs/react"),
+    import("@/lib/diffsHighlighterEngine.js"),
+  ]);
+  return {
+    default: function LazyPatchDiffWrapper({
+      options,
+      ...rest
+    }: PatchDiffProps<undefined>) {
+      const mergedOptions = useMemo<FileDiffOptions<undefined>>(
+        () => ({
+          preferredHighlighter: DIFFS_PREFERRED_HIGHLIGHTER,
+          ...options,
+        }),
+        [options],
+      );
+      return <PatchDiff {...rest} options={mergedOptions} />;
+    },
+  };
+});
+
+const LazyMultiFileDiff = lazy(async () => {
+  const [{ MultiFileDiff }, { DIFFS_PREFERRED_HIGHLIGHTER }] = await Promise.all([
+    import("@pierre/diffs/react"),
+    import("@/lib/diffsHighlighterEngine.js"),
+  ]);
+  return {
+    default: function LazyMultiFileDiffWrapper({
+      options,
+      ...rest
+    }: MultiFileDiffProps<undefined>) {
+      const mergedOptions = useMemo<FileDiffOptions<undefined>>(
+        () => ({
+          preferredHighlighter: DIFFS_PREFERRED_HIGHLIGHTER,
+          ...options,
+        }),
+        [options],
+      );
+      return <MultiFileDiff {...rest} options={mergedOptions} />;
+    },
+  };
+});
 
 type DiffViewerStyle = CSSProperties & {
   "--diffs-bg"?: string;
@@ -96,14 +140,13 @@ function DiffViewerComponent(props: DiffViewerProps) {
             }
           : undefined,
       themeType,
-      preferredHighlighter: DIFFS_PREFERRED_HIGHLIGHTER,
       ...optionsOverride,
     }),
     [darkTheme, lightTheme, optionsOverride, rendersPatch, themeType],
   );
 
   const diffNode = rendersPatch ? (
-    <PatchDiff
+    <LazyPatchDiff
       patch={props.patch}
       options={options}
       disableWorkerPool={disableWorkerPool}
@@ -112,7 +155,7 @@ function DiffViewerComponent(props: DiffViewerProps) {
       style={viewerStyle}
     />
   ) : (
-    <MultiFileDiff
+    <LazyMultiFileDiff
       oldFile={props.oldFile}
       newFile={props.newFile}
       options={options}
@@ -132,7 +175,15 @@ function DiffViewerComponent(props: DiffViewerProps) {
       style={viewerStyle}
       {...divProps}
     >
-      {diffNode}
+      <Suspense
+        fallback={
+          <div className="flex min-h-24 items-center justify-center p-4 text-ui-base text-foreground-subtle">
+            <Loader2Icon className="size-4 animate-spin" />
+          </div>
+        }
+      >
+        {diffNode}
+      </Suspense>
     </div>
   );
 }

@@ -23,6 +23,7 @@ import type {
 } from "@oorty/shared";
 import { isOortyAgentMcpStatusModeUnsupportedError, type IMcpSyncService } from "@oorty/services";
 import { Button } from "@/components/ui/button.js";
+import { cn } from "@/components/lib/utils.js";
 import { toast } from "@/components/ui/toast.js";
 import { ControlHintTooltip } from "@/ControlHintTooltip.js";
 import { useOortyIntl } from "@/i18n/IntlProvider.js";
@@ -30,6 +31,13 @@ import { useConfirmDialog } from "@/hooks/useConfirmDialog.js";
 import { logger } from "@/logger.js";
 import { McpServerForm } from "@/settings/McpServerForm.js";
 import { McpServerList, McpStatusDot } from "@/settings/McpServerList.js";
+import {
+  buildMcpStatusFilterCounts,
+  groupLocalMcpServersByTransport,
+  matchesMcpStatusFilter,
+  sortMcpServersForDirectory,
+  type McpStatusFilter,
+} from "@/settings/mcpServerGrouping.js";
 import {
   formToConfig,
   type FormState,
@@ -74,6 +82,21 @@ import { formatRemoteSkillSyncTarget } from "@/settings/RemoteSkillSyncDialog.js
 import { selectPluginsForScope } from "@/settings/pluginCapabilityProjection.js";
 
 const DEFAULT_MCP_SOURCE: ServerScope = "oortyagentmcp";
+
+// 目录状态过滤维度的固定顺序；"全部" 永远在前，其余按需要处理的程度排。
+const MCP_STATUS_FILTER_ORDER = ["all", "attention", "connected", "disabled"] as const satisfies readonly McpStatusFilter[];
+const MCP_STATUS_FILTER_LABEL_IDS: Record<McpStatusFilter, string> = {
+  all: "settings.plugin.mcp.statusFilterAll",
+  attention: "settings.plugin.mcp.statusFilterAttention",
+  connected: "settings.plugin.mcp.statusFilterConnected",
+  disabled: "settings.plugin.mcp.statusFilterDisabled",
+};
+const MCP_TRANSPORT_LABEL_IDS = {
+  stdio: "settings.plugin.mcp.transportStdio",
+  http: "settings.plugin.mcp.transportHttp",
+  sse: "settings.plugin.mcp.transportSse",
+  other: "settings.plugin.mcp.transportOther",
+} as const;
 const MCP_OAUTH_AUTHORIZATION_STATUS_REFRESH_MS = 1_000;
 const MCP_OAUTH_AUTHORIZATION_STATUS_REFRESH_DURATION_MS = 5 * 60_000;
 const MCP_OAUTH_AUTHORIZATION_FOLLOWUP_REFRESH_ATTEMPTS = 10;
@@ -617,6 +640,9 @@ export function McpSettingsSection({
   const [editingServer, setEditingServer] = useState<OortyMcpServer | null>(null);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [remoteMcpSyncOpen, setRemoteMcpSyncOpen] = useState(false);
+  // 目录过滤：按状态切分，让"哪些 server 需要我动手"一眼可见。搜索框已经占用同一层，
+  // 所以状态维度做成行内 chip 而不是再加一个下拉。
+  const [mcpStatusFilter, setMcpStatusFilter] = useState<McpStatusFilter>("all");
   const query = searchQuery;
   const [editorMode, setEditorMode] = useState<McpEditorMode>("form");
   const [mcpConfigReadyWorkspaceKey, setMcpConfigReadyWorkspaceKey] = useState("");
@@ -1191,23 +1217,21 @@ export function McpSettingsSection({
     !activeWorkspacePath ||
     (mcpStoreMatchesActiveWorkspace && mcpConfigReadyWorkspaceKey === activeWorkspaceKey);
   const hasEmptySearchResult = Boolean(query.trim()) && filteredMcpCount === 0;
-  const installedServers = useMemo(
-    () =>
-      filteredServers
-        .map((server, index) => ({ index, server }))
-        .toSorted((left, right) => {
-          const leftAttention = Boolean(
-            left.server.authorization?.authorizationUrl || left.server.status === "error",
-          );
-          const rightAttention = Boolean(
-            right.server.authorization?.authorizationUrl || right.server.status === "error",
-          );
-          return Number(rightAttention) - Number(leftAttention) || left.index - right.index;
-        })
-        .map(({ server }) => server),
+  const statusFilterCounts = useMemo(
+    () => buildMcpStatusFilterCounts(filteredServers),
     [filteredServers],
   );
-  const hideInstalledGroup = Boolean(query.trim()) && installedServers.length === 0;
+  const statusFilteredServers = useMemo(
+    () => sortMcpServersForDirectory(filteredServers.filter((server) => matchesMcpStatusFilter(server, mcpStatusFilter))),
+    [filteredServers, mcpStatusFilter],
+  );
+  const localTransportGroups = useMemo(
+    () => groupLocalMcpServersByTransport(statusFilteredServers),
+    [statusFilteredServers],
+  );
+  const installedServers = statusFilteredServers;
+  const hideInstalledGroup =
+    Boolean(query.trim()) && installedServers.length === 0 && pluginMcpServers.length === 0;
   useEffect(() => {
     onVisibleCountChange?.(filteredMcpCount);
   }, [filteredMcpCount, onVisibleCountChange]);
@@ -1480,19 +1504,76 @@ export function McpSettingsSection({
               })}
             />
           </div>
-          {installedServers.length > 0 ? (
-            <McpServerList
-              hideMetadata
-              servers={installedServers}
-              onCreate={handleCreate}
-              onEdit={handleEdit}
-              onToggle={handleToggle}
-              onOpenAuthorization={handleOpenAuthorization}
-              emptyTitle={intl.formatMessage({ id: "settings.mcp.emptyTitle" })}
-              emptyDescription={intl.formatMessage({
-                id: "settings.mcp.emptyDescription",
+          {statusFilterCounts.all > 0 ? (
+            <div
+              className="flex flex-wrap items-center gap-1.5"
+              data-testid="mcp-status-filter"
+              role="group"
+              aria-label={intl.formatMessage({ id: "settings.plugin.mcp.statusFilterLabel" })}
+            >
+              {MCP_STATUS_FILTER_ORDER.map((filter) => {
+                const count = statusFilterCounts[filter];
+                // 数量为 0 的维度没有可显示的结果，保留 chip 会让人以为目录里本来就没有。
+                if (count === 0 && filter !== "all") return null;
+                const active = mcpStatusFilter === filter;
+                return (
+                  <button
+                    key={filter}
+                    type="button"
+                    data-testid={`mcp-status-filter-${filter}`}
+                    aria-pressed={active}
+                    className={cn(
+                      "rounded-full px-2.5 py-1 text-ui-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-input-border-focused",
+                      active
+                        ? "bg-selected text-foreground"
+                        : "text-foreground-subtle hover:bg-hover hover:text-foreground",
+                    )}
+                    onClick={() => setMcpStatusFilter(filter)}
+                  >
+                    {intl.formatMessage({ id: MCP_STATUS_FILTER_LABEL_IDS[filter] })}
+                    <span className="ml-1 tabular-nums opacity-70">{count}</span>
+                  </button>
+                );
               })}
-            />
+            </div>
+          ) : null}
+          {installedServers.length > 0 ? (
+            <div className="space-y-4">
+              {localTransportGroups.map((group) => (
+                <div key={group.kind} className="space-y-2" data-mcp-transport-group={group.kind}>
+                  {localTransportGroups.length > 1 ? (
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-ui-base font-medium text-foreground-subtle">
+                        {intl.formatMessage({
+                          id: MCP_TRANSPORT_LABEL_IDS[group.kind],
+                        })}
+                      </h3>
+                      <span className="text-ui-sm tabular-nums text-foreground-subtle/70">
+                        {group.servers.length}
+                      </span>
+                      <div aria-hidden="true" className="h-px flex-1 bg-surface" />
+                    </div>
+                  ) : null}
+                  <McpServerList
+                    hideMetadata
+                    servers={group.servers}
+                    onCreate={handleCreate}
+                    onEdit={handleEdit}
+                    onToggle={handleToggle}
+                    onOpenAuthorization={handleOpenAuthorization}
+                    emptyTitle={intl.formatMessage({ id: "settings.mcp.emptyTitle" })}
+                    emptyDescription={intl.formatMessage({
+                      id: "settings.mcp.emptyDescription",
+                    })}
+                  />
+                </div>
+              ))}
+            </div>
+          ) : filteredServers.length > 0 && mcpStatusFilter !== "all" ? (
+            // 过滤把列表清空时不复用 McpServerList 的"还没有 server"空态——那会误导成新建入口。
+            <p className="rounded-xl border border-dashed border-border px-4 py-3 text-ui-base text-foreground-subtle">
+              {intl.formatMessage({ id: "settings.plugin.mcp.statusFilterEmpty" })}
+            </p>
           ) : scopedServers.length === 0 && !query.trim() ? (
             <PluginInstallEmptyState
               title={intl.formatMessage({

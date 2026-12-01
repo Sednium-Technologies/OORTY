@@ -4,6 +4,7 @@ import {
   readBundledOortyBuiltinProviderConfig,
 } from "./bundledOortyBuiltinProviderConfig.js";
 import { createHttpServer } from "./http.js";
+import { ensureSyncDeviceId } from "./sync/deviceIdentity.js";
 
 async function main(): Promise<void> {
   const oortyBuiltinProviderConfigFilePath = await materializeBundledOortyBuiltinProviderConfig({
@@ -13,10 +14,15 @@ async function main(): Promise<void> {
   const port = Number(process.env["PORT"]) || 3030;
   const host = process.env["OORTY_SERVER_HOST"]?.trim() || process.env["HOST"]?.trim() || undefined;
   const staticRoot = process.env["OORTY_WEB_STATIC_ROOT"]?.trim() || undefined;
-  const authToken = process.env["OORTY_SERVER_AUTH_TOKEN"]?.trim() || undefined;
+  const authToken =
+    process.env["OORTY_SERVER_AUTH_TOKEN"]?.trim() ||
+    process.env["OORTY_SERVER_TOKEN"]?.trim() ||
+    undefined;
+  const deviceMid = ensureSyncDeviceId();
   const services = createLocalServices({
     oortyBuiltinProviderConfigFilePath,
     providerProvisioningTargetEnabled: Boolean(authToken),
+    agentRuntimeContext: { getDeviceMid: () => deviceMid },
   });
 
   createHttpServer(services, port, {

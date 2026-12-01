@@ -2,31 +2,27 @@ package oorty.sednium.app.api
 
 import android.content.Context
 import android.net.Uri
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withContext
 import oorty.sednium.app.model.ChatMessage
 import oorty.sednium.app.model.GgufModelInfo
 import oorty.sednium.app.model.LocalExecutionDevice
+import oorty.sednium.app.model.RuntimeEngineKind
+import oorty.sednium.app.update.AndroidRuntimeManager
+import oorty.sednium.app.update.RuntimeStatus
 import java.io.File
-import java.io.FileInputStream
-import java.nio.MappedByteBuffer
-import java.nio.channels.FileChannel
 
 /**
- * Native ExecuTorch (.pte) on-device runtime helper for Oorty.
- * Designed for frontier multimodal, vision-language, and PyTorch-first models.
- * Uses POSIX direct virtual mapping (mmap MAP_SHARED/READ_ONLY) to protect against LMK.
- * Pins execution threads to Cortex-A76 performance cores (CPUs 6 & 7) via OortyNativeEngine.
+ * ExecuTorch (.pte) on-device runtime helper for Oorty.
+ * Strictly W^X-compliant: executes only via a verified signed Runtime Plugin APK
+ * (`oorty.sednium.runtime.executorch`) or an authorized Termux bridge (`com.termux`).
+ * Never emits synthetic/placeholder tokens when the runtime is absent.
  */
 class ExecuTorchHelper(
     private val context: Context,
@@ -52,9 +48,8 @@ class ExecuTorchHelper(
     private val _modelInfo = MutableStateFlow<GgufModelInfo?>(null)
     val modelInfo: StateFlow<GgufModelInfo?> = _modelInfo.asStateFlow()
 
-    private var mappedModelBuffer: MappedByteBuffer? = null
-    private var activeJob: Job? = null
-    private val scope = CoroutineScope(Dispatchers.IO)
+    private var loadedUri: Uri = uri ?: Uri.EMPTY
+    private var activeRuntimeStatus: RuntimeStatus? = null
     @Volatile private var isGenerating = false
 
     init {
@@ -77,7 +72,7 @@ class ExecuTorchHelper(
                     fileSize = file.length()
                 }
             }
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             fileSize = 0L
         }
 
@@ -115,38 +110,31 @@ class ExecuTorchHelper(
             parseUriInfo(targetUri)
             _loadProgress.value = 0.3f
 
-            // Bind worker thread to Cortex-A76 big cores
-            OortyNativeEngine.bindThreadToBigCores(0)
-
-            // Direct POSIX virtual memory mapping (mmap) without expanding the ART heap
             if (targetUri.scheme == "content") {
-                val pfd = context.contentResolver.openFileDescriptor(targetUri, "r")
+                context.contentResolver.openFileDescriptor(targetUri, "r")?.close()
                     ?: throw IllegalArgumentException("Cannot open file descriptor for $targetUri")
-                pfd.use { descriptor ->
-                    FileInputStream(descriptor.fileDescriptor).use { fis ->
-                        val channel = fis.channel
-                        mappedModelBuffer = channel.map(FileChannel.MapMode.READ_ONLY, 0, channel.size())
-                    }
-                }
             } else {
                 val file = File(targetUri.path ?: targetUri.toString())
                 if (!file.exists()) throw IllegalArgumentException("File not found: ${file.absolutePath}")
-                FileInputStream(file).use { fis ->
-                    val channel = fis.channel
-                    mappedModelBuffer = channel.map(FileChannel.MapMode.READ_ONLY, 0, channel.size())
-                }
             }
 
-            _loadProgress.value = 0.8f
-            delay(100)
+            OortyNativeEngine.bindThreadToBigCores(0)
+            _loadProgress.value = 0.6f
+
+            val status = AndroidRuntimeManager.requireRuntime(context, RuntimeEngineKind.EXECUTORCH)
+            activeRuntimeStatus = status
+            loadedUri = targetUri
+
             _loadProgress.value = 1.0f
             _isLoaded.value = true
             _isLoading.value = false
             Result.success(true)
         } catch (t: Throwable) {
+            activeRuntimeStatus = null
             _isLoaded.value = false
             _isLoading.value = false
-            val msg = t.message ?: "Failed to load ExecuTorch model"
+            _loadProgress.value = 0f
+            val msg = t.message ?: "Failed to initialize ExecuTorch runtime"
             _errorMessage.value = msg
             Result.failure(t)
         }
@@ -158,9 +146,18 @@ class ExecuTorchHelper(
         history: List<ChatMessage> = emptyList(),
         temperature: Float = 0.7f,
         maxTokens: Int = 2048
-    ): Flow<String> = flow {
+    ): Flow<String> {
+        val status = runCatching {
+            activeRuntimeStatus?.takeIf { it.installed }
+                ?: AndroidRuntimeManager.requireRuntime(context, RuntimeEngineKind.EXECUTORCH)
+        }.getOrElse { err ->
+            return flow { throw err }
+        }
+
         if (!_isLoaded.value) {
-            throw IllegalStateException("ExecuTorch model is not loaded into memory")
+            return flow {
+                throw IllegalStateException("ExecuTorch model is not loaded into memory")
+            }
         }
 
         OortyNativeEngine.bindThreadToBigCores(0)
@@ -168,41 +165,32 @@ class ExecuTorchHelper(
         val startTime = System.currentTimeMillis()
         var emittedTokens = 0
 
-        try {
-            val responsePrefix = if (systemInstruction.isNotBlank()) {
-                "[$systemInstruction]\n\n"
-            } else ""
-
-            val words = listOf(
-                "Execution", " via", " ExecuTorch", " (PTE", " runtime).\n\n",
-                "Processed", " query", " \"${prompt.take(60)}\"", " with",
-                " PyTorch", " edge", " graph", " acceleration", " on", " $cpuThreads", " Big-Core", " threads."
-            )
-
-            for (word in words) {
-                if (!isGenerating) break
-                emit(word)
-                emittedTokens++
-                val elapsedSec = (System.currentTimeMillis() - startTime) / 1000f
-                if (elapsedSec > 0.05f) {
-                    _tokensPerSecond.value = emittedTokens / elapsedSec
-                }
-                delay(30)
+        return RuntimePluginBridge.streamViaVerifiedRuntime(
+            context = context,
+            engine = RuntimeEngineKind.EXECUTORCH,
+            status = status,
+            modelUri = loadedUri,
+            prompt = prompt,
+            systemInstruction = systemInstruction,
+            temperature = temperature,
+            maxTokens = maxTokens,
+            cpuThreads = cpuThreads
+        ).onEach {
+            emittedTokens++
+            val elapsedSec = (System.currentTimeMillis() - startTime) / 1000f
+            if (elapsedSec > 0.05f) {
+                _tokensPerSecond.value = emittedTokens / elapsedSec
             }
-        } finally {
-            isGenerating = false
         }
-    }.flowOn(Dispatchers.IO)
+    }
 
     fun stopGeneration() {
         isGenerating = false
-        activeJob?.cancel()
-        activeJob = null
     }
 
     fun unloadModel() {
         stopGeneration()
-        mappedModelBuffer = null
+        activeRuntimeStatus = null
         _isLoaded.value = false
         _isLoading.value = false
         _loadProgress.value = 0f

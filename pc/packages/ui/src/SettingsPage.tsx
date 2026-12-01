@@ -56,6 +56,8 @@ import {
 import { buildUsageEntitlementCacheKey } from "@/lib/usageEntitlementCache.js";
 import { ModelProviderSection } from "@/settings/ModelProviderSection.js";
 import { AntigravitySettingsSection } from "@/settings/AntigravitySettingsSection.js";
+import { SystemOneSettingsSection } from "@/settings/SystemOneSettingsSection.js";
+import { PocketServerSettingsSection } from "@/settings/PocketServerSettingsSection.js";
 import { useCodingPlanUpgradeDialog } from "@/settings/CodingPlanUpgradeDialogProvider.js";
 import { useEnterpriseCodingPlanProducts } from "@/settings/model-provider-section/useEnterpriseCodingPlanProducts.js";
 import { UsageStatsSection, type UsageStatsSectionTab } from "@/settings/UsageStatsSection.js";
@@ -679,11 +681,25 @@ export function SettingsPage({
     }
     return [...names];
   }, [sharedSettings?.recentProjects, workspaceTabs]);
+  const memoryWorkspacePaths = useMemo(() => {
+    const paths = new Set<string>();
+    for (const path of sharedSettings?.recentProjects ?? []) {
+      if (path.trim()) paths.add(path);
+    }
+    for (const tab of workspaceTabs) {
+      if (tab.remoteTarget || tab.remoteSessionId) continue;
+      const path = tab.workspacePath.trim();
+      if (path) paths.add(path);
+    }
+    return [...paths];
+  }, [sharedSettings?.recentProjects, workspaceTabs]);
   const memoryEnabled = sharedSettings?.memoryEnabled === true;
   const nativeSearchEnhancementsEnabled = sharedSettings?.nativeSearchEnhancementsEnabled !== false;
   const askUserQuestionAutoResolutionEnabled =
     sharedSettings?.askUserQuestionAutoResolutionEnabled !== false;
   const modelIoFullRetentionEnabled = sharedSettings?.modelIoFullRetentionEnabled === true;
+  const harness2Enabled = sharedSettings?.harness2?.enabled === true;
+  const harness2MaxProposals = sharedSettings?.harness2?.maxProposals ?? 3;
   const [dataBaseDir, setDataBaseDir] = useState("");
   const [terminalInheritSystemProfile, setTerminalInheritSystemProfile] = useState(true);
   const [terminalFontFamily, setTerminalFontFamily] = useState("");
@@ -923,6 +939,42 @@ export function SettingsPage({
       });
     },
     [updateSharedSettings],
+  );
+  const handleHarness2EnabledChange = useCallback(
+    async (enabled: boolean) => {
+      await runSettingsActionAsync({
+        featureId: "settings.conversation",
+        action: "toggle_harness2_mode",
+        trigger: "switch",
+        operation: () =>
+          updateSharedSettings({
+            harness2: { enabled, maxProposals: harness2MaxProposals },
+          }),
+        completed: {
+          resultSource: "shared_settings",
+          stateAfter: enabled ? "enabled" : "disabled",
+        },
+      });
+    },
+    [harness2MaxProposals, updateSharedSettings],
+  );
+  const handleHarness2MaxProposalsChange = useCallback(
+    async (maxProposals: number) => {
+      await runSettingsActionAsync({
+        featureId: "settings.conversation",
+        action: "change_harness2_max_proposals",
+        trigger: "select",
+        operation: () =>
+          updateSharedSettings({
+            harness2: { enabled: harness2Enabled, maxProposals },
+          }),
+        completed: {
+          resultSource: "shared_settings",
+          valueAfter: String(maxProposals),
+        },
+      });
+    },
+    [harness2Enabled, updateSharedSettings],
   );
   const handleMemoryEnabledChange = useCallback(
     async (enabled: boolean) => {
@@ -1723,6 +1775,8 @@ export function SettingsPage({
                               askUserQuestionAutoResolutionEnabled
                             }
                             modelIoFullRetentionEnabled={modelIoFullRetentionEnabled}
+                            harness2Enabled={harness2Enabled}
+                            harness2MaxProposals={harness2MaxProposals}
                             onDataBaseDirChange={handleDataBaseDirChange}
                             onSelectDataBaseDir={selectDirectory}
                             onTerminalInheritSystemProfileChange={
@@ -1736,6 +1790,8 @@ export function SettingsPage({
                             onModelIoFullRetentionEnabledChange={
                               handleModelIoFullRetentionEnabledChange
                             }
+                            onHarness2EnabledChange={handleHarness2EnabledChange}
+                            onHarness2MaxProposalsChange={handleHarness2MaxProposalsChange}
                             onHttpProxyChange={handleHttpProxyChange}
                             onHttpProxyNoProxyChange={handleHttpProxyNoProxyChange}
                             onHttpProxyCaCertPathChange={handleHttpProxyCaCertPathChange}
@@ -1833,6 +1889,7 @@ export function SettingsPage({
                               onMemoryEnabledChange={handleMemoryEnabledChange}
                               projectMemoryViewerAvailable={Boolean(isDesktop)}
                               workspaceDisplayNames={memoryWorkspaceDisplayNames}
+                              workspacePaths={memoryWorkspacePaths}
                             />
                           </ServiceProvider>
                         ) : activeSection === "plugin" ? (
@@ -1950,6 +2007,13 @@ export function SettingsPage({
                             remoteTarget={activeWorkspaceTab?.remoteTarget}
                             localWorkspacePath={activeWorkspaceTab?.localWorkspacePath}
                           />
+                        ) : activeSection === "systemOne" ? (
+                          <SystemOneSettingsSection
+                            workspacePath={activeWorkspacePath}
+                            workspaceIdentity={activeWorkspaceIdentity}
+                          />
+                        ) : activeSection === "pocketServer" ? (
+                          <PocketServerSettingsSection />
                         ) : null}
                       </div>
                     </div>

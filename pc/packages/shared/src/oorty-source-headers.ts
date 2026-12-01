@@ -3,7 +3,7 @@ import { DEFAULT_OORTY_ENDPOINT_ORIGIN } from "./oortyEndpoint.js";
 export const OORTY_SOURCE_HEADERS = {
   "User-Agent": "Oorty/unknown",
   "HTTP-Referer": DEFAULT_OORTY_ENDPOINT_ORIGIN,
-  "X-Title": "Z Code@electron",
+  "X-Title": "Oorty@desktop",
 } as const;
 
 export interface BuildOortySourceHeadersFromContextOptions {
@@ -40,14 +40,14 @@ export function buildOortySourceHeadersFromContext(
   const osVersion = normalizeOortySourceHeaderValue(options.osVersion);
   const platform = normalizeOortySourceHeaderValue(options.platform);
   const releaseChannel = normalizeOortySourceHeaderValue(options.releaseChannel);
-  const sourceTitle = normalizeOortySourceHeaderValue(options.sourceTitle) ?? "electron";
+  const sourceTitle = normalizeOortySourceHeaderValue(options.sourceTitle) ?? "desktop";
 
   return {
     ...OORTY_SOURCE_HEADERS,
     "HTTP-Referer": endpointOrigin,
     "User-Agent": `Oorty/${appVersion ?? "unknown"}`,
     ...(appVersion ? { "X-Oorty-App-Version": appVersion } : {}),
-    "X-Title": `Z Code@${sourceTitle}`,
+    "X-Title": `Oorty@${sourceTitle}`,
     ...(platform && arch ? { "X-Platform": `${platform}-${arch}` } : {}),
     ...(releaseChannel ? { "X-Release-Channel": releaseChannel } : {}),
     "X-Client-Language": clientLanguage,

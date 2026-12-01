@@ -1,14 +1,12 @@
 import { Component } from "react";
 import type { ErrorInfo, ReactNode } from "react";
-import type { Locale } from "@oorty/shared";
-import { DEFAULT_LOCALE } from "@oorty/shared";
 import { DesktopWindowFrame } from "@/DesktopWindowFrame.js";
-import zhCN from "@/i18n/locales/zh-CN.js";
-import enUS from "@/i18n/locales/en-US.js";
+import { formatBoundaryMessage } from "@/i18n/errorBoundaryMessages.js";
 import { logger } from "@/logger.js";
 import { reportReactErrorToArms } from "@/lib/reactErrorArmsTelemetry.js";
 import { cn } from "@/components/lib/utils.js";
 import { Button } from "@/components/ui/button.js";
+import { ErrorReportActions, SEDNIUM_SUPPORT_EMAIL } from "@/feedback/ErrorReportActions.js";
 import { AlertTriangleIcon, RefreshCw } from "lucide-react";
 
 interface AppErrorBoundaryProps {
@@ -40,8 +38,6 @@ interface ScopedErrorBoundaryProps {
   onCaughtReactError?: (error: Error, errorInfo: ErrorInfo, scope: string) => void;
 }
 
-const LOCALE_PREFERENCE_KEY = "oorty-locale-preference";
-
 function normalizeError(error: unknown): Error {
   if (error instanceof Error) {
     return error;
@@ -60,33 +56,6 @@ function serializeErrorForLog(error: Error): {
     message: error.message,
     ...(error.stack ? { stack: error.stack } : {}),
   };
-}
-
-function resolveBoundaryLocale(): Locale {
-  if (typeof localStorage !== "undefined" && typeof localStorage.getItem === "function") {
-    try {
-      const storedPreference = localStorage.getItem(LOCALE_PREFERENCE_KEY);
-      if (storedPreference === "zh-CN" || storedPreference === "en-US") {
-        return storedPreference;
-      }
-    } catch {
-      // 在 Node 测试环境里，可能出现“localStorage 对象存在但能力不完整/不可读”的场景
-      // （例如只有占位对象或读取阶段直接抛错）。错误边界若不兜底会在 fallback 渲染期再次崩溃，
-      // 用户就会看到白屏。这里吞掉存储层异常，继续回退到 navigator / 默认语言。
-    }
-  }
-
-  if (typeof navigator !== "undefined") {
-    return navigator.language.toLowerCase().startsWith("zh") ? "zh-CN" : "en-US";
-  }
-
-  return DEFAULT_LOCALE;
-}
-
-function formatBoundaryMessage(id: string): string {
-  const locale = resolveBoundaryLocale();
-  const messages = locale === "en-US" ? enUS : zhCN;
-  return messages[id] ?? id;
 }
 
 function haveResetKeysChanged(
@@ -157,6 +126,13 @@ function ErrorFallback({
               <RefreshCw />
               {formatBoundaryMessage("appError.reload")}
             </Button>
+            <ErrorReportActions
+              error={error}
+              componentStack={componentStack}
+              fallbackSummary={formatBoundaryMessage("appError.unknown")}
+              reportIssueLabel={formatBoundaryMessage("appError.reportIssue")}
+              emailSupportLabel={`${formatBoundaryMessage("appError.emailSupport")} (${SEDNIUM_SUPPORT_EMAIL})`}
+            />
           </div>
 
           <p className="mt-4 text-ui-base leading-5 text-on-surface-muted">
@@ -220,6 +196,14 @@ function ScopedErrorFallback({
           </p>
           <p className="truncate font-mono text-ui-base text-foreground-subtle">{errorSummary}</p>
         </div>
+        <ErrorReportActions
+          error={error}
+          componentStack={componentStack}
+          fallbackSummary={formatBoundaryMessage("appError.unknown")}
+          reportIssueLabel={formatBoundaryMessage("appError.reportIssue")}
+          size="sm"
+          compact
+        />
         <Button type="button" size="sm" variant="outline" onClick={onReset}>
           {formatBoundaryMessage("appError.sectionRetry")}
         </Button>
@@ -249,6 +233,14 @@ function ScopedErrorFallback({
           <RefreshCw />
           {formatBoundaryMessage("appError.reload")}
         </Button>
+        <ErrorReportActions
+          error={error}
+          componentStack={componentStack}
+          fallbackSummary={formatBoundaryMessage("appError.unknown")}
+          reportIssueLabel={formatBoundaryMessage("appError.reportIssue")}
+          emailSupportLabel={SEDNIUM_SUPPORT_EMAIL}
+          size="sm"
+        />
       </div>
       <p className="mt-3 text-ui-base leading-5 text-foreground-subtle">
         {formatBoundaryMessage("appError.sectionHint")}

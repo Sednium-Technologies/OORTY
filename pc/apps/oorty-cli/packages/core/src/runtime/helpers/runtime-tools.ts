@@ -22,6 +22,7 @@ import {
 import { isStaleBranchRuntimeTaskEvent } from "../methods/runtime-command-generation.js";
 import { resolveEnabledProjectMemoryRoot } from "./project-memory.js";
 import { sessionHasLoadedSkill } from "../../agent/loaded-skills.js";
+import { createOrchestratorGate } from "./orchestrator-gate.js";
 
 const DEFAULT_SUBAGENT_BACKGROUND_BASH_MAX_MS = 3_600_000;
 const EMPTY_RUNTIME_HOOK_CONFIG = {
@@ -38,8 +39,12 @@ export function initializeRuntimeTooling(
 ): { executor: ToolExecutor; hookRunner?: HookRunner } {
   registerRuntimeBuiltInTools(runtime, deps);
   const hookRunner = createRuntimeHookRunner(runtime, deps, sessionId);
+  const orchestratorGate = createOrchestratorGate(
+    () => runtime.config.orchestrator?.maxConcurrency ?? 3,
+  );
   return {
-    executor: deps.toolExecutor ?? createRuntimeToolExecutor(runtime, deps, hookRunner),
+    executor:
+      deps.toolExecutor ?? createRuntimeToolExecutor(runtime, deps, hookRunner, orchestratorGate),
     hookRunner,
   };
 }
@@ -150,9 +155,12 @@ function createRuntimeToolExecutor(
   runtime: AgentRuntimeInternal,
   deps: AgentRuntimeDeps,
   hookRunner: HookRunner | undefined,
+  orchestratorGate: import("./orchestrator-gate.js").OrchestratorGate,
 ): ToolExecutor {
   const browserUseEnabled = resolveRuntimeBrowserUseEnabled(runtime, deps);
   return createToolExecutor({
+    orchestrator: runtime.config.orchestrator,
+    orchestratorGate,
     agentTelemetry: runtime.agentTelemetry.port,
     agentTelemetryActorKind: runtime.agentTelemetry.actorKind,
     registry: runtime.registry,
@@ -223,6 +231,12 @@ function createRuntimeToolExecutor(
     getMemoryRoot: () =>
       deps.memoryRoot ?? resolveEnabledProjectMemoryRoot(runtime.config, runtime.workspaceRoot),
     runtimeScope: runtime.config.taskType === "subagent_child" ? "subagent" : "main",
+    ...(runtime.config.taskType === "subagent_child"
+      ? {
+          agentProfileName: runtime.config.agentName?.replace(/^oorty-/, ""),
+          browserBackend: "headless",
+        }
+      : {}),
     permissionTimeoutMs: runtime.config.permissionTimeoutMs,
     sessionId: runtime.sessionId,
     traceContext: runtime.rootTraceContext,

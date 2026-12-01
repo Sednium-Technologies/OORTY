@@ -218,6 +218,22 @@ export function buildRuntimeOutputStyleReminderBody(
   return `${outputStyle.name} output style is active. Remember to follow the specific guidelines for this style.`;
 }
 
+export function buildAifTurnReminderBody(
+  entries: readonly RuntimeMessageEntry[],
+  modelStepCount: number,
+): string | null {
+  if (modelStepCount !== 0) {
+    return null;
+  }
+  const hasPriorAssistantTurn = entries.some(
+    (entry) => !isRuntimeAttachmentEntry(entry) && entry.message.role === "assistant",
+  );
+  if (!hasPriorAssistantTurn) {
+    return 'AIF Cognitive Memory Check: Ensure you initialize your cognitive radar using `aif start` and query prior solutions/patterns with `aif search "<keywords>"` before planning or modifying code.';
+  }
+  return 'AIF Cognitive Memory Reminder: Before concluding this turn, evaluate cognitive importance (0.0-1.0) and record decisions/progress via `aif note --importance <0.0-1.0> --summary "..."`. If preparing multi-file changes or subagent tasks, arm volatile scratch via `aif scratch "..."`.';
+}
+
 function formatTodoListForReminder(todos: readonly TodoItem[]): string[] {
   return todos.map((todo, index) => `${index + 1}. [${todo.status}] ${todo.content}`);
 }

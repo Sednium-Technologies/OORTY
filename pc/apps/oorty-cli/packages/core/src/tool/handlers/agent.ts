@@ -12,8 +12,10 @@ import {
   createCoreError,
   type AgentInput,
   type AgentOutput,
+  type ModelSelection,
   type TraceContext,
 } from "@oorty/contracts";
+import type { OrchestratorConfig } from "@oorty/shared";
 import { TASK_TOOL_NAME } from "../compat.js";
 import type { ToolEntry, ToolHandler } from "../types.js";
 import { formatAgentProfilesForPrompt, type AgentProfile } from "../../subagent/profile.js";
@@ -171,9 +173,38 @@ function formatAgentOutputForModel(output: unknown): string {
   ].join("\n");
 }
 
+function resolveOrchestratorSubagentModel(
+  parsed: AgentInput,
+  orchestrator: OrchestratorConfig | undefined,
+): ModelSelection | undefined {
+  if (!parsed.subagent_model) return undefined;
+  if (!orchestrator?.enabled) return undefined;
+  if (parsed.run_in_background === true) {
+    throw createCoreError(
+      CoreErrorType.ConfigurationError,
+      "subagent_model is only available for foreground Agent launches",
+      { recoverable: true },
+    );
+  }
+  const match = orchestrator.subagents.find(
+    (candidate) =>
+      candidate.providerId === parsed.subagent_model?.providerId &&
+      candidate.modelId === parsed.subagent_model.modelId,
+  );
+  if (!match) {
+    throw createCoreError(
+      CoreErrorType.ConfigurationError,
+      `subagent_model is not in the Orchestrator pool: ${parsed.subagent_model.providerId}/${parsed.subagent_model.modelId}`,
+      { recoverable: true },
+    );
+  }
+  return parsed.subagent_model;
+}
+
 const agentHandler: ToolHandler = async (input, context) => {
   const parsed = AgentInputSchema.parse(input) as AgentInput;
   const agentType = parsed.subagent_type ?? AgentType.GeneralPurpose;
+  const orchestratorModel = resolveOrchestratorSubagentModel(parsed, context.orchestrator);
 
   if (!context.subagentPort) {
     throw createCoreError(
@@ -208,17 +239,32 @@ const agentHandler: ToolHandler = async (input, context) => {
       turnId: context.turnId,
     } as TraceContext,
   };
-  return context.subagentPort.launch(
-    {
-      ...request,
-      runInBackground: parsed.run_in_background === true,
-    },
-    {
-      signal: context.abortSignal,
-      ...(context.model ? { model: context.model } : {}),
-      ...(context.subagentModelOverride ? { modelOverride: context.subagentModelOverride } : {}),
-    },
-  );
+  const launch = () =>
+    context.subagentPort!.launch(
+      {
+        ...request,
+        runInBackground: parsed.run_in_background === true,
+      },
+      {
+        signal: context.abortSignal,
+        ...(context.model ? { model: context.model } : {}),
+        ...(orchestratorModel
+          ? {
+              modelOverride: {
+                selection: orchestratorModel,
+                background: "deny" as const,
+              },
+            }
+          : context.subagentModelOverride
+            ? { modelOverride: context.subagentModelOverride }
+            : {}),
+      },
+    );
+  const gate =
+    context.orchestrator?.enabled && parsed.run_in_background !== true
+      ? context.orchestratorGate
+      : undefined;
+  return gate ? gate.run(launch) : launch();
 };
 
 export const agentToolEntry: ToolEntry = {

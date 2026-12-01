@@ -119,6 +119,7 @@ import { WorkspaceTimelineTasksSection } from "@/WorkspaceTimelineTasksSection.j
 import { WorkspaceGroupedTasksSection } from "@/WorkspaceGroupedTasksSection.js";
 import { StickyGroupHeaderSlot } from "@/workspace-grouped-tasks/sticky-group-header-slot.js";
 import type { CreateTaskRequest } from "@/app-shell/types.js";
+import type { SurfaceMode } from "@/root/types.js";
 import {
   SortableWorkspaceSidebarItem,
   restrictVerticalDragWithinContainer,
@@ -247,8 +248,9 @@ export const WorkspaceSidebar = memo(function WorkspaceSidebarComponent({
   isDesktop = false,
   isMacDesktop: _isMacDesktop = false,
   isWindowsDesktop = false,
+  surfaceMode = "desktop",
   isSidebarVisible: _isSidebarVisible = true,
-  onToggleSidebar: _onToggleSidebar,
+  onToggleSidebar,
   toggleSidebarShortcutLabel: _toggleSidebarShortcutLabel,
   canGoBack: _canGoBack = false,
   canGoForward: _canGoForward = false,
@@ -299,6 +301,7 @@ export const WorkspaceSidebar = memo(function WorkspaceSidebarComponent({
   isDesktop?: boolean;
   isMacDesktop?: boolean;
   isWindowsDesktop?: boolean;
+  surfaceMode?: SurfaceMode;
   isSidebarVisible?: boolean;
   onToggleSidebar?: () => void;
   toggleSidebarShortcutLabel?: string;
@@ -1254,7 +1257,22 @@ export const WorkspaceSidebar = memo(function WorkspaceSidebarComponent({
       // 这里用设计系统的结构面 token 固定侧栏层级，避免不同合成器把左侧容器混成异常灰块。
       className="flex h-full flex-col overflow-hidden"
     >
-      <div className="h-12 [app-region:drag]"></div>
+      {surfaceMode === "mobile-remote" ? (
+        <div className="flex h-12 shrink-0 items-center justify-between border-b border-border/50 px-3">
+          <span className="truncate text-sm font-semibold text-foreground">Oorty</span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={intl.formatMessage({ id: "common.close" })}
+            onClick={onToggleSidebar}
+          >
+            <X className="size-4" />
+          </Button>
+        </div>
+      ) : (
+        <div className="h-12 [app-region:drag]"></div>
+      )}
       <div className="relative flex-1 min-h-0 overflow-hidden">
         <div
           className={cn(

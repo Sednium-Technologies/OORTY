@@ -47,6 +47,8 @@ import type {
   UpdateStatePayload,
   OpenInEditorOptions,
   OortyAntigravityStatus,
+  CliAgentInfo,
+  CliAgentModelDefinition,
   OortyGGUFLaunchOptions,
   OortyGGUFStatus,
   OortyLANSyncStatus,
@@ -326,15 +328,12 @@ declare global {
       setTitleBarTheme(theme: DesktopTitleBarTheme): Promise<void>;
     };
     oorty: {
-      antigravity: {
-        getStatus(): Promise<OortyAntigravityStatus>;
-        loginWithGoogle(clientId?: string): Promise<OortyAntigravityStatus>;
-        logout(): Promise<OortyAntigravityStatus>;
-        setApiKey(apiKey: string): Promise<OortyAntigravityStatus>;
-      };
       gguf: {
         getStatus(): Promise<OortyGGUFStatus>;
         selectModel(): Promise<string | null>;
+        selectMmproj?(): Promise<string | null>;
+        getHardwareProfile?(): Promise<any>;
+        inspectModel?(modelPath: string, mmprojPath?: string): Promise<any>;
         startServer(options: OortyGGUFLaunchOptions): Promise<OortyGGUFStatus>;
         stopServer(): Promise<OortyGGUFStatus>;
       };
@@ -343,6 +342,22 @@ declare global {
         start(port?: number): Promise<OortyLANSyncStatus>;
         stop(): Promise<OortyLANSyncStatus>;
         refreshToken(): Promise<OortyLANSyncStatus>;
+        setRelayUrl(url: string | null): Promise<OortyLANSyncStatus>;
+      };
+      antigravity: {
+        getStatus(): Promise<OortyAntigravityStatus>;
+        loginWithGoogle(clientId?: string): Promise<OortyAntigravityStatus>;
+        logout(): Promise<OortyAntigravityStatus>;
+        setApiKey(apiKey: string): Promise<OortyAntigravityStatus>;
+      };
+      cliAgent: {
+        list(): Promise<CliAgentInfo[]>;
+        start(
+          agentId: string,
+          args?: string[],
+        ): Promise<{ success: boolean; pid?: number; error?: string }>;
+        stop(agentId: string): Promise<{ success: boolean; error?: string }>;
+        getModels(): Promise<CliAgentModelDefinition[]>;
       };
     };
   }

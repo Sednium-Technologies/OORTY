@@ -1,10 +1,8 @@
 /* eslint-disable max-lines -- 终端 resize 调度需要和 xterm/PTY 生命周期放在同一组件内，避免拖拽状态、fit、后端 resize 队列拆散后出现竞态。*/
-import { ClipboardAddon } from "@xterm/addon-clipboard";
-import { FitAddon } from "@xterm/addon-fit";
-import { Terminal as XTerm } from "@xterm/xterm";
 import { ClipboardPaste, Copy } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
-import type { ILink, ILinkHandler, ITheme, IWindowsPty } from "@xterm/xterm";
+import type { FitAddon } from "@xterm/addon-fit";
+import type { ILink, ILinkHandler, ITheme, IWindowsPty, Terminal as XTerm } from "@xterm/xterm";
 import type { IServiceAccessor } from "@oorty/services";
 import type { IDisposable } from "@oorty/rpc";
 import { useOortyIntl } from "@/i18n/IntlProvider.js";
@@ -82,6 +80,34 @@ function formatShellLabel(shell: string | null): string | null {
 
 function isHttpTerminalUrl(text: string): boolean {
   return /^https?:\/\//i.test(text);
+}
+
+type XtermModules = {
+  XTerm: typeof import("@xterm/xterm").Terminal;
+  FitAddon: typeof import("@xterm/addon-fit").FitAddon;
+  ClipboardAddon: typeof import("@xterm/addon-clipboard").ClipboardAddon;
+};
+
+let xtermModulesPromise: Promise<XtermModules> | null = null;
+
+function loadXtermModules(): Promise<XtermModules> {
+  if (!xtermModulesPromise) {
+    xtermModulesPromise = Promise.all([
+      import("@xterm/xterm"),
+      import("@xterm/addon-fit"),
+      import("@xterm/addon-clipboard"),
+    ])
+      .then(([xtermMod, fitMod, clipboardMod]) => ({
+        XTerm: xtermMod.Terminal,
+        FitAddon: fitMod.FitAddon,
+        ClipboardAddon: clipboardMod.ClipboardAddon,
+      }))
+      .catch((error) => {
+        xtermModulesPromise = null;
+        throw error;
+      });
+  }
+  return xtermModulesPromise;
 }
 
 export function TerminalSession({
@@ -384,16 +410,26 @@ export function TerminalSession({
         };
       }
 
-      // --- 首次创建：常驻 hostEl，term open 到 hostEl，资源进 registry ---
-      const hostEl = document.createElement("div");
-      hostEl.className = "terminal-xterm-shell h-full min-h-0 w-full overflow-hidden";
-      el.appendChild(hostEl);
+      // --- 首次创建：按需加载 xterm 后再常驻 hostEl，term open 到 hostEl，资源进 registry ---
+      let persistentCancelled = false;
+      let persistentCleanup: (() => void) | null = null;
 
-      let ptyCancelled = false;
-      const registryDisposers: IDisposable[] = [];
-      const localDisposers: IDisposable[] = [];
+      void loadXtermModules()
+        .then(({ XTerm, FitAddon, ClipboardAddon }) => {
+          const currentContainer = containerRef.current;
+          if (persistentCancelled || !currentContainer) {
+            return;
+          }
 
-      const term = new XTerm({
+          const hostEl = document.createElement("div");
+          hostEl.className = "terminal-xterm-shell h-full min-h-0 w-full overflow-hidden";
+          currentContainer.appendChild(hostEl);
+
+          let ptyCancelled = false;
+          const registryDisposers: IDisposable[] = [];
+          const localDisposers: IDisposable[] = [];
+
+          const term = new XTerm({
         fontSize: 13,
         fontFamily: DEFAULT_TERMINAL_FONT_FAMILY,
         theme: mergeTerminalTheme(terminalProfileThemeRef.current),
@@ -723,14 +759,14 @@ export function TerminalSession({
         if (resizeRAF) cancelAnimationFrame(resizeRAF);
         resizeRAF = requestAnimationFrame(() => scheduleFitAndResize("observer"));
       });
-      resizeObserver.observe(el);
+      resizeObserver.observe(currentContainer);
 
       logger.debug("[Terminal] persistent create", {
         terminalTabId: sessionId,
         persistentKey,
       });
 
-      return () => {
+      persistentCleanup = () => {
         ptyCancelled = true;
         themeObserver.disconnect();
         resizeObserver.disconnect();
@@ -751,13 +787,38 @@ export function TerminalSession({
         termRef.current = null;
         fitAddonRef.current = null;
       };
+        })
+        .catch((error) => {
+          if (!persistentCancelled) {
+            logger.error("[Terminal] failed to load xterm modules (persistent):", error);
+          }
+        });
+
+      return () => {
+        persistentCancelled = true;
+        if (persistentCleanup) {
+          persistentCleanup();
+          return;
+        }
+        clearResizeThrottleTimer();
+        if (resizeRAFRef.current) cancelAnimationFrame(resizeRAFRef.current);
+        if (focusRAFRef.current) cancelAnimationFrame(focusRAFRef.current);
+      };
     }
     // ===== persistentKey 路径结束 =====
 
     let disposed = false;
+    let sessionCleanup: (() => void) | null = null;
     terminalProfileThemeRef.current = undefined;
 
-    const term = new XTerm({
+    void loadXtermModules()
+      .then(({ XTerm, FitAddon, ClipboardAddon }) => {
+        const currentContainer = containerRef.current;
+        if (disposed || !currentContainer) {
+          return;
+        }
+
+        const term = new XTerm({
       fontSize: 13,
       fontFamily: DEFAULT_TERMINAL_FONT_FAMILY,
       theme: mergeTerminalTheme(terminalProfileThemeRef.current),
@@ -780,9 +841,13 @@ export function TerminalSession({
     term.loadAddon(fitAddon);
     // 接入 ClipboardAddon 以支持 OSC 52，并让 xterm 的 copy 事件把选区写入系统剪贴板。
     term.loadAddon(new ClipboardAddon());
-    term.open(el);
+    term.open(currentContainer);
     let initialTerminalSize: TerminalSize | null = null;
-    if (isVisibleRef.current && el.clientWidth > 0 && el.clientHeight > 0) {
+    if (
+      isVisibleRef.current &&
+      currentContainer.clientWidth > 0 &&
+      currentContainer.clientHeight > 0
+    ) {
       try {
         // side pane 终端挂载时如果先用 xterm 默认列数创建 PTY，
         // 启动输出会在随后 fit/resize 时按错误宽度重排，zsh 可能显示反白的 PROMPT_EOL_MARK。
@@ -1046,10 +1111,9 @@ export function TerminalSession({
       if (resizeRAF) cancelAnimationFrame(resizeRAF);
       resizeRAF = requestAnimationFrame(() => scheduleFitAndResize("observer"));
     });
-    resizeObserver.observe(el);
+    resizeObserver.observe(currentContainer);
 
-    return () => {
-      disposed = true;
+    sessionCleanup = () => {
       observer.disconnect();
       resizeObserver.disconnect();
       clearResizeThrottleTimer();
@@ -1070,6 +1134,23 @@ export function TerminalSession({
       fitAddonRef.current = null;
       term.dispose();
       termRef.current = null;
+    };
+      })
+      .catch((error) => {
+        if (!disposed) {
+          logger.error("[Terminal] failed to load xterm modules:", error);
+        }
+      });
+
+    return () => {
+      disposed = true;
+      if (sessionCleanup) {
+        sessionCleanup();
+        return;
+      }
+      clearResizeThrottleTimer();
+      if (resizeRAFRef.current) cancelAnimationFrame(resizeRAFRef.current);
+      if (focusRAFRef.current) cancelAnimationFrame(focusRAFRef.current);
     };
   }, [
     clearResizeThrottleTimer,

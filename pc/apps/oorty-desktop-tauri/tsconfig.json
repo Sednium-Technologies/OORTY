@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "useDefineForClassFields": true,
+    "lib": ["DOM", "DOM.Iterable", "ESNext"],
+    "allowJs": false,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "strict": true,
+    "forceConsistentCasingInFileNames": true,
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "paths": {
+      "@/*": ["../../packages/ui/src/*"]
+    }
+  },
+  // UI 包的类型声明（*.css/png/svg、Electron webview、vite 资源）只有在被纳入
+  // 同一个 program 时才生效。这里显式收进来，否则从 Tauri 应用直接引用 UI 源码会
+  // 报大量 “Cannot find module '@/assets/...'” 之类的假错误。
+  "include": ["src", "../../packages/ui/src/**/*.d.ts"]
+}

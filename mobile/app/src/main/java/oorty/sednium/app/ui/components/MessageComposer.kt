@@ -35,6 +35,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
@@ -75,8 +79,8 @@ fun MessageComposer(
 ) {
     val isDark = LocalSedniumIsDark.current
     val accentColor = if (isDark) SedniumColors.DarkOrange else SedniumColors.Orange
-    val containerBg = if (isDark) Color(0xFF262626) else SedniumColors.Milk
-    val containerBorder = if (isDark) SedniumColors.Gray700 else SedRedAlpha.a30
+    val containerBg = if (isDark) SedniumColors.DarkSurface else SedniumColors.Milk
+    val containerBorder = if (isDark) SedniumColors.Charcoal700 else SedRedAlpha.a30
     val textColor = if (isDark) SedniumColors.Gray100 else SedniumColors.Orange
     val iconTint = if (isDark) SedniumColors.Gray300 else SedniumColors.Orange
 
@@ -131,7 +135,7 @@ fun MessageComposer(
             IconButton(
                 onClick = onAttachClick,
                 enabled = !isLoading,
-                modifier = Modifier.size(38.dp)
+                modifier = Modifier.size(44.dp)
             ) {
                 Icon(
                     imageVector = OortyIcons.Plus,
@@ -146,7 +150,7 @@ fun MessageComposer(
                 IconButton(
                     onClick = onTogglePresetMenu,
                     enabled = !isLoading,
-                    modifier = Modifier.size(38.dp)
+                    modifier = Modifier.size(44.dp)
                 ) {
                     Icon(
                         imageVector = OortyIcons.Bookmark,
@@ -204,7 +208,7 @@ fun MessageComposer(
             IconButton(
                 onClick = onVoiceClick,
                 enabled = !isLoading,
-                modifier = Modifier.size(38.dp)
+                modifier = Modifier.size(44.dp)
             ) {
                 Icon(
                     imageVector = if (isListening) OortyIcons.MicOff else OortyIcons.Mic,
@@ -219,9 +223,13 @@ fun MessageComposer(
             // 4. Morphing Action Button: Stop Button when isLoading, Send Up-Arrow when text is present, Live Mode Waveform when empty
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(44.dp)
                     .clip(CircleShape)
                     .background(if (isLoading) (if (isDark) SedniumColors.Red600 else SedniumColors.Red500) else accentColor)
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = if (isLoading) "Stop generation" else if (canSend) "Send message" else "Start Live Mode"
+                    }
                     .clickable(
                         enabled = true,
                         onClick = {
@@ -246,14 +254,14 @@ fun MessageComposer(
                 } else if (canSend) {
                     Icon(
                         imageVector = OortyIcons.Send,
-                        contentDescription = "Send",
+                        contentDescription = null,
                         tint = SedniumColors.Milk,
                         modifier = Modifier.size(18.dp)
                     )
                 } else {
                     Icon(
                         imageVector = OortyIcons.Waveform,
-                        contentDescription = "Live Flow Mode",
+                        contentDescription = null,
                         tint = SedniumColors.Milk,
                         modifier = Modifier.size(18.dp)
                     )
@@ -277,8 +285,8 @@ private fun PresetMenu(
             .padding(bottom = 8.dp)
             .widthIn(min = 280.dp, max = 340.dp)
             .clip(RoundedCornerShape(SedniumRadii.lg))
-            .background(if (isDark) Color(0xFF262626) else SedniumColors.Milk)
-            .border(1.dp, if (isDark) SedniumColors.Gray700 else SedRedAlpha.a20, RoundedCornerShape(SedniumRadii.lg))
+            .background(if (isDark) SedniumColors.DarkSurface else SedniumColors.Milk)
+            .border(1.dp, if (isDark) SedniumColors.Charcoal700 else SedRedAlpha.a20, RoundedCornerShape(SedniumRadii.lg))
             .padding(10.dp)
     ) {
         Row(

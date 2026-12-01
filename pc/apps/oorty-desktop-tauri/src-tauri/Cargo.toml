@@ -1,0 +1,40 @@
+[package]
+name = "oorty-desktop-tauri"
+version = "3.5.0"
+edition = "2021"
+
+[lib]
+name = "oorty_desktop_tauri_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+# Tauri CLI 在 `tauri build` 时会启用该 feature，关闭 devUrl 回退并把 dist 资源
+# 内嵌进二进制。缺失它时 `cargo build --release` 仍处在 dev 模式，会去连接
+# http://localhost:5174，未启动 vite 就显示 “Connection refused”。
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[dependencies]
+tauri = { version = "2.2", features = [] }
+tauri-plugin-dialog = { version = "2.2", default-features = false, features = ["xdg-portal"] }
+tauri-plugin-shell = "2.2"
+tauri-plugin-notification = "2.2"
+tauri-plugin-clipboard-manager = "2.2"
+tauri-plugin-updater = "2"
+sha2 = "0.10"
+hex = "0.4"
+base64 = "0.22"
+semver = "1"
+minisign-verify = "0.3"
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["full"] }
+uuid.workspace = true
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+libc = "0.2"
+oorty-core = { path = "../../../../crates/oorty-core" }
+oorty-services = { path = "../../../../crates/oorty-services" }
+
+[build-dependencies]
+tauri-build = { version = "2.2", features = [] }

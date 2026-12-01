@@ -1,4 +1,4 @@
-import type { BackgroundBashOutputResult, SessionDebugSnapshot } from "@oorty/shared";
+import type { BackgroundBashOutputResult, SessionDebugSnapshot, SystemOneConfig } from "@oorty/shared";
 /* eslint-disable max-lines -- Oorty agent service 接口集中声明 protocol/session/workspace 方法，拆分会增加 service descriptor 迁移成本。 */
 import type { Event, IDisposable } from "@oorty/rpc";
 import { ServiceChannels } from "@oorty/shared";
@@ -64,6 +64,7 @@ import type {
   OortyWorkspaceGenerateTextParams,
   OortyWorkspaceHookTrustGrantResult,
   OortyAutomationBotDeliveryTarget,
+  SystemOneVerdict,
 } from "@oorty/shared";
 import type {
   ClientHello,
@@ -247,6 +248,10 @@ export interface OortyAgentReadSessionEventsParams extends OortyAgentSessionTarg
 
 export type OortyAgentReadWorkspacePresentationParams = OortyAgentWorkspaceTarget;
 
+export interface OortyAgentSetWorkspaceOrchestratorConfigParams extends OortyAgentWorkspaceTarget {
+  config: import("@oorty/shared").OrchestratorConfig;
+}
+
 export interface OortyAgentGrantWorkspaceHookTrustParams extends OortyAgentWorkspaceTarget {
   bundleDigest: string;
   hookDeclarationDigest: string;
@@ -324,6 +329,20 @@ export interface OortyAgentGenerateWorkspaceTextParams extends OortyAgentWorkspa
 export interface OortyAgentTestModelConnectivityParams extends OortyAgentWorkspaceTarget {
   selection: OortyProviderTestModelConnectivityParams["selection"];
   signal?: AbortSignal;
+}
+
+/** System 1 pre-turn classifier invocation. */
+export interface OortyAgentSystemOneClassifyParams extends OortyAgentWorkspaceTarget {
+  text: string;
+  configOverride?: Partial<SystemOneConfig>;
+  signal?: AbortSignal;
+}
+
+export interface OortyAgentSystemOneVerdictResult {
+  verdict: SystemOneVerdict;
+  model: ModelSelection;
+  latencyMs: number;
+  raw: string;
 }
 
 export interface OortyAgentSessionRuntimePreferencesRequest extends OortySessionRequestRuntimePreferencesParams {
@@ -552,6 +571,7 @@ export type OortyAgentServiceEvent =
 export interface OortyAgentAppRuntimePreferences {
   askUserQuestionAutoResolutionEnabled: boolean;
   modelIoFullRetentionEnabled?: boolean;
+  harness2?: import("@oorty/shared").Harness2Settings;
 }
 
 export interface OortyAgentLocalRuntimeChildProcesses {
@@ -601,6 +621,9 @@ export interface IOortyAgentService {
   readWorkspacePresentation(
     params: OortyAgentReadWorkspacePresentationParams,
   ): Promise<OortyWorkspacePresentation>;
+  setWorkspaceOrchestratorConfig(
+    params: OortyAgentSetWorkspaceOrchestratorConfigParams,
+  ): Promise<import("@oorty/shared").OortyWorkspaceSetOrchestratorConfigResult>;
   /** 无 task/session 的 Settings 预信任；Agent 会重新发现并校验 canonical snapshot。 */
   grantWorkspaceHookTrust(
     params: OortyAgentGrantWorkspaceHookTrustParams,
@@ -691,6 +714,10 @@ export interface IOortyAgentService {
   testModelConnectivity(
     params: OortyAgentTestModelConnectivityParams,
   ): Promise<OortyProviderTestModelConnectivityResult>;
+  /** Run the configured System 1 classifier against a single user turn. */
+  classifySystemOneTurn(
+    params: OortyAgentSystemOneClassifyParams,
+  ): Promise<OortyAgentSystemOneVerdictResult>;
   /**
    * @deprecated：send 主路径已收敛 v4 sendText 命令。仅剩两个消费点——
    * adapter 带附件输入回退（待附件命令面落地后移除）与 oortySessionService

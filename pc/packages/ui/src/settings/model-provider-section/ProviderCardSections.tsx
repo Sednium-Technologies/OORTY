@@ -56,6 +56,8 @@ import {
 } from "@/settings/model-provider-section/ProviderApiFormatSelect.js";
 import { SortableProviderModelList } from "@/settings/model-provider-section/SortableProviderModelList.js";
 import { useProviderModelDraft } from "@/settings/model-provider-section/useProviderModelDraft.js";
+import { Switch } from "@/components/ui/switch.js";
+import { cn } from "@/components/lib/utils.js";
 import { ProviderLogo } from "@/settings/model-provider-section/ProviderLogo.js";
 import type { ProviderConfigObject } from "@oorty/provider";
 
@@ -433,12 +435,68 @@ export function ProviderModelsSection({
 
   const openDiscoveredModelDialog = useCallback(
     (modelId: string) => {
-      editor.reset({ ...createEmptyModel(), modelId });
+      const discovered = discoveredModels.find((m) => m.modelId === modelId);
+      const empty = createEmptyModel();
+      editor.reset({
+        ...empty,
+        modelId,
+        ...(discovered?.contextWindow != null || discovered?.maxOutputTokens != null
+          ? {
+              personalConfig: {
+                ...empty.personalConfig,
+                properties: {
+                  ...empty.personalConfig.properties,
+                  ...(discovered?.contextWindow ? { contextWindow: discovered.contextWindow } : {}),
+                },
+                optionSpecs: {
+                  ...empty.personalConfig.optionSpecs,
+                  ...(discovered?.maxOutputTokens
+                    ? { maxOutputTokens: { max: discovered.maxOutputTokens } }
+                    : {}),
+                },
+              },
+            }
+          : {}),
+      });
       setAddDraftErrorField(null);
       setAddCommitError(null);
       setAddDialogOpen(true);
     },
-    [editor.reset],
+    [discoveredModels, editor.reset],
+  );
+
+  const handleToggleDiscoveredModel = useCallback(
+    async (discovered: ModelDiscoveryResult["models"][number]) => {
+      const existing = models.find((m) => m.modelId === discovered.modelId);
+      if (existing) {
+        await onModelEnabledChange?.(discovered.modelId, existing.config?.enabled === false);
+      } else {
+        const empty = createEmptyModel();
+        const modelToAdd: ProviderSettingsFormModel = {
+          ...empty,
+          modelId: discovered.modelId,
+          config: {
+            ...empty.config,
+            enabled: true,
+          },
+          personalConfig: {
+            ...empty.personalConfig,
+            properties: {
+              ...empty.personalConfig.properties,
+              ...(discovered.contextWindow ? { contextWindow: discovered.contextWindow } : {}),
+            },
+            optionSpecs: {
+              ...empty.personalConfig.optionSpecs,
+              ...(discovered.maxOutputTokens
+                ? { maxOutputTokens: { max: discovered.maxOutputTokens } }
+                : {}),
+            },
+          },
+        };
+        await onAddModel(modelToAdd);
+      }
+    },
+    [models, onAddModel, onModelEnabledChange],
   );
 
   const fetchAvailableModels = useCallback(async () => {
@@ -540,16 +598,15 @@ export function ProviderModelsSection({
         <div className="flex items-center gap-2">
           <Button
             type="button"
-            variant="ghost"
             size="sm"
-            className="rounded-lg"
+            className="rounded-lg bg-[#EC5E27] hover:bg-[#d6511f] text-white shadow-sm transition-all duration-150 active:scale-[0.96]"
             disabled={discoveringModels}
             onClick={() => void fetchAvailableModels()}
           >
             <RefreshCw
               data-icon="inline-start"
               aria-hidden="true"
-              className={discoveringModels ? "animate-spin" : undefined}
+              className={cn("size-3.5", discoveringModels ? "animate-spin" : undefined)}
             />
             {intl.formatMessage({
               id: discoveringModels
@@ -576,26 +633,64 @@ export function ProviderModelsSection({
         </div>
       ) : null}
       {discoveredModels.length > 0 ? (
-        <div className="mb-3 rounded-lg border border-input-border bg-input p-2">
-          <div className="px-2 pb-1 text-ui-sm text-foreground-subtle">
-            {intl.formatMessage({ id: "settings.modelProvider.discoveredModels" })}
+        <div className="mb-3 rounded-lg border border-input-border bg-input/40 p-3">
+          <div className="flex items-center justify-between pb-2">
+            <span className="text-ui-sm font-medium text-foreground">
+              {intl.formatMessage({ id: "settings.modelProvider.discoveredModels" })} ({discoveredModels.length})
+            </span>
           </div>
-          <div className="flex max-h-40 flex-wrap gap-1 overflow-y-auto">
-            {discoveredModels.map((model) => (
-              <Button
-                key={model.modelId}
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="rounded-md font-mono text-ui-sm"
-                onClick={() => openDiscoveredModelDialog(model.modelId)}
-              >
-                {intl.formatMessage(
-                  { id: "settings.modelProvider.useDiscoveredModel" },
-                  { model: model.displayName || model.modelId },
-                )}
-              </Button>
-            ))}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-64 overflow-y-auto pr-1">
+            {discoveredModels.map((discovered) => {
+              const existing = models.find((m) => m.modelId === discovered.modelId);
+              const isEnabled = Boolean(existing && existing.config?.enabled !== false);
+              const contextLabel = discovered.contextWindow
+                ? discovered.contextWindow >= 1_000_000
+                  ? `${(discovered.contextWindow / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`
+                  : `${Math.round(discovered.contextWindow / 1000)}k`
+                : null;
+
+              return (
+                <div
+                  key={discovered.modelId}
+                  className={cn(
+                    "flex items-center justify-between gap-2 p-2 rounded-lg border transition-colors",
+                    isEnabled
+                      ? "border-[#EC5E27]/40 bg-[#EC5E27]/5"
+                      : "border-border/60 bg-neutral-900/40 hover:bg-neutral-800/40"
+                  )}
+                >
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                    <Switch
+                      checked={isEnabled}
+                      onCheckedChange={() => void handleToggleDiscoveredModel(discovered)}
+                      className="data-[state=checked]:bg-[#EC5E27]"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-mono text-xs font-medium truncate max-w-[150px] text-foreground" title={discovered.modelId}>
+                          {discovered.displayName || discovered.modelId}
+                        </span>
+                        {contextLabel && (
+                          <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-mono bg-neutral-800 text-neutral-300 border border-neutral-700/50">
+                            {contextLabel}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-7 rounded-md text-foreground-subtle hover:text-foreground shrink-0"
+                    title="Edit custom parameters"
+                    onClick={() => openDiscoveredModelDialog(discovered.modelId)}
+                  >
+                    <Pencil className="size-3.5" />
+                  </Button>
+                </div>
+              );
+            })}
           </div>
         </div>
       ) : null}
@@ -660,9 +755,36 @@ export function ProviderModelsSection({
           />
         </div>
       ) : (
-        <div className="mt-1 flex h-12 items-center justify-start gap-2 rounded-lg border border-dashed border-border px-4 text-left text-ui-base text-foreground-subtle">
-          <InfoIcon className="size-4 shrink-0" aria-hidden="true" />
-          {intl.formatMessage({ id: "settings.modelProvider.modelsEmpty" })}
+        <div className="mt-2 flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-neutral-700/60 bg-neutral-900/30 p-6 text-center">
+          <div className="flex size-10 items-center justify-center rounded-full bg-neutral-800 text-[#EC5E27]">
+            <InfoIcon className="size-5 shrink-0" aria-hidden="true" />
+          </div>
+          <div className="max-w-md space-y-1">
+            <p className="text-sm font-medium text-foreground">
+              {intl.formatMessage({ id: "settings.modelProvider.modelsEmpty" })}
+            </p>
+            <p className="text-xs text-foreground-subtle">
+              Enter your API key above, then click below to fetch available models.
+            </p>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            disabled={discoveringModels}
+            onClick={() => void fetchAvailableModels()}
+            className="rounded-lg bg-[#EC5E27] hover:bg-[#d6511f] text-white shadow-sm transition-all duration-150 active:scale-[0.96] px-4 py-2 font-medium text-xs flex items-center gap-2"
+          >
+            <RefreshCw
+              data-icon="inline-start"
+              aria-hidden="true"
+              className={cn("size-3.5", discoveringModels ? "animate-spin" : undefined)}
+            />
+            {intl.formatMessage({
+              id: discoveringModels
+                ? "settings.modelProvider.fetchingModels"
+                : "settings.modelProvider.fetchAvailableModels",
+            })}
+          </Button>
         </div>
       )}
       <>

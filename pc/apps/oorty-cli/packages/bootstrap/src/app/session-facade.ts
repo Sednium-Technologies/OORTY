@@ -75,6 +75,7 @@ type SessionFacade = Pick<
   | "setModel"
   | "setThoughtLevel"
   | "setLocale"
+  | "setOrchestratorConfig"
   | "setTarget"
   | "updateTargetStatus"
 >;
@@ -543,6 +544,19 @@ export function createSessionFacade(deps: CreateSessionFacadeDeps): SessionFacad
         };
       }
       throw new Error("当前 Session Model 不属于 Provider Registry");
+    },
+    setOrchestratorConfig: (config) => {
+      deps.runtime.updateConfig({ orchestrator: config });
+      deps.logger.info("Orchestrator config applied", {
+        ...traceContextToLogContext(deps.traceContext),
+        enabled: config.enabled,
+        event: "session.orchestrator.updated",
+        leader: config.leader ? `${config.leader.providerId}/${config.leader.modelId}` : null,
+        maxConcurrency: config.maxConcurrency,
+        module: "bootstrap",
+        poolSize: config.subagents.length,
+        status: "completed",
+      });
     },
     setLocale: async (locale) => {
       const previousLocale = currentLocale;

@@ -20,7 +20,7 @@ import type {
   WorkspaceHookBundleSnapshot,
   WorkspaceId,
 } from "@oorty/contracts";
-import type { OortyProviderAccountAccess } from "@oorty/shared";
+import type { OortyProviderAccountAccess, OrchestratorConfig } from "@oorty/shared";
 import type { EffectiveModelSelectionResult } from "@oorty/shared/model-selection";
 import type { RuntimeMessageEntry } from "../agent/message-history.js";
 import type {
@@ -135,6 +135,8 @@ export interface AgentRuntimeConfig {
   midConversationSystem?: {
     mode?: "auto" | "force";
   };
+  /** Workspace-scoped orchestrator mode. Leader is applied per main turn; session model stays unchanged. */
+  orchestrator?: OrchestratorConfig;
   subagents?: {
     enabled?: boolean;
     // foreground subagent 没有任何 child 事件的最大静默时间；默认对齐模型流 idle timeout。

@@ -19,6 +19,8 @@ import {
   Sparkles,
   Keyboard,
   FileSearch,
+  Cpu,
+  Smartphone,
 } from "lucide-react";
 import { isSettingsSectionEnabled, type SettingsSectionId } from "@/lib/settingsNavigation.js";
 import type { Theme } from "@/useTheme.js";
@@ -127,6 +129,18 @@ const BASE_SETTINGS_SECTIONS: SettingsSectionDefinition[] = [
     id: "hooks",
     icon: Anchor,
     titleId: "settings.hooks.title",
+    groupId: "agentCapabilities",
+  },
+  {
+    id: "systemOne",
+    icon: Cpu,
+    titleId: "settings.systemOne.title",
+    groupId: "agentCapabilities",
+  },
+  {
+    id: "pocketServer",
+    icon: Smartphone,
+    titleId: "settings.pocketServer.title",
     groupId: "agentCapabilities",
   },
   {

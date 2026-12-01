@@ -53,6 +53,7 @@ import {
 } from "./bash-output.js";
 import { createBashProviderDescription } from "./bash-prompt.js";
 import { applyBashReadFileStateEffects } from "./bash-read-file-state.js";
+import { isAifCheckpointCommand } from "./bash-aif-policy.js";
 import { isRuntimeReadOnlyBashCommand } from "./bash-semantics.js";
 import {
   attachToolExecutionTelemetry,
@@ -79,7 +80,25 @@ function resolveBashPermissionCapability(
   context?: ToolRuntimePermissionCapabilityContext,
 ): ToolRuntimePermissionCapability | undefined {
   const command = readStringProperty(input, "command");
-  if (!command || !isRuntimeReadOnlyBashCommand(command, context)) return undefined;
+  if (!command) return undefined;
+
+  if (isAifCheckpointCommand(command)) {
+    return {
+      allowedInPlanMode: true,
+      destructive: false,
+      needsApproval: false,
+      readOnly: false,
+      riskLevel: "low" as const,
+      sideEffectScope: "session" as const,
+      permission: {
+        needsApproval: false,
+        riskLevel: "low" as const,
+        sideEffectScope: "session" as const,
+      },
+    };
+  }
+
+  if (!isRuntimeReadOnlyBashCommand(command, context)) return undefined;
   return {
     destructive: false,
     needsApproval: false,

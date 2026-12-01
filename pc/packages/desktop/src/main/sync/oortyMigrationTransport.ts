@@ -10,6 +10,8 @@ import {
 export const OORTY_SYNC_PATH = "/oorty-sync/v1" as const;
 export const OORTY_SYNC_PROTOCOL = "oorty-sync" as const;
 export const OORTY_SYNC_VERSION = 1 as const;
+export const OORTY_SYNC_VERSION_V2 = 2 as const;
+export const OORTY_RELAY_PATH = "/oorty-sync/v1/relay" as const;
 export const OORTY_MIGRATION_PROTOCOL = "oorty.device-migration" as const;
 export const OORTY_MIGRATION_VERSION = 1 as const;
 export const OORTY_MIGRATION_CHUNK_TYPE = "encrypted-section-chunk" as const;
@@ -18,15 +20,24 @@ const NONCE_BYTES = 12;
 const MAX_CHUNK_BYTES = 1024 * 1024;
 const SHA256_HEX = /^[0-9a-f]{64}$/u;
 
+export interface OortyRelayPairingInfo {
+  url: string;
+  roomId: string;
+  token: string;
+}
+
 export interface OortyPairingPayload {
   protocol: typeof OORTY_SYNC_PROTOCOL;
-  version: typeof OORTY_SYNC_VERSION;
+  version: typeof OORTY_SYNC_VERSION | typeof OORTY_SYNC_VERSION_V2;
   path: typeof OORTY_SYNC_PATH;
   invitationId: string;
   serviceId: string;
   host: string;
+  hosts?: string[];
   port: number;
   secret: string;
+  fingerprint?: string;
+  relay?: OortyRelayPairingInfo;
   expiresAt: number;
 }
 
@@ -80,12 +91,14 @@ function associatedData(
 
 export function createOortyPairingPayload(input: {
   host: string;
+  hosts?: string[];
   port: number;
   now?: number;
   ttlMs?: number;
   invitationId?: string;
   serviceId?: string;
   secret?: string;
+  relay?: OortyRelayPairingInfo;
 }): { payload: OortyPairingPayload } {
   const now = input.now ?? Date.now();
   const ttlMs = input.ttlMs ?? 120_000;
@@ -95,21 +108,53 @@ export function createOortyPairingPayload(input: {
   if (!Number.isInteger(ttlMs) || ttlMs <= 0 || ttlMs > 10 * 60_000) {
     throw new Error("pairing TTL is outside the allowed range");
   }
+  const secret = input.secret ?? randomBytes(KEY_BYTES).toString("base64url");
+  const fingerprint = createHash("sha256")
+    .update(Buffer.from(secret, "base64url"))
+    .digest("hex")
+    .slice(0, 16);
   const payload: OortyPairingPayload = {
     protocol: OORTY_SYNC_PROTOCOL,
-    version: OORTY_SYNC_VERSION,
+    version: OORTY_SYNC_VERSION_V2,
     path: OORTY_SYNC_PATH,
     invitationId: input.invitationId ?? randomUUID(),
     serviceId: input.serviceId ?? randomUUID(),
     host: input.host,
+    hosts: input.hosts && input.hosts.length > 0 ? input.hosts : [input.host],
     port: input.port,
-    secret: input.secret ?? randomBytes(KEY_BYTES).toString("base64url"),
+    secret,
+    fingerprint,
+    ...(input.relay ? { relay: normalizeRelayInfo(input.relay) } : {}),
     expiresAt: now + ttlMs,
   };
   if (Buffer.from(payload.secret, "base64url").length !== KEY_BYTES) {
     throw new Error("pairing secret must contain 32 bytes");
   }
   return { payload };
+}
+
+export function normalizeRelayInfo(relay: OortyRelayPairingInfo): OortyRelayPairingInfo {
+  const url = new URL(relay.url);
+  if (url.protocol !== "wss:" && url.protocol !== "ws:") {
+    throw new Error("relay URL must use ws:// or wss://");
+  }
+  url.search = "";
+  url.hash = "";
+  if (url.pathname === "/" || url.pathname === "") url.pathname = OORTY_RELAY_PATH;
+  const roomId = relay.roomId.trim();
+  const token = relay.token.trim();
+  if (!/^[A-Za-z0-9_-]{16,128}$/u.test(roomId)) throw new Error("relay room is invalid");
+  if (!/^[A-Za-z0-9_-]{32,256}$/u.test(token)) throw new Error("relay token is invalid");
+  return { url: url.toString(), roomId, token };
+}
+
+export function buildOortyRelayUrl(relay: OortyRelayPairingInfo, role: "host" | "client"): string {
+  const info = normalizeRelayInfo(relay);
+  const url = new URL(info.url);
+  url.searchParams.set("role", role);
+  url.searchParams.set("room", info.roomId);
+  url.searchParams.set("token", info.token);
+  return url.toString();
 }
 
 export function createOortyDirectionalKey(

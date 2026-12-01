@@ -122,6 +122,7 @@ export function App({
   isMacDesktop,
   isWindowsDesktop,
   supportsEmbeddedBrowser: explicitSupportsEmbeddedBrowser,
+  surfaceMode,
 }: AppProps) {
   // 展示 label 统一从快捷键生效表取（用户改键后 tooltip 同步更新），不再硬编码键位。
   const toggleSidebarShortcutLabel = useShortcutCommandLabel("toggleSidebar");
@@ -263,6 +264,7 @@ export function App({
     activeTaskId,
     sidePaneOwnerId,
     isDesktop,
+    surfaceMode,
     isWorkspaceVisible,
     supportsEmbeddedBrowser,
     platform,
@@ -1165,6 +1167,7 @@ export function App({
         isDesktop={isDesktop}
         isMacDesktop={isMacDesktop}
         isWindowsDesktop={isWindowsDesktop}
+        surfaceMode={surfaceMode}
         workspaceShellOortyState={workspaceShellOortyState}
         theme={theme}
         isMacFullscreen={isMacFullscreen}

@@ -10,7 +10,7 @@ import {
 
 const LINUX_DEEP_LINK_DESKTOP_FILE = "oorty.desktop";
 const LINUX_DEEP_LINK_MIME_TYPE = "x-scheme-handler/oorty";
-const LINUX_LEGACY_DEEP_LINK_MIME_TYPE = "x-scheme-handler/oorty";
+const LINUX_LEGACY_DEEP_LINK_MIME_TYPE = "x-scheme-handler/zcode";
 // 归属标记：用于识别用户级 oorty.desktop 是否由本应用写入
 const LINUX_DESKTOP_ENTRY_OWNERSHIP_MARKER = "Comment=Oorty Desktop App";
 

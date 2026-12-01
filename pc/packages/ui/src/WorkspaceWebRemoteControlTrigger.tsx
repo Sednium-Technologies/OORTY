@@ -57,7 +57,12 @@ export function WorkspaceWebRemoteControlTrigger({
           )}
         </Button>
       </ControlHintTooltip>
-      <OortyLANSyncDialog open={webRemoteControlOpen} onOpenChange={setWebRemoteControlOpen} />
+      <OortyLANSyncDialog
+        open={webRemoteControlOpen}
+        onOpenChange={setWebRemoteControlOpen}
+        workspacePath={workspacePath}
+        workspaceIdentity={workspaceIdentity}
+      />
     </>
   );
 }

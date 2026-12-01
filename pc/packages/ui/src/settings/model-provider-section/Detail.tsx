@@ -398,27 +398,8 @@ export function ModelProviderSectionDetail({
     return (
       <div className="flex min-h-64 flex-col items-center justify-center gap-4 p-8 text-center text-ui-base">
         <p className="text-foreground-subtle max-w-sm">
-          No custom model provider configured. Click &quot;Add provider&quot; to connect Ollama or LM Studio, or manage Google Antigravity below.
+          No custom model provider configured. Click &quot;Add provider&quot; to connect Ollama, LM Studio, or any OpenAI / Anthropic-compatible provider.
         </p>
-        <div className="w-full max-w-md rounded-xl border border-border bg-surface p-4 text-left space-y-2">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#EC5E27]" />
-              <span className="font-medium text-foreground text-sm">Google Antigravity &amp; Gemini</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setPendingSettingsSection("antigravity")}
-              className="inline-flex items-center gap-1 rounded-md bg-[#EC5E27]/10 px-2.5 py-1 text-xs font-medium text-[#EC5E27] hover:bg-[#EC5E27]/20 transition-colors"
-            >
-              <span>Manage</span>
-              <ArrowRightIcon className="w-3.5 h-3.5" />
-            </button>
-          </div>
-          <p className="text-xs text-foreground-subtle">
-            Sign in with your Google account to automatically connect Gemini 2.5 Pro and Flash with zero API key configuration.
-          </p>
-        </div>
       </div>
     );
   }

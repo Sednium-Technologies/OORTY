@@ -108,17 +108,20 @@ export function resolveDraftInitialModelSelection(
   if (recent) {
     const model = findModel(view, recent);
     if (!model) return { selection: null, invalidated: true };
-    const reasoning = recent.options?.reasoningLevel;
-    if (
-      reasoning === undefined ||
-      !model.config.optionSpecs.reasoningLevel.values.includes(reasoning)
-    ) {
-      // 仍保留 Provider/Model 身份，但清空失效档位；Composer 不弹泛化通知，
-      // 让空的 Reasoning 控件直接要求用户作出新的明确选择。
-      return {
-        selection: { providerId: recent.providerId, modelId: recent.modelId },
-        invalidated: true,
-      };
+    const reasoningSpec = model.config.optionSpecs?.reasoningLevel;
+    if (reasoningSpec && reasoningSpec.values && reasoningSpec.values.length > 0) {
+      const reasoning = recent.options?.reasoningLevel;
+      if (
+        reasoning === undefined ||
+        !reasoningSpec.values.includes(reasoning)
+      ) {
+        // 仍保留 Provider/Model 身份，但清空失效档位；Composer 不弹泛化通知，
+        // 让空的 Reasoning 控件直接要求用户作出新的明确选择。
+        return {
+          selection: { providerId: recent.providerId, modelId: recent.modelId },
+          invalidated: true,
+        };
+      }
     }
     return { selection: recent, invalidated: false };
   }
@@ -131,12 +134,45 @@ export function resolveDraftInitialModelSelection(
   };
 }
 
-function isSelectionInView(view: ModelSelectionView, selection: ModelSelection): boolean {
+export function isSelectionInView(view: ModelSelectionView, selection: ModelSelection): boolean {
   const model = findModel(view, selection);
   if (!model) return false;
+  const reasoningSpec = model.config.optionSpecs?.reasoningLevel;
+  if (!reasoningSpec || !reasoningSpec.values || reasoningSpec.values.length === 0) {
+    return true;
+  }
   const reasoning = selection.options?.reasoningLevel;
-  const reasoningSpec = model.config.optionSpecs.reasoningLevel;
   return reasoning !== undefined && reasoningSpec.values.includes(reasoning);
+}
+
+export const GLOBAL_LAST_MODEL_STORAGE_KEY = "oorty.composer.global_last_model";
+
+export function readGlobalLastModelSelection(
+  storage: StorageLike | null = browserStorage(),
+): ModelSelection | null {
+  if (!storage) return null;
+  try {
+    const raw = storage.getItem(GLOBAL_LAST_MODEL_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as ModelSelection;
+    return normalizeSparseModelSelection(parsed);
+  } catch {
+    return null;
+  }
+}
+
+export function persistGlobalLastModelSelection(
+  selection: ModelSelection,
+  storage: StorageLike | null = browserStorage(),
+): void {
+  if (!storage) return;
+  const normalized = normalizeSparseModelSelection(selection);
+  if (!normalized) return;
+  try {
+    storage.setItem(GLOBAL_LAST_MODEL_STORAGE_KEY, JSON.stringify(normalized));
+  } catch {
+    // storage failure does not block execution
+  }
 }
 
 function findModel(view: ModelSelectionView, selection: ModelSelection) {

@@ -6,6 +6,7 @@
 // UI 旧 store/投影。明星承重类型（OortyTaskMeta/OortyStreamEvent/OortyTaskSnapshot 等）
 // 已迁 oorty-task-types-core.ts（幸存面）。本文件与旧 task service 组同生命周期。
 import { createUuid } from "./uuid.js";
+import type { OrchestratorConfig } from "./oorty-protocol-v4/orchestrator-config.js";
 import type {
   TaskRealtimeReason,
   TraceId,
@@ -82,6 +83,7 @@ export interface OortyWorkspacePrepareResult {
   configOptions?: OortyConfigOption[];
   /** 预热 session 已经广播出来的 slash commands，草稿态也可以直接拿来展示 */
   slashCommands?: OortySlashCommand[];
+  orchestrator?: OrchestratorConfig;
 }
 
 // ---- Task 元数据 ----

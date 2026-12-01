@@ -62,12 +62,19 @@ export function completeNewModelSelection(
   const model = registry.providers
     .find((provider) => provider.providerId === selection.providerId)
     ?.models.find((candidate) => candidate.modelId === selection.modelId);
-  const reasoningLevel = model?.config.optionSpecs.reasoningLevel.values.at(-1);
-  if (!reasoningLevel) return undefined;
+  if (!model) return undefined;
+  const values = model.config.optionSpecs.reasoningLevel?.values;
+  if (!values || values.length === 0) {
+    return {
+      providerId: selection.providerId,
+      modelId: selection.modelId,
+    };
+  }
+  const reasoningLevel = values.at(-1);
   return {
     providerId: selection.providerId,
     modelId: selection.modelId,
-    options: { reasoningLevel },
+    ...(reasoningLevel ? { options: { reasoningLevel } } : {}),
   };
 }
 
@@ -84,7 +91,13 @@ export function normalizeModelSelection(
     .find((provider) => provider.providerId === selection.providerId)
     ?.models.find((candidate) => candidate.modelId === selection.modelId);
   if (!model) return undefined;
-  const values = model.config.optionSpecs.reasoningLevel.values;
+  const values = model.config.optionSpecs.reasoningLevel?.values;
+  if (!values || values.length === 0) {
+    return {
+      providerId: selection.providerId,
+      modelId: selection.modelId,
+    };
+  }
   const reasoningLevel = selection.options?.reasoningLevel;
   if (reasoningLevel !== undefined && values.includes(reasoningLevel)) return selection;
   return {

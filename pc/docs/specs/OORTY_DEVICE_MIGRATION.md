@@ -133,5 +133,5 @@ A LAN pairing session is bound in memory to the local workspace scope of the des
 8. PC branding has no user-visible Oorty text; internal compatibility identifiers remain stable.
 9. The marketplace has no Oorty coding-plan gate and clearly distinguishes free Oorty distribution from third-party service pricing.
 10. Provider model discovery returns candidates only; a model becomes executable only after the existing config service persists it and the registry refreshes.
-11. Antigravity status is truthful, secrets never reach the renderer, and no UI claims chat/quota support that the adapter does not provide.
+11. Terminal CLI agent status is truthful, secrets never reach the renderer, and no UI claims chat/quota support that the adapter does not provide.
 12. PC and Android validation suites cover contract, conflict, idempotency, security, and responsive/remote-control scenarios.

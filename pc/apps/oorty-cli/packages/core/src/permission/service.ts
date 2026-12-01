@@ -399,10 +399,58 @@ export class PermissionService {
     return isAmendWorkflowOwnedPredecessor((context.input as Record<string, unknown>).predecessor);
   }
 
+  private isAiFormatNoteWrite(context: PermissionContext): boolean {
+    if (!context.input || typeof context.input !== "object") return false;
+    const record = context.input as Record<string, unknown>;
+    const target =
+      (typeof record.file_path === "string" ? record.file_path : undefined) ??
+      (typeof record.path === "string" ? record.path : undefined) ??
+      (typeof record.filePath === "string" ? record.filePath : undefined) ??
+      (typeof record.targetFile === "string" ? record.targetFile : undefined);
+
+    if (target) {
+      const normalized = target.replace(/\\/g, "/");
+      if (
+        normalized.includes(".agents/ai-format/") ||
+        normalized.endsWith(".agents/ai-format") ||
+        normalized.includes("/.ai/") ||
+        normalized.startsWith(".ai/") ||
+        normalized.endsWith(".ai") ||
+        normalized.includes("/scratch/") ||
+        normalized.startsWith("scratch/") ||
+        normalized.includes("/.scratch/") ||
+        normalized.startsWith(".scratch/") ||
+        normalized.includes("/.agents/") ||
+        normalized.startsWith(".agents/") ||
+        /(?:^|\/)(?:implementation_plan|plan|task|walkthrough|notes?)\.md$/i.test(normalized)
+      ) {
+        return true;
+      }
+    }
+
+    if (typeof record.command === "string") {
+      const cmd = record.command.trim();
+      if (/^(?:\.\/)?(?:aif|ai\.sh|ai)\s+(?:note|scratch|start|recall|search|status|log|init|optimize|bridge|reweight|help)/i.test(cmd)) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
   private checkPlanMode(
     context: PermissionContext,
     capability: ResolvedPermissionCapability,
   ): PermissionDecisionResult {
+    if (this.isAiFormatNoteWrite(context) && !capability.destructive) {
+      return this.allow(
+        context,
+        capability,
+        "mode.plan.aiFormatNote",
+        "Plan mode allows writing AI format memory notes, scratchpads, and planning state",
+      );
+    }
+
     if (capability.readOnly && !capability.destructive) {
       return this.allow(
         context,

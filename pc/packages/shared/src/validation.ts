@@ -48,7 +48,16 @@ export {
   appSettingsSchema,
   localeSchema,
   postUpdateReleaseNotesPayloadSchema,
+  systemOneConfigSchema,
+  pocketServerConfigSchema,
+  harness2ConfigSchema,
 } from "./validationAppSettings.js";
+export {
+  buildCompanionPromptContribution,
+  buildPocketServerPromptContribution,
+  buildSystemOnePromptContribution,
+  resolveSystemOneRoleDescription,
+} from "./systemOnePrompt.js";
 
 export function formatZodError(error: z.ZodError): string {
   return error.issues

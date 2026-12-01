@@ -396,6 +396,8 @@ async function executeToolCallImpl(
         createToolModelStatusSink({ emitEvent, sessionId: deps.sessionId, turnId, traceId }),
       ),
       subagentModelOverride: options?.subagentModelOverride,
+      orchestrator: deps.orchestrator,
+      orchestratorGate: deps.orchestratorGate,
       embeddedSearch: {
         ...(deps.embeddedSearchBackend ? { backend: deps.embeddedSearchBackend } : {}),
         enabled: embeddedSearchDecision?.useEmbeddedSearchBranch ?? false,

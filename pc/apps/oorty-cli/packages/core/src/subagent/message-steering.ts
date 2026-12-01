@@ -1,5 +1,6 @@
 import type { TraceContext, TurnSteerInput, TurnSteerResult } from "@oorty/contracts";
 import type { RuntimeTaskMessageSink } from "../runtime-task/registry.js";
+import { compactSubagentTurnPrompt } from "./profile.js";
 
 interface SteerableRuntime {
   steerTurn(input: string | TurnSteerInput): Promise<TurnSteerResult>;
@@ -7,11 +8,25 @@ interface SteerableRuntime {
 
 export function createSubagentMessageSink(
   runtime: SteerableRuntime,
-  request: { traceContext: TraceContext },
+  request: { traceContext: TraceContext; prompt?: string },
 ): RuntimeTaskMessageSink {
+  let turnNumber = 1;
+  let previousPrompt = request.prompt;
+
   return {
     async send(message) {
-      const result = await steerSubagentMessage(runtime, request, message);
+      turnNumber++;
+      const compactedMessage = compactSubagentTurnPrompt(
+        message.message,
+        turnNumber,
+        previousPrompt,
+      );
+      previousPrompt = message.message;
+
+      const result = await steerSubagentMessage(runtime, request, {
+        ...message,
+        message: compactedMessage,
+      });
       if (result.kind === "rejected") {
         throw new Error(`Subagent message rejected: ${result.reason}`);
       }

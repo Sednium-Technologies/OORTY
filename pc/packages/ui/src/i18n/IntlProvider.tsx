@@ -16,14 +16,39 @@ import {
   readSafeLocalStorage,
   writeSafeLocalStorage,
 } from "@/lib/browserEnvironment.js";
-import zhCN from "./locales/zh-CN.js";
-import enUS from "./locales/en-US.js";
 
-/** 语言 → 翻译消息映射 */
-const MESSAGES: Record<Locale, Record<string, string>> = {
-  "zh-CN": zhCN,
-  "en-US": enUS,
-};
+/** 已加载语言包缓存（仅按需动态加载当前激活语言） */
+const loadedLocaleMessages = new Map<Locale, Record<string, string>>();
+const pendingLocaleLoads = new Map<Locale, Promise<Record<string, string>>>();
+
+function loadLocaleMessages(locale: Locale): Promise<Record<string, string>> {
+  const cached = loadedLocaleMessages.get(locale);
+  if (cached) {
+    return Promise.resolve(cached);
+  }
+
+  const pending = pendingLocaleLoads.get(locale);
+  if (pending) {
+    return pending;
+  }
+
+  const promise = (
+    locale === "en-US" ? import("./locales/en-US.js") : import("./locales/zh-CN.js")
+  )
+    .then((module) => {
+      const messages = module.default;
+      loadedLocaleMessages.set(locale, messages);
+      pendingLocaleLoads.delete(locale);
+      return messages;
+    })
+    .catch((error) => {
+      pendingLocaleLoads.delete(locale);
+      throw error;
+    });
+
+  pendingLocaleLoads.set(locale, promise);
+  return promise;
+}
 
 /** 简易 intl 工具：根据 id 查找翻译，支持 {key} 占位符替换 */
 export interface IntlInstance {
@@ -110,9 +135,7 @@ function shouldApplyLocaleBroadcastMessage(
   return true;
 }
 
-function createIntl(locale: Locale): IntlInstance {
-  // noUncheckedIndexedAccess：用 ?? 回退到默认语言的翻译
-  const messages = MESSAGES[locale] ?? MESSAGES[DEFAULT_LOCALE]!;
+function createIntl(messages: Record<string, string>): IntlInstance {
   return {
     formatMessage({ id }, values) {
       let msg = messages[id] ?? id;
@@ -354,7 +377,35 @@ export function OortyIntlProvider({
     [setLocalePreference],
   );
 
-  const intl = useMemo(() => createIntl(locale), [locale]);
+  const [loadedMessages, setLoadedMessages] = useState<Record<string, string>>(
+    () => loadedLocaleMessages.get(locale) ?? {},
+  );
+
+  useEffect(() => {
+    const cached = loadedLocaleMessages.get(locale);
+    if (cached) {
+      setLoadedMessages(cached);
+      return;
+    }
+
+    let disposed = false;
+    void loadLocaleMessages(locale)
+      .then((messages) => {
+        if (!disposed) {
+          setLoadedMessages(messages);
+        }
+      })
+      .catch(() => {
+        // 动态加载失败时维持兜底空/当前映射，避免未处理 rejection 中断 UI
+      });
+
+    return () => {
+      disposed = true;
+    };
+  }, [locale]);
+
+  const activeMessages = loadedLocaleMessages.get(locale) ?? loadedMessages;
+  const intl = useMemo(() => createIntl(activeMessages), [activeMessages]);
 
   const value = useMemo<IntlContextValue>(
     () => ({ intl, locale, localePreference, setLocale, setLocalePreference }),

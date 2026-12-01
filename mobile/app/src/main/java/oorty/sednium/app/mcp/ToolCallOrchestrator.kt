@@ -74,15 +74,12 @@ class ToolCallOrchestrator(
         repeat(policy.maxIterations) { iteration ->
             onEvent(ToolCallEvent.ModelTurn(iteration + 1))
 
-            val mcpTools = mcpServers.availableTools
-            val vaultTools = if (vaultIndexer != null) {
-                listOf(QualifiedTool("builtin", "recall_from_vault", VaultRecallTool.getToolDefinition()))
-            } else emptyList()
-            val deviceTools = if (context != null) {
-                DeviceTools.getBuiltInTools()
-            } else emptyList()
-
-            val qualifiedTools = mcpTools + vaultTools + deviceTools
+            val qualifiedTools = ToolCatalogResolver.resolve(
+                policy = policy,
+                mcpTools = mcpServers.availableTools,
+                hasVault = vaultIndexer != null,
+                hasContext = context != null
+            )
             val toolsByName: Map<String, Tool> = qualifiedTools.associate { it.qualifiedName to it.tool }
             val llmTools = qualifiedTools.map { it.toLlmTool() }
 
@@ -120,6 +117,29 @@ class ToolCallOrchestrator(
     private suspend fun executeOneCall(call: LlmToolCall, tool: Tool?): LlmChatTurn.ToolResult {
         onEvent(ToolCallEvent.Started(call))
 
+        // Hard capability & local-LLM isolation gate at execution layer so
+        // hallucinated tool calls never reach LocalWorkspaceManager or OortyPtyBridge.
+        val resolvedUnfilteredTool = tool
+            ?: mcpServers.availableTools.firstOrNull {
+                it.qualifiedName == call.qualifiedName ||
+                    it.qualifiedName.replace("::", "__") == call.qualifiedName
+            }?.tool
+            ?: DeviceTools.getBuiltInTools().firstOrNull {
+                it.qualifiedName == call.qualifiedName ||
+                    it.tool.name == call.qualifiedName.substringAfter("::").substringAfter("__")
+            }?.tool
+
+        val permission = ToolCatalogResolver.checkPermission(
+            qualifiedName = call.qualifiedName,
+            tool = resolvedUnfilteredTool,
+            policy = policy
+        )
+        if (!permission.permitted) {
+            val denial = permission.denialReason ?: "Policy denied for tool '${call.qualifiedName}'."
+            onEvent(ToolCallEvent.Failed(call, denial))
+            return LlmChatTurn.ToolResult(call.callId, call.qualifiedName, denial, isError = true)
+        }
+
         // Handle built-in tools locally
         if (call.qualifiedName == VaultRecallTool.QUALIFIED_NAME || call.qualifiedName == "recall_from_vault" || call.qualifiedName == "builtin__recall_from_vault") {
             if (vaultIndexer != null) {
@@ -131,10 +151,22 @@ class ToolCallOrchestrator(
         }
 
         val normName = call.qualifiedName.substringAfter("::").substringAfter("__")
-        if (context != null && (normName == "launch_app" || normName == "get_battery_status" || normName == "toggle_flashlight")) {
-            val callResult = DeviceTools.execute(context, call.qualifiedName, call.arguments)
+        val isBuiltInDeviceTool = DeviceTools.getBuiltInTools().any { it.tool.name == normName }
+        if (context != null && isBuiltInDeviceTool) {
+            if (policy.confirmDestructiveCalls && tool?.annotations?.destructiveHint == true) {
+                onEvent(ToolCallEvent.AwaitingConfirmation(call))
+                if (!confirmDestructive(call, tool)) {
+                    onEvent(ToolCallEvent.Declined(call))
+                    return LlmChatTurn.ToolResult(call.callId, call.qualifiedName, "The user declined to run this tool.", isError = true)
+                }
+            }
+            val callResult = DeviceTools.executeSuspend(context, call.qualifiedName, call.arguments)
             val text = callResult.content.joinToString("\n") { it.toPlainText() }
-            onEvent(ToolCallEvent.Succeeded(call, text.take(120)))
+            if (callResult.isError) {
+                onEvent(ToolCallEvent.Failed(call, text.take(120)))
+            } else {
+                onEvent(ToolCallEvent.Succeeded(call, text.take(120)))
+            }
             return LlmChatTurn.ToolResult(call.callId, call.qualifiedName, text, isError = callResult.isError)
         }
 

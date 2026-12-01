@@ -717,7 +717,12 @@ async function main() {
   console.log(`[bundle] target=${os}/${arch}`);
   console.log(`[bundle] skipPrepare=${skipPrepare} skipBuild=${skipBuild}`);
 
+  // 发布包必须是 production 环境。此前这里只带 target 与镜像变量，OORTY_ENV 缺失时
+  // resolveBuiltinProviderBuildEnvironment 会回落到 "test"，于是打出来的 AppImage
+  // 内嵌 test 环境与 test Provider 配置——看起来像"发了调试包"。
+  // 允许通过环境变量覆盖（例如本地打 test 渠道包），缺省一律 production。
   const buildEnv = {
+    OORTY_ENV: process.env.OORTY_ENV?.trim() || "production",
     OORTY_TARGET_OS: os,
     OORTY_TARGET_ARCH: arch,
     ...createElectronRuntimeMirrorEnv(resolveElectronMirror()),

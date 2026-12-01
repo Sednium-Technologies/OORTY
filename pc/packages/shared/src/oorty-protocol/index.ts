@@ -24,6 +24,7 @@ import { z } from "zod";
 export * from "../process-diagnostic.js";
 import { errorAttributionSchema } from "../oorty-protocol-v4/snapshot.js";
 import { modelSelectionSchema } from "../model-selection.js";
+import { orchestratorConfigSchema } from "../oorty-protocol-v4/orchestrator-config.js";
 import { completeModelPropertiesDataSchema } from "../model-config.js";
 import { accountProviderUnavailableReasonSchema } from "../account-provider-state.js";
 import { modelExecutionSchema } from "../model-execution.js";
@@ -1528,6 +1529,11 @@ const oortySessionSubagentBaseSchema = z
     summary: z.string().optional(),
     startedAt: z.number().int().nonnegative().optional(),
     endedAt: z.number().int().nonnegative().optional(),
+    model: z.string().optional(),
+    provider: z.string().optional(),
+    selectionReason: z.string().optional(),
+    totalTokens: z.number().optional(),
+    budgetHit: z.boolean().optional(),
   })
   .strict();
 
@@ -2005,10 +2011,31 @@ export const oortyWorkspacePresentationSchema = z
     workspace: oortyWorkspaceRefSchema,
     mode: oortySessionModeSchema,
     slashCommands: z.array(oortySlashCommandSchema),
+    orchestrator: orchestratorConfigSchema.optional(),
   })
   .strict();
 export type OortyWorkspacePresentation = z.infer<typeof oortyWorkspacePresentationSchema>;
 const workspaceHookSha256DigestSchema = z.string().regex(/^[a-f0-9]{64}$/u);
+export const oortyWorkspaceSetOrchestratorConfigParamsSchema = z
+  .object({
+    workspace: oortyWorkspaceRefSchema,
+    config: orchestratorConfigSchema,
+  })
+  .strict();
+export type OortyWorkspaceSetOrchestratorConfigParams = z.infer<
+  typeof oortyWorkspaceSetOrchestratorConfigParamsSchema
+>;
+
+export const oortyWorkspaceSetOrchestratorConfigResultSchema = z
+  .object({
+    workspace: oortyWorkspaceRefSchema,
+    config: orchestratorConfigSchema,
+  })
+  .strict();
+export type OortyWorkspaceSetOrchestratorConfigResult = z.infer<
+  typeof oortyWorkspaceSetOrchestratorConfigResultSchema
+>;
+
 export const oortyWorkspaceHookTrustGrantParamsSchema = z
   .object({
     workspace: oortyWorkspaceRefSchema,
@@ -3599,6 +3626,7 @@ export const oortyProtocolMethods = {
   sessionSetThoughtLevel: "session/setThoughtLevel",
   sessionSetMode: "session/setMode",
   workspaceReadPresentation: "workspace/readPresentation",
+  workspaceSetOrchestratorConfig: "workspace/setOrchestratorConfig",
   workspaceHookTrustGrant: "workspace/hooks/trustGrant",
   // 进程级 Account Provider Config 与 workspace 运行目录分离。
   providerUpdateAccountConfig: "provider/updateAccountConfig",

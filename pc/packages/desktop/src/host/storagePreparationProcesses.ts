@@ -148,10 +148,11 @@ export async function prepareSessionStorage(options: {
       failure ??= statusError("transport_closed");
       terminate();
     };
+    const startupTimeoutMs = Number(process.env.OORTY_STARTUP_TIMEOUT_MS) || 120_000;
     const firstStateTimer = setTimeout(() => {
       failure = statusError("startup_status_timeout");
       terminate();
-    }, 30_000);
+    }, startupTimeoutMs);
     options.signal.addEventListener("abort", abort, { once: true });
     // stdout 只有有界控制帧，stderr 排空但不把可能含本地路径的原始文本上报。
     child.stderr.resume();

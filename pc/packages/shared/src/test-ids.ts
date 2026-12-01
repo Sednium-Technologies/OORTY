@@ -403,6 +403,10 @@ export const TID_SETTINGS_MEMORY_PREVIEW = "settings-memory-preview";
 /** 常规设置中的 AskUserQuestion 自动继续开关 */
 export const TID_SETTINGS_ASK_USER_QUESTION_AUTO_RESOLUTION_SWITCH =
   "settings-ask-user-question-auto-resolution-switch";
+/** 常规设置中的 Harness² Mode 开关 */
+export const TID_SETTINGS_HARNESS2_SWITCH = "settings-harness2-switch";
+/** V4 输入框中的 Harness² Mode 快捷切换按钮 */
+export const TID_V4_COMPOSER_HARNESS2_TOGGLE = "v4-composer-harness2-toggle";
 /** 设置页通用分区的界面语言下拉触发器 */
 export const TID_SETTINGS_LOCALE_SELECT_TRIGGER = "settings-locale-select-trigger";
 /** 设置页通用分区的界面语言下拉项（动态后缀为 locale preference） */

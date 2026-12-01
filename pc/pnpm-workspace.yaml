@@ -3,6 +3,7 @@ packages:
   - apps/oorty-cli
   - apps/oorty-cli/packages/*
   - apps/oorty-cli/tools/*
+  - apps/oorty-desktop-tauri
 supportedArchitectures:
   os:
     - current

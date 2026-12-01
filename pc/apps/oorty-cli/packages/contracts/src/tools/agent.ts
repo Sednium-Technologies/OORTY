@@ -15,6 +15,20 @@ export const AgentType = {
 
 export type AgentType = string;
 
+const agentModelSelectionSchema = z
+  .object({
+    providerId: z.string().trim().min(1),
+    modelId: z.string().trim().min(1),
+    options: z
+      .object({
+        reasoningLevel: z.string().trim().min(1).optional(),
+        maxOutputTokens: z.number().int().positive().optional(),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
+
 export const AgentInputSchema = z.object({
   description: z.string().describe("A short (3-5 word) description of the task"),
   prompt: z.string().describe("The task for the agent to perform"),
@@ -22,8 +36,11 @@ export const AgentInputSchema = z.object({
     .string()
     .optional()
     .describe("The type of specialized agent to use for this task"),
-  // subagent 模型由 Settings / Markdown profile 统一决定；若把调用级
-  // model 暴露给父模型，历史 tool call 会持续生成旧 override 并覆盖当前配置。
+  subagent_model: agentModelSelectionSchema
+    .optional()
+    .describe(
+      "Orchestrator-mode only: a model from the workspace subagent pool. Requires Orchestrator enabled and a foreground launch.",
+    ),
   run_in_background: z
     .boolean()
     .optional()
@@ -52,6 +69,8 @@ export interface AgentCompletedOutput {
   totalDurationMs: number;
   totalTokens?: number;
   usage?: ModelUsage;
+  telemetry?: Record<string, unknown>;
+  budgetHit?: boolean;
 }
 
 export interface AgentBackgroundedOutput {
@@ -88,6 +107,8 @@ export const AgentCompletedOutputSchema = z
     totalDurationMs: z.number().int().nonnegative(),
     totalTokens: z.number().int().nonnegative().optional(),
     usage: z.record(z.unknown()).optional(),
+    telemetry: z.record(z.unknown()).optional(),
+    budgetHit: z.boolean().optional(),
   })
   .strict();
 

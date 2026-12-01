@@ -1,5 +1,10 @@
 import { recordArmsCustomEventForE2E } from "@oorty/ui";
-import { DesktopCommandIds, buildLocalMediaPreviewUrl, type IPlatformService } from "@oorty/shared";
+import {
+  DesktopCommandIds,
+  SEDNIUM_BRAND,
+  buildLocalMediaPreviewUrl,
+  type IPlatformService,
+} from "@oorty/shared";
 
 import { desktopBrowserPlatformBridge } from "./desktopBrowserPlatformBridge.js";
 
@@ -14,14 +19,22 @@ export function createDesktopPlatform(options: {
         window.oorty.antigravity.loginWithGoogle(clientId),
       logoutAntigravity: () => window.oorty.antigravity.logout(),
       setAntigravityApiKey: (apiKey) => window.oorty.antigravity.setApiKey(apiKey),
+      listCliAgents: () => window.oorty.cliAgent.list(),
+      startCliAgent: (agentId, args) => window.oorty.cliAgent.start(agentId, args),
+      stopCliAgent: (agentId) => window.oorty.cliAgent.stop(agentId),
+      getCliAgentModels: () => window.oorty.cliAgent.getModels(),
       getGGUFStatus: () => window.oorty.gguf.getStatus(),
       selectGGUFModel: () => window.oorty.gguf.selectModel(),
+      selectMmproj: () => window.oorty.gguf.selectMmproj(),
+      getHardwareProfile: () => window.oorty.gguf.getHardwareProfile(),
+      inspectModel: (modelPath, mmprojPath) => window.oorty.gguf.inspectModel(modelPath, mmprojPath),
       startGGUFServer: (options) => window.oorty.gguf.startServer(options),
       stopGGUFServer: () => window.oorty.gguf.stopServer(),
       getLANSyncStatus: () => window.oorty.sync.getStatus(),
       startLANSync: (port) => window.oorty.sync.start(port),
       stopLANSync: () => window.oorty.sync.stop(),
       refreshLANSync: () => window.oorty.sync.refreshToken(),
+      setLANSyncRelayUrl: (url) => window.oorty.sync.setRelayUrl(url),
     },
     createLocalMediaPreviewUrl: buildLocalMediaPreviewUrl,
     isLocalDevelopmentRuntime: options.isLocalDevelopmentRuntime,
@@ -50,7 +63,13 @@ export function createDesktopPlatform(options: {
     saveMcpToUserDirectory: (payload) => window.oorty.saveMcpToUserDirectory(payload),
     migrateLegacyCommonMcp: (payload) => window.oorty.migrateLegacyCommonMcp(payload),
     openExternal: (url) => window.oorty.openExternal(url),
-    openFeedback: () => window.oorty.executeDesktopCommand(DesktopCommandIds.OpenFeedback),
+    openFeedback: async () => {
+      try {
+        await window.oorty.executeDesktopCommand(DesktopCommandIds.OpenFeedback);
+      } catch {
+        window.oorty.openExternal(SEDNIUM_BRAND.githubIssuesUrl);
+      }
+    },
     openCommunity: () => window.oorty.executeDesktopCommand(DesktopCommandIds.OpenCommunity),
     canOpenCommunity: (locale) => window.oorty.canOpenCommunity(locale),
     openInFileManager: (path) => window.oorty.openInFileManager(path),

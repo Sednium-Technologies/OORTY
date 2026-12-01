@@ -20,6 +20,7 @@ import oorty.sednium.app.model.Role
 import oorty.sednium.app.model.ToolCallState
 import oorty.sednium.app.model.isLocal
 import oorty.sednium.app.model.resolveModelDisplayName
+import oorty.sednium.app.agent.AgentTurnCoordinator
 import oorty.sednium.app.service.ModelRunnerService
 import oorty.sednium.app.mcp.*
 import oorty.sednium.app.navigation.SedniumApp
@@ -29,111 +30,6 @@ import oorty.sednium.app.sync.StorageHelperMigrationStore
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import oorty.sednium.app.api.generateContentStream
-
-/**
- * Runs one full agentic tool-calling round for a user message: builds the
- * right ToolCallingChatClient for the active provider, runs it through
- * ToolCallOrchestrator (send turn -> execute any tool calls via MCP -> feed
- * results back -> repeat, up to ToolCallPolicy.maxIterations), and reports
- * live per-call status via onToolCallsUpdated so the existing
- * ToolActivityView UI lights up exactly the way it already expected to.
- *
- * Only the CURRENT user message's tool-call round-trip gets fully structured
- * history (tool_use/tool_result preserved exactly as each provider needs).
- * Earlier turns from previous messages in this same chat are passed in as
- * plain User/Assistant text — a deliberate simplification, since
- * ChatMessage itself doesn't persist structured tool-call data across app
- * restarts. This doesn't affect correctness of the round Trip happening
- * right now, only whether a model can see the exact tool calls it made many
- * messages ago (it can still see the text content of what happened).
- */
-private suspend fun runAgenticTurn(
-    mcpServerManager: McpServerManager,
-    provider: ModelProvider,
-    apiKey: String,
-    modelName: String,
-    baseUrl: String,
-    systemInstruction: String,
-    temperature: Float,
-    topP: Float,
-    topK: Int,
-    maxTokens: Int,
-    userMessage: String,
-    priorHistory: List<ChatMessage>,
-    context: android.content.Context,
-    vaultIndexer: oorty.sednium.app.vault.VaultIndexer? = null,
-    onToolCallsUpdated: (List<ToolCallState>) -> Unit
-): String {
-    val llmClient: ToolCallingChatClient = when (provider) {
-        ModelProvider.GOOGLE -> GeminiToolChatClient(
-            apiKey = apiKey, modelName = modelName, systemInstruction = systemInstruction,
-            temperature = temperature, topP = topP, topK = topK, maxTokens = maxTokens
-        )
-        ModelProvider.ANTHROPIC -> AnthropicToolChatClient(
-            apiKey = apiKey, modelName = modelName, baseUrl = baseUrl, systemInstruction = systemInstruction,
-            temperature = temperature, topP = topP, topK = topK, maxTokens = maxTokens
-        )
-        ModelProvider.LOCAL_GGUF -> {
-            val helper = oorty.sednium.app.api.activeLlamaHelper ?: oorty.sednium.app.api.LlamaHelper(
-                context = context,
-                uri = oorty.sednium.app.api.activeGgufUri
-            )
-            LocalGgufToolChatClient(
-                llamaHelper = helper,
-                systemInstruction = systemInstruction,
-                temperature = temperature,
-                maxTokens = maxTokens
-            )
-        }
-        ModelProvider.LOCAL_LITERT -> {
-            val helper = oorty.sednium.app.api.activeLiteRtHelper ?: oorty.sednium.app.api.LiteRtHelper(
-                context = context,
-                uri = oorty.sednium.app.api.activeLiteRtUri
-            )
-            LocalLiteRtToolChatClient(
-                liteRtHelper = helper,
-                systemInstruction = systemInstruction,
-                temperature = temperature,
-                maxTokens = maxTokens
-            )
-        }
-        else -> OpenAiCompatToolChatClient(
-            apiKey = apiKey, modelName = modelName, baseUrl = baseUrl, systemInstruction = systemInstruction,
-            temperature = temperature, topP = topP, maxTokens = maxTokens,
-            isOpenRouter = provider == ModelProvider.OPENROUTER
-        )
-    }
-
-    val toolCallStates = linkedMapOf<String, ToolCallState>()
-
-    val orchestrator = ToolCallOrchestrator(
-        mcpServers = mcpServerManager,
-        llm = llmClient,
-        policy = ToolCallPolicy(confirmDestructiveCalls = false),
-        vaultIndexer = vaultIndexer,
-        context = context,
-        onEvent = { event ->
-            val update: Pair<String, ToolCallState>? = when (event) {
-                is ToolCallEvent.Started -> event.call.callId to ToolCallState(event.call.qualifiedName.substringAfter("::"), isExecuting = true, success = false)
-                is ToolCallEvent.Retrying -> event.call.callId to ToolCallState("${event.call.qualifiedName.substringAfter("::")} (retrying)", isExecuting = true, success = false)
-                is ToolCallEvent.Succeeded -> event.call.callId to ToolCallState(event.call.qualifiedName.substringAfter("::"), isExecuting = false, success = true)
-                is ToolCallEvent.Failed -> event.call.callId to ToolCallState(event.call.qualifiedName.substringAfter("::"), isExecuting = false, success = false)
-                is ToolCallEvent.Declined -> event.call.callId to ToolCallState("${event.call.qualifiedName.substringAfter("::")} (declined)", isExecuting = false, success = false)
-                else -> null
-            }
-            if (update != null) {
-                toolCallStates[update.first] = update.second
-                onToolCallsUpdated(toolCallStates.values.toList())
-            }
-        }
-    )
-
-    val priorTurns: List<LlmChatTurn> = priorHistory.map { msg ->
-        if (msg.role == Role.USER) LlmChatTurn.User(msg.content) else LlmChatTurn.Assistant(msg.content)
-    }
-
-    return orchestrator.run(userMessage, priorTurns)
-}
 
 /**
  * Single-activity host, mirroring the SPA shell index.tsx mounted into.
@@ -203,7 +99,10 @@ class MainActivity : FragmentActivity() {
             var isLoading by remember { mutableStateOf(false) }
             var activeChatJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
             val migrationRepository = remember {
-                AndroidMigrationRepository(StorageHelperMigrationStore(storage))
+                AndroidMigrationRepository(
+                    store = StorageHelperMigrationStore(storage),
+                    aifKeyStore = oorty.sednium.app.aif.DeviceAifKeyStore(this@MainActivity)
+                )
             }
 
             val stopActiveGeneration: () -> Unit = {
@@ -354,23 +253,24 @@ class MainActivity : FragmentActivity() {
                             scope.launch { storage.saveChats(chats) }
                         },
                         onOpenPromptLab = { showPromptLab = true },
-                        onImportRemoteSections = { sections, includeSecrets ->
+                        onImportRemoteSections = { sections, includeSecrets, includeAifDeviceKey ->
                             scope.launch {
-                                migrationRepository.import(sections, includeSecrets)
+                                migrationRepository.import(sections, includeSecrets, includeAifDeviceKey)
                                 settings = storage.loadSettings()
                                 chats = storage.loadChats()
                             }
                         },
-                        onExportRemoteSections = { client, deviceId, includeSecrets ->
+                        onExportRemoteSections = { client, deviceId, includeSecrets, includeAifDeviceKey ->
                             scope.launch {
-                                val sections = migrationRepository.export()
+                                val sections = migrationRepository.export(includeAifDeviceKey = includeAifDeviceKey)
                                 client.uploadMigration(
                                     sections = sections,
                                     sourceDeviceId = deviceId,
                                     sourceAppVersion = "3.14",
                                     targetDeviceId = "oorty-pc",
                                     targetAppVersion = "3.14",
-                                    includeSecrets = includeSecrets
+                                    includeSecrets = includeSecrets,
+                                    includeAifDeviceKey = includeAifDeviceKey
                                 )
                             }
                         },
@@ -601,95 +501,84 @@ class MainActivity : FragmentActivity() {
                                      val resolvedBaseUrl = oorty.sednium.app.model.baseUrlForProvider(settings, settings.provider)
 
                                      val vaultContext = storage.vaultIndexer.getRelevantContext(lastUserMsg.content)
-                                     val combinedSystemInstruction = if (vaultContext.isNotBlank()) "$effectiveSystemInstruction\n$vaultContext" else effectiveSystemInstruction
+                                     val pluginsNotice = oorty.sednium.app.model.buildActivePluginsSystemPromptNotice(settings.activePluginIds, settings.installedPluginIds)
+                                     val pocketNotice = oorty.sednium.app.pocket.PocketServerManager.getInstance(this@MainActivity).getActiveModelSystemPromptNotice()
+                                     val combinedSystemInstruction = buildString {
+                                         append(if (vaultContext.isNotBlank()) "$effectiveSystemInstruction\n$vaultContext" else effectiveSystemInstruction)
+                                         if (pluginsNotice.isNotBlank()) append(pluginsNotice)
+                                         if (pocketNotice.isNotBlank()) append(pocketNotice)
+                                     }
 
-                                     if (settings.enableTools && mcpServerManager.availableTools.isNotEmpty()) {
-                                         val finalText = runAgenticTurn(
-                                             mcpServerManager = mcpServerManager,
-                                             provider = settings.provider,
-                                             apiKey = apiKey,
-                                             modelName = settings.model,
-                                             baseUrl = resolvedBaseUrl,
-                                             systemInstruction = combinedSystemInstruction,
-                                             temperature = effectiveTemp,
-                                             topP = effectiveTopP,
-                                             topK = effectiveTopK,
-                                             maxTokens = effectiveMaxTokens,
-                                             userMessage = lastUserMsg.content,
-                                             priorHistory = historyWithoutLastUser,
-                                             context = this@MainActivity,
-                                             vaultIndexer = storage.vaultIndexer,
-                                             onToolCallsUpdated = { states ->
-                                                 chats = chats.map { chat ->
-                                                     if (chat.id == currentChatId) {
-                                                         chat.copy(messages = chat.messages.map { msg ->
-                                                             if (msg.id == modelMsgId) msg.copy(toolCalls = states) else msg
-                                                         })
-                                                     } else chat
-                                                 }
+                                     val turnResult = AgentTurnCoordinator.executeTurn(
+                                         context = this@MainActivity,
+                                         settings = settings,
+                                         mcpServerManager = mcpServerManager,
+                                         vaultIndexer = storage.vaultIndexer,
+                                         apiKey = apiKey,
+                                         baseUrl = resolvedBaseUrl,
+                                         systemInstruction = combinedSystemInstruction,
+                                         temperature = effectiveTemp,
+                                         topP = effectiveTopP,
+                                         topK = effectiveTopK,
+                                         maxTokens = effectiveMaxTokens,
+                                         userMessage = lastUserMsg.content,
+                                         priorHistory = historyWithoutLastUser,
+                                         attachments = lastUserMsg.attachments,
+                                         onToolCallsUpdated = { states ->
+                                             chats = chats.map { chat ->
+                                                 if (chat.id == currentChatId) {
+                                                     chat.copy(messages = chat.messages.map { msg ->
+                                                         if (msg.id == modelMsgId) msg.copy(toolCalls = states) else msg
+                                                     })
+                                                 } else chat
                                              }
-                                         )
+                                         },
+                                         onStreamChunk = { deltaText, deltaThought ->
+                                             val now = System.currentTimeMillis()
+                                             if (firstTokenTime == null && (deltaText.isNotEmpty() || !deltaThought.isNullOrEmpty())) {
+                                                 firstTokenTime = now
+                                             }
+                                             if (!deltaThought.isNullOrEmpty()) {
+                                                 if (firstThoughtTokenTime == null) firstThoughtTokenTime = now
+                                                 lastThoughtTokenTime = now
+                                             }
+                                             if (deltaText.isNotEmpty()) {
+                                                 if (firstTextTokenTime == null) firstTextTokenTime = now
+                                             }
+                                             chats = chats.map { chat ->
+                                                 if (chat.id == currentChatId) {
+                                                     val updatedMessages = chat.messages.map { msg ->
+                                                         if (msg.id == modelMsgId) {
+                                                             val updatedThought = if (!deltaThought.isNullOrEmpty()) {
+                                                                 (msg.thought ?: "") + deltaThought
+                                                             } else msg.thought
+                                                             val updatedContent = if (deltaText.isNotEmpty()) {
+                                                                 msg.content + deltaText
+                                                             } else msg.content
+                                                             msg.copy(
+                                                                 content = updatedContent,
+                                                                 thought = updatedThought,
+                                                                 isThinking = !deltaThought.isNullOrEmpty() && deltaText.isEmpty()
+                                                             )
+                                                         } else msg
+                                                     }
+                                                     chat.copy(messages = updatedMessages, updatedAt = System.currentTimeMillis())
+                                                 } else chat
+                                             }
+                                         }
+                                     )
+                                     if (turnResult.usedAgentPipeline && turnResult.finalText != null) {
                                          firstTokenTime = System.currentTimeMillis()
                                          chats = chats.map { chat ->
                                              if (chat.id == currentChatId) {
                                                  chat.copy(
                                                      messages = chat.messages.map { msg ->
-                                                         if (msg.id == modelMsgId) msg.copy(content = finalText) else msg
+                                                         if (msg.id == modelMsgId) msg.copy(content = turnResult.finalText) else msg
                                                      },
                                                      updatedAt = System.currentTimeMillis()
                                                  )
                                              } else chat
                                          }
-                                     } else {
-                                         generateContentStream(
-                                             apiKey = apiKey,
-                                             modelName = settings.model,
-                                             prompt = lastUserMsg.content,
-                                             history = historyWithoutLastUser,
-                                             provider = settings.provider,
-                                             baseUrl = resolvedBaseUrl,
-                                             systemInstruction = effectiveSystemInstruction,
-                                             temperature = effectiveTemp,
-                                             topP = effectiveTopP,
-                                             topK = effectiveTopK,
-                                             maxTokens = effectiveMaxTokens,
-                                             cloudReasoningEffort = settings.cloudReasoningEffort,
-                                             localReasoningEffort = settings.localReasoningEffort,
-                                             attachments = lastUserMsg.attachments,
-                                             onChunkReceived = { deltaText, deltaThought ->
-                                                 val now = System.currentTimeMillis()
-                                                 if (firstTokenTime == null && (deltaText.isNotEmpty() || !deltaThought.isNullOrEmpty())) {
-                                                     firstTokenTime = now
-                                                 }
-                                                 if (!deltaThought.isNullOrEmpty()) {
-                                                     if (firstThoughtTokenTime == null) firstThoughtTokenTime = now
-                                                     lastThoughtTokenTime = now
-                                                 }
-                                                 if (deltaText.isNotEmpty()) {
-                                                     if (firstTextTokenTime == null) firstTextTokenTime = now
-                                                 }
-                                                 chats = chats.map { chat ->
-                                                     if (chat.id == currentChatId) {
-                                                         val updatedMessages = chat.messages.map { msg ->
-                                                             if (msg.id == modelMsgId) {
-                                                                 val updatedThought = if (!deltaThought.isNullOrEmpty()) {
-                                                                     (msg.thought ?: "") + deltaThought
-                                                                 } else msg.thought
-                                                                 val updatedContent = if (deltaText.isNotEmpty()) {
-                                                                     msg.content + deltaText
-                                                                 } else msg.content
-                                                                 msg.copy(
-                                                                     content = updatedContent,
-                                                                     thought = updatedThought,
-                                                                     isThinking = !deltaThought.isNullOrEmpty() && deltaText.isEmpty()
-                                                                 )
-                                                             } else msg
-                                                         }
-                                                         chat.copy(messages = updatedMessages, updatedAt = System.currentTimeMillis())
-                                                     } else chat
-                                                 }
-                                             }
-                                         )
                                      }
                                      val endTime = System.currentTimeMillis()
                                      val ttft = firstTokenTime ?: endTime
@@ -797,6 +686,130 @@ class MainActivity : FragmentActivity() {
                                     return@launch
                                 }
 
+                                // 2. Nyx Image ONNX Diffusion check (e.g. "/image ...", "draw ...", "pixel art ...", "generate image ...")
+                                val lowerText = text.trim().lowercase(java.util.Locale.US)
+                                val isImageRequest = text.trim().startsWith("/image", ignoreCase = true) ||
+                                        text.trim().startsWith("/draw", ignoreCase = true) ||
+                                        lowerText.startsWith("draw ") ||
+                                        lowerText.startsWith("paint ") ||
+                                        lowerText.startsWith("pixel art ") ||
+                                        lowerText.startsWith("generate image") ||
+                                        lowerText.startsWith("generate sprite") ||
+                                        lowerText.contains("nyx image") ||
+                                        lowerText.contains("generate a sprite") ||
+                                        lowerText.contains("generate an image")
+
+                                if (isImageRequest) {
+                                    val cleanPrompt = text.trim()
+                                        .replace(Regex("^(?i)/image\\s*"), "")
+                                        .replace(Regex("^(?i)/draw\\s*"), "")
+                                        .replace(Regex("^(?i)draw\\s+(a|an)?\\s*"), "")
+                                        .replace(Regex("^(?i)paint\\s+(a|an)?\\s*"), "")
+                                        .replace(Regex("^(?i)pixel art\\s+(of)?\\s*"), "")
+                                        .replace(Regex("^(?i)generate (an? )?(image|sprite) (of )?"), "")
+                                        .trim()
+                                        .ifBlank { "healing potion bottle with sparkling pink liquid" }
+
+                                    chats = chats.map { chat ->
+                                        if (chat.id == currentChatId) {
+                                            val updatedMessages = chat.messages.map { msg ->
+                                                if (msg.id == modelMsgId) msg.copy(
+                                                    content = "Synthesizing 16×16 retro sprite via Nyx Image (23.19M Discrete Masked Diffusion ONNX)…",
+                                                    mediaResult = oorty.sednium.app.model.GenerativeMediaResult(
+                                                        type = oorty.sednium.app.model.GenerativeMediaType.IMAGE,
+                                                        state = oorty.sednium.app.model.GenerativeMediaState.GENERATING,
+                                                        prompt = cleanPrompt,
+                                                        progress = 0.06f
+                                                    ),
+                                                    isThinking = false
+                                                ) else msg
+                                            }
+                                            chat.copy(messages = updatedMessages, updatedAt = System.currentTimeMillis())
+                                        } else chat
+                                    }
+
+                                    try {
+                                        val nyxEngine = oorty.sednium.app.pocket.NyxDiffusionEngine.getInstance(this@MainActivity)
+                                        var finalWidth = 16
+                                        var finalHeight = 16
+                                        var variantLabel = "Nyx Image ONNX"
+                                        val imageFile = nyxEngine.generateSpriteWithProgress(
+                                            prompt = cleanPrompt,
+                                            symmetryStrength = 0.5f,
+                                            onProgress = { progress ->
+                                                finalWidth = progress.width
+                                                finalHeight = progress.height
+                                                variantLabel = progress.variant.id
+                                                val progressFraction = if (progress.totalSteps > 0) {
+                                                    (progress.step.toFloat() / progress.totalSteps.toFloat()).coerceIn(0.05f, 1f)
+                                                } else 0.05f
+                                                chats = chats.map { chat ->
+                                                    if (chat.id == currentChatId) {
+                                                        val updatedMessages = chat.messages.map { msg ->
+                                                            if (msg.id == modelMsgId) msg.copy(
+                                                                mediaResult = msg.mediaResult?.copy(
+                                                                    progress = progressFraction,
+                                                                    width = progress.width,
+                                                                    height = progress.height,
+                                                                    currentStep = progress.step,
+                                                                    totalSteps = progress.totalSteps
+                                                                )
+                                                            ) else msg
+                                                        }
+                                                        chat.copy(messages = updatedMessages)
+                                                    } else chat
+                                                }
+                                            }
+                                        )
+
+                                        chats = chats.map { chat ->
+                                            if (chat.id == currentChatId) {
+                                                val updatedMessages = chat.messages.map { msg ->
+                                                    if (msg.id == modelMsgId) msg.copy(
+                                                        content = "Generated ${finalWidth}×${finalHeight} pixel art sprite using $variantLabel.",
+                                                        mediaResult = oorty.sednium.app.model.GenerativeMediaResult(
+                                                            type = oorty.sednium.app.model.GenerativeMediaType.IMAGE,
+                                                            state = oorty.sednium.app.model.GenerativeMediaState.COMPLETE,
+                                                            mediaUrl = imageFile.absolutePath,
+                                                            prompt = cleanPrompt,
+                                                            progress = 1.0f,
+                                                            width = finalWidth,
+                                                            height = finalHeight
+                                                        ),
+                                                        isThinking = false
+                                                    ) else msg
+                                                }
+                                                chat.copy(messages = updatedMessages, updatedAt = System.currentTimeMillis())
+                                            } else chat
+                                        }
+                                        storage.saveChats(chats)
+                                    } catch (e: Exception) {
+                                        chats = chats.map { chat ->
+                                            if (chat.id == currentChatId) {
+                                                val updatedMessages = chat.messages.map { msg ->
+                                                    if (msg.id == modelMsgId) msg.copy(
+                                                        content = "Nyx Image generation failed: ${e.message}",
+                                                        mediaResult = oorty.sednium.app.model.GenerativeMediaResult(
+                                                            type = oorty.sednium.app.model.GenerativeMediaType.IMAGE,
+                                                            state = oorty.sednium.app.model.GenerativeMediaState.FAILED,
+                                                            errorMessage = e.message ?: "Diffusion error",
+                                                            prompt = cleanPrompt
+                                                        ),
+                                                        isError = true,
+                                                        isThinking = false
+                                                    ) else msg
+                                                }
+                                                chat.copy(messages = updatedMessages, updatedAt = System.currentTimeMillis())
+                                            } else chat
+                                        }
+                                    } finally {
+                                        isLoading = false
+                                        activeChatJob = null
+                                        try { ModelRunnerService.stop(this@MainActivity) } catch (_: Exception) {}
+                                    }
+                                    return@launch
+                                }
+
                                 if (settings.autoGenerateTitle && activeChatHistory.isEmpty()) {
                                     scope.launch {
                                         try {
@@ -815,7 +828,8 @@ class MainActivity : FragmentActivity() {
                                 var firstTextTokenTime: Long? = null
                                 try {
                                      val apiKey = oorty.sednium.app.ui.screens.apiKeyFor(settings)
-                                     if (apiKey.isBlank() && settings.provider != oorty.sednium.app.model.ModelProvider.LOCAL && settings.provider != oorty.sednium.app.model.ModelProvider.CUSTOM && settings.provider != oorty.sednium.app.model.ModelProvider.LOCAL_GGUF && settings.provider != oorty.sednium.app.model.ModelProvider.LOCAL_LITERT && settings.provider != oorty.sednium.app.model.ModelProvider.NONE) {
+                                     val hasRosetteAuth = settings.provider == oorty.sednium.app.model.ModelProvider.ROSETTE && (settings.rosetteScopedKey.isNotBlank() || settings.rosetteBaseUrl.isNotBlank())
+                                     if (apiKey.isBlank() && !hasRosetteAuth && settings.provider != oorty.sednium.app.model.ModelProvider.LOCAL && settings.provider != oorty.sednium.app.model.ModelProvider.CUSTOM && settings.provider != oorty.sednium.app.model.ModelProvider.LOCAL_GGUF && settings.provider != oorty.sednium.app.model.ModelProvider.LOCAL_LITERT && settings.provider != oorty.sednium.app.model.ModelProvider.NONE) {
                                          throw Exception("API Key is missing. Please add it in settings.")
                                      }
                                     val baseSystemInstruction = currentChatSession?.systemInstructionOverride?.takeIf { it.isNotBlank() } ?: settings.currentSystemInstruction
@@ -878,7 +892,13 @@ class MainActivity : FragmentActivity() {
                                     }
 
                                     val vaultContext = storage.vaultIndexer.getRelevantContext(effectivePrompt)
-                                    val combinedSystemInstruction = if (vaultContext.isNotBlank()) "$effectiveSystemInstruction\n$vaultContext" else effectiveSystemInstruction
+                                    val pluginsNotice = oorty.sednium.app.model.buildActivePluginsSystemPromptNotice(settings.activePluginIds, settings.installedPluginIds)
+                                    val pocketNotice = oorty.sednium.app.pocket.PocketServerManager.getInstance(this@MainActivity).getActiveModelSystemPromptNotice()
+                                    val combinedSystemInstruction = buildString {
+                                        append(if (vaultContext.isNotBlank()) "$effectiveSystemInstruction\n$vaultContext" else effectiveSystemInstruction)
+                                        if (pluginsNotice.isNotBlank()) append(pluginsNotice)
+                                        if (pocketNotice.isNotBlank()) append(pocketNotice)
+                                    }
 
                                     if (isVoiceMode) {
                                         speechService?.startStreamingSpeech(
@@ -888,101 +908,83 @@ class MainActivity : FragmentActivity() {
                                         )
                                     }
 
-                                    if (settings.enableTools && mcpServerManager.availableTools.isNotEmpty()) {
-                                         // --- Agentic tool-calling path ---
-                                         val finalText = runAgenticTurn(
-                                             mcpServerManager = mcpServerManager,
-                                             provider = settings.provider,
-                                             apiKey = apiKey,
-                                             modelName = settings.model,
-                                             baseUrl = resolvedBaseUrl,
-                                             systemInstruction = combinedSystemInstruction,
-                                             temperature = effectiveTemp,
-                                             topP = effectiveTopP,
-                                             topK = effectiveTopK,
-                                             maxTokens = effectiveMaxTokens,
-                                             userMessage = effectivePrompt,
-                                             priorHistory = activeChatHistory,
-                                             context = this@MainActivity,
-                                             vaultIndexer = storage.vaultIndexer,
-                                             onToolCallsUpdated = { states ->
-                                                 chats = chats.map { chat ->
-                                                     if (chat.id == currentChatId) {
-                                                         chat.copy(messages = chat.messages.map { msg ->
-                                                             if (msg.id == modelMsgId) msg.copy(toolCalls = states) else msg
-                                                         })
-                                                     } else chat
-                                                 }
-                                             }
-                                         )
-                                         firstTokenTime = System.currentTimeMillis()
-                                         if (isVoiceMode && finalText.isNotBlank()) {
-                                             speechService?.enqueueStreamChunk(finalText)
-                                         }
-                                         chats = chats.map { chat ->
-                                             if (chat.id == currentChatId) {
-                                                 chat.copy(
-                                                     messages = chat.messages.map { msg ->
-                                                         if (msg.id == modelMsgId) msg.copy(content = finalText) else msg
-                                                     },
-                                                     updatedAt = System.currentTimeMillis()
-                                                 )
-                                             } else chat
-                                         }
-                                    } else {
-                                         generateContentStream(
-                                             apiKey = apiKey,
-                                             modelName = settings.model,
-                                             prompt = effectivePrompt,
-                                             history = activeChatHistory,
-                                             provider = settings.provider,
-                                             baseUrl = resolvedBaseUrl,
-                                             systemInstruction = combinedSystemInstruction,
-                                             temperature = effectiveTemp,
-                                             topP = effectiveTopP,
-                                             topK = effectiveTopK,
-                                             maxTokens = effectiveMaxTokens,
-                                             cloudReasoningEffort = settings.cloudReasoningEffort,
-                                             localReasoningEffort = settings.localReasoningEffort,
-                                             attachments = attachments,
-                                            onChunkReceived = { deltaText, deltaThought ->
-                                                val now = System.currentTimeMillis()
-                                                if (firstTokenTime == null && (deltaText.isNotEmpty() || !deltaThought.isNullOrEmpty())) {
-                                                    firstTokenTime = now
+                                    val turnResult = AgentTurnCoordinator.executeTurn(
+                                        context = this@MainActivity,
+                                        settings = settings,
+                                        mcpServerManager = mcpServerManager,
+                                        vaultIndexer = storage.vaultIndexer,
+                                        apiKey = apiKey,
+                                        baseUrl = resolvedBaseUrl,
+                                        systemInstruction = combinedSystemInstruction,
+                                        temperature = effectiveTemp,
+                                        topP = effectiveTopP,
+                                        topK = effectiveTopK,
+                                        maxTokens = effectiveMaxTokens,
+                                        userMessage = effectivePrompt,
+                                        priorHistory = activeChatHistory,
+                                        attachments = attachments,
+                                        onToolCallsUpdated = { states ->
+                                            chats = chats.map { chat ->
+                                                if (chat.id == currentChatId) {
+                                                    chat.copy(messages = chat.messages.map { msg ->
+                                                        if (msg.id == modelMsgId) msg.copy(toolCalls = states) else msg
+                                                    })
+                                                } else chat
+                                            }
+                                        },
+                                        onStreamChunk = { deltaText, deltaThought ->
+                                            val now = System.currentTimeMillis()
+                                            if (firstTokenTime == null && (deltaText.isNotEmpty() || !deltaThought.isNullOrEmpty())) {
+                                                firstTokenTime = now
+                                            }
+                                            if (!deltaThought.isNullOrEmpty()) {
+                                                if (firstThoughtTokenTime == null) firstThoughtTokenTime = now
+                                                lastThoughtTokenTime = now
+                                            }
+                                            if (deltaText.isNotEmpty()) {
+                                                if (firstTextTokenTime == null) firstTextTokenTime = now
+                                                if (isVoiceMode) {
+                                                    speechService?.enqueueStreamChunk(deltaText)
                                                 }
-                                                if (!deltaThought.isNullOrEmpty()) {
-                                                    if (firstThoughtTokenTime == null) firstThoughtTokenTime = now
-                                                    lastThoughtTokenTime = now
-                                                }
-                                                if (deltaText.isNotEmpty()) {
-                                                    if (firstTextTokenTime == null) firstTextTokenTime = now
-                                                    if (isVoiceMode) {
-                                                        speechService?.enqueueStreamChunk(deltaText)
+                                            }
+                                            chats = chats.map { chat ->
+                                                if (chat.id == currentChatId) {
+                                                    val newMessages = chat.messages.map { msg ->
+                                                        if (msg.id == modelMsgId) {
+                                                            val updatedThought = if (!deltaThought.isNullOrEmpty()) {
+                                                                (msg.thought ?: "") + deltaThought
+                                                            } else msg.thought
+                                                            val updatedContent = if (deltaText.isNotEmpty()) {
+                                                                msg.content + deltaText
+                                                            } else msg.content
+                                                            msg.copy(
+                                                                content = updatedContent,
+                                                                thought = updatedThought,
+                                                                isThinking = !deltaThought.isNullOrEmpty() && deltaText.isEmpty()
+                                                            )
+                                                        } else msg
                                                     }
-                                                }
-                                                chats = chats.map { chat ->
-                                                    if (chat.id == currentChatId) {
-                                                        val newMessages = chat.messages.map { msg ->
-                                                             if (msg.id == modelMsgId) {
-                                                                 val updatedThought = if (!deltaThought.isNullOrEmpty()) {
-                                                                     (msg.thought ?: "") + deltaThought
-                                                                 } else msg.thought
-                                                                 val updatedContent = if (deltaText.isNotEmpty()) {
-                                                                     msg.content + deltaText
-                                                                 } else msg.content
-                                                                 msg.copy(
-                                                                     content = updatedContent,
-                                                                     thought = updatedThought,
-                                                                     isThinking = !deltaThought.isNullOrEmpty() && deltaText.isEmpty()
-                                                                 )
-                                                             } else msg
-                                                         }
-                                                         chat.copy(messages = newMessages, updatedAt = System.currentTimeMillis())
-                                                     } else chat
-                                                 }
-                                             }
-                                         )
-                                     }
+                                                    chat.copy(messages = newMessages, updatedAt = System.currentTimeMillis())
+                                                } else chat
+                                            }
+                                        }
+                                    )
+                                    if (turnResult.usedAgentPipeline && turnResult.finalText != null) {
+                                        firstTokenTime = System.currentTimeMillis()
+                                        if (isVoiceMode && turnResult.finalText.isNotBlank()) {
+                                            speechService?.enqueueStreamChunk(turnResult.finalText)
+                                        }
+                                        chats = chats.map { chat ->
+                                            if (chat.id == currentChatId) {
+                                                chat.copy(
+                                                    messages = chat.messages.map { msg ->
+                                                        if (msg.id == modelMsgId) msg.copy(content = turnResult.finalText) else msg
+                                                    },
+                                                    updatedAt = System.currentTimeMillis()
+                                                )
+                                            } else chat
+                                        }
+                                    }
                                      if (isVoiceMode) {
                                          speechService?.finishStreamingSpeech()
                                      }

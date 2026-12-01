@@ -1,7 +1,7 @@
-import { OORTY_VERSION, type OortyEnv } from "@oorty/shared";
+import { OORTY_VERSION, SEDNIUM_BRAND, type OortyEnv } from "@oorty/shared";
 
 declare const __OORTY_CDN_BASE_URL__: string | undefined;
-const DEFAULT_CDN_BASE_URL = "https://cdn-oorty.z.ai";
+const DEFAULT_CDN_BASE_URL = SEDNIUM_BRAND.defaultEndpointOrigin;
 
 export interface ResolveRemoteCdnOptions {
   env?: OortyEnv;

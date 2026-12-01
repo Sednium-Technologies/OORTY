@@ -1,10 +1,13 @@
 /* path 规则集中维护：旧 task 快照与 provider 配置路径仍在这里收口。 */
-import { lstatSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { cp } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { basename, join, win32 } from "node:path";
 import { homedir } from "node:os";
-import { DATA_BASE_DIR_FORBIDDEN_WINDOWS_INSTALL_DIR_ERROR_CODE } from "@oorty/shared";
+import {
+  DATA_BASE_DIR_FORBIDDEN_WINDOWS_INSTALL_DIR_ERROR_CODE,
+  SEDNIUM_BRAND,
+} from "@oorty/shared";
 
 let _dataBaseDir: string | null = null;
 export const OORTY_WINDOWS_APP_INSTALL_DIR_ENV = "OORTY_WINDOWS_APP_INSTALL_DIR";
@@ -39,17 +42,69 @@ export function getDataBaseDir(): string {
   return defaultDataBaseDir;
 }
 
-/** {dataBaseDir}/.oorty */
-export function getOortyDataRootDir(): string {
-  return join(getDataBaseDir(), ".zcode");
+function shouldCopyLegacyDataEntry(source: string): boolean {
+  const sourceName = basename(source);
+  if (sourceName === "setting.json.lock" || sourceName.startsWith("setting.json.")) {
+    return false;
+  }
+  try {
+    if (lstatSync(source).isSymbolicLink()) return false;
+  } catch {
+    // Allow cp to handle stat failures.
+  }
+  return true;
 }
 
-/** 非项目对话共享的真实工作目录；默认 ~/.zcode/workspace/default。 */
+/**
+ * Silently migrate ~/.zcode -> ~/.oorty once when .oorty is absent or empty,
+ * guarded by the .migrated-from-zcode sentinel file.
+ */
+export function resolveOrMigrateOortyDataRootDir(baseDir: string = getDataBaseDir()): string {
+  const primaryDir = join(baseDir, SEDNIUM_BRAND.primaryDataDir);
+  const legacyDir = join(baseDir, SEDNIUM_BRAND.legacyDataDir);
+  const sentinelPath = join(primaryDir, SEDNIUM_BRAND.migratedSentinelFile);
+
+  if (existsSync(sentinelPath)) {
+    return primaryDir;
+  }
+
+  let primaryMissingOrEmpty = !existsSync(primaryDir);
+  if (!primaryMissingOrEmpty) {
+    try {
+      primaryMissingOrEmpty = readdirSync(primaryDir).length === 0;
+    } catch {
+      primaryMissingOrEmpty = false;
+    }
+  }
+
+  if (primaryMissingOrEmpty && existsSync(legacyDir)) {
+    try {
+      mkdirSync(primaryDir, { recursive: true });
+      cpSync(legacyDir, primaryDir, {
+        recursive: true,
+        force: false,
+        filter: shouldCopyLegacyDataEntry,
+      });
+      writeFileSync(sentinelPath, `${new Date().toISOString()}\n`, "utf8");
+    } catch {
+      // Best-effort silent migration; avoid crashing path resolution on read-only FS.
+    }
+  }
+
+  return primaryDir;
+}
+
+/** {dataBaseDir}/.oorty */
+export function getOortyDataRootDir(): string {
+  return resolveOrMigrateOortyDataRootDir(getDataBaseDir());
+}
+
+/** 非项目对话共享的真实工作目录；默认 ~/.oorty/workspace/default。 */
 export function getConversationWorkspaceDir(): string {
   return join(getOortyDataRootDir(), "workspace", "default");
 }
 
-/** {dataBaseDir}/.zcode/v2 */
+/** {dataBaseDir}/.oorty/v2 */
 export function getAppConfigDir(): string {
   return join(getOortyDataRootDir(), "v2");
 }
@@ -182,7 +237,7 @@ export function getGitCheckpointIndexRootDir(): string {
   return join(getOortyDataRootDir(), "git-checkpoint-index");
 }
 
-/** ~/.zcode/v2/tasks-index.sqlite */
+/** ~/.oorty/v2/tasks-index.sqlite */
 export function getTasksIndexDatabasePath(): string {
   return join(getAppConfigDir(), "tasks-index.sqlite");
 }
@@ -200,12 +255,12 @@ export function getWorkspaceHash(workspacePath: string, workspaceIdentity?: stri
     .slice(0, 12);
 }
 
-/** ~/.zcode/v2/sessions/{workspaceHash} */
+/** ~/.oorty/v2/sessions/{workspaceHash} */
 function getTaskSessionDir(workspacePath: string, workspaceIdentity?: string): string {
   return join(getAppConfigDir(), "sessions", getWorkspaceHash(workspacePath, workspaceIdentity));
 }
 
-/** ~/.zcode/v2/sessions/{workspaceHash}/{taskId}.json */
+/** ~/.oorty/v2/sessions/{workspaceHash}/{taskId}.json */
 export function getLegacyTaskSessionSnapshotPath(
   workspacePath: string,
   taskId: string,
@@ -214,7 +269,7 @@ export function getLegacyTaskSessionSnapshotPath(
   return join(getTaskSessionDir(workspacePath, workspaceIdentity), `${taskId}.json`);
 }
 
-/** ~/.zcode/v2/sessions/{workspaceHash}/{taskId}.deleted.json */
+/** ~/.oorty/v2/sessions/{workspaceHash}/{taskId}.deleted.json */
 export function getLegacyDeletedTaskSessionSnapshotPath(
   workspacePath: string,
   taskId: string,
@@ -224,32 +279,32 @@ export function getLegacyDeletedTaskSessionSnapshotPath(
 }
 
 /**
- * Copy the .zcode/v2 data directory from one base dir to another.
+ * Copy the .oorty/v2 data directory (or legacy .zcode/v2 if .oorty/v2 is absent)
+ * from one base dir to another.
  * Excludes setting.json and its transient atomic-write siblings — bootstrap
  * state must only live at the default homedir location.
  */
 export async function copyDataDirectory(oldBaseDir: string, newBaseDir: string): Promise<void> {
-  const oldDir = join(oldBaseDir, ".zcode", "v2");
-  const newDir = join(newBaseDir, ".zcode", "v2");
+  const primaryOldDir = join(oldBaseDir, SEDNIUM_BRAND.primaryDataDir, "v2");
+  const legacyOldDir = join(oldBaseDir, SEDNIUM_BRAND.legacyDataDir, "v2");
+  const oldDir = existsSync(primaryOldDir) || !existsSync(legacyOldDir) ? primaryOldDir : legacyOldDir;
+  const newDir = join(newBaseDir, SEDNIUM_BRAND.primaryDataDir, "v2");
   await cp(oldDir, newDir, {
     recursive: true,
     force: false,
     filter: (source) => {
       const sourceName = basename(source);
       if (sourceName === "setting.json" || sourceName.startsWith("setting.json.")) {
-        // setting.json.lock 和 setting.json.*.tmp 由原子写入短暂创建/删除，
-        // 复制过程中扫描到已消失的 lock 会触发 ENOENT，并让数据目录迁移失败。
-        // 这些文件都属于 bootstrap 写入中间态，不能迁移到新数据根。
         return false;
       }
-      // Windows 非提权环境下 fs.cp 无法复制符号链接（EPERM）。
-      // 跳过符号链接可避免 Windows 非提权环境下 fs.cp 报 EPERM。
       try {
         if (lstatSync(source).isSymbolicLink()) return false;
       } catch {
-        // lstat 失败时放行，让 cp 自行处理
+        // Allow cp to handle lstat errors.
       }
       return true;
     },
   });
 }
+
+export const copyZcodeDataDir = copyDataDirectory;

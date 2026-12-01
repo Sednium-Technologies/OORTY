@@ -146,7 +146,12 @@ fun ChatScreen(
     onImageClick: (String) -> Unit,
     onEditUserMessage: ((ChatMessage) -> Unit)? = null,
     onBranchChat: ((ChatMessage) -> Unit)? = null,
-    onSendToModel: ((ChatMessage, ModelProvider, String) -> Unit)? = null
+    onSendToModel: ((ChatMessage, ModelProvider, String) -> Unit)? = null,
+    swarmCards: List<oorty.sednium.app.model.OortsMissionCard> = emptyList(),
+    onResolveSwarmPermission: ((cardId: String, requestId: String, decision: String) -> Unit)? = null,
+    onPauseSwarm: (() -> Unit)? = null,
+    onAbortSwarm: (() -> Unit)? = null,
+    onOpenOortDeck: (() -> Unit)? = null
 ) {
     val providerName = PROVIDER_CONFIG[settings.provider]?.displayName ?: "Unknown"
     val listState = rememberLazyListState()
@@ -154,6 +159,7 @@ fun ChatScreen(
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val context = androidx.compose.ui.platform.LocalContext.current
     var wasLoading by remember { mutableStateOf(isLoading) }
+    var showSwarmSheet by remember { mutableStateOf(false) }
 
     // Partial results are kept separate from `input` and shown as a dimmed
     // live preview instead of being written into the actual text field —
@@ -444,7 +450,8 @@ fun ChatScreen(
                     onExportClick = onExportClick,
                     onClearClick = onClearClick,
                     onSettingsClick = onSettingsClick,
-                    onSessionConfigClick = onSessionConfigClick
+                    onSessionConfigClick = onSessionConfigClick,
+                    onOortDeckClick = onOpenOortDeck
                 )
                 if (isLocalOnDevice) {
                     val modeLabel = when (settings.provider) {
@@ -460,50 +467,91 @@ fun ChatScreen(
                         oorty.sednium.app.api.activeGgufUri != null || settings.ggufModelUri.isNotBlank()
                     }
 
-                    Row(
+                    val isDark = oorty.sednium.app.ui.theme.LocalSedniumIsDark.current
+                    val accentColor = if (isDark) SedniumColors.DarkOrange else SedniumColors.Orange
+                    val pillBg = if (isDark) SedniumColors.DarkSurface else SedniumColors.Milk
+                    val pillBorder = if (isDark) SedniumColors.Charcoal700 else OrangeAlpha.a20
+                    val statusColor = when {
+                        isModelLoaded -> SedniumColors.Green500
+                        isModelLoading -> accentColor
+                        else -> if (isDark) SedniumColors.Gray400 else SedniumColors.Gray500
+                    }
+                    val statusText = when {
+                        isModelLoaded -> "Loaded in RAM"
+                        isModelLoading -> "Allocating RAM..."
+                        else -> "Idle"
+                    }
+                    val activeModelName = settings.model
+                        .substringAfterLast("/")
+                        .ifBlank { modeLabel }
+
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(OrangeAlpha.a05)
-                            .padding(horizontal = 16.dp, vertical = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                            .background(if (isDark) SedniumColors.DarkBackground else SedniumColors.Milk)
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Box(modifier = Modifier.size(6.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (isModelLoaded) SedniumColors.Green500 else SedniumColors.Orange))
-                            Text(modeLabel, style = MaterialTheme.typography.labelSmall, color = if (isModelLoaded) SedniumColors.Green500 else SedniumColors.Orange, fontWeight = FontWeight.Bold)
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = if (isModelLoaded) "Model active in memory" else if (isModelLoading) "Allocating RAM..." else "Model idle",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (isModelLoaded) SedniumColors.Green500 else SedniumColors.Gray500
-                            )
-                            if (!isModelLoaded && !isModelLoading && hasLocalUri) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(SedniumRadii.md))
+                                .background(pillBg)
+                                .border(1.dp, pillBorder, RoundedCornerShape(SedniumRadii.md))
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .background(SedniumColors.Orange.copy(alpha = 0.15f))
-                                        .border(0.5.dp, SedniumColors.Orange.copy(alpha = 0.5f), RoundedCornerShape(4.dp))
+                                        .size(8.dp)
+                                        .clip(androidx.compose.foundation.shape.CircleShape)
+                                        .background(statusColor)
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                    Text(
+                                        text = activeModelName,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isDark) SedniumColors.Gray100 else SedniumColors.Charcoal900,
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "$modeLabel · $statusText",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = statusColor,
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            if (!isModelLoaded && !isModelLoading && hasLocalUri) {
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(SedniumRadii.sm))
+                                        .background(accentColor)
                                         .clickable { reinitializeLocalModel() }
-                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = oorty.sednium.app.ui.theme.OortyIcons.Refresh,
-                                            contentDescription = "Reinitialize",
-                                            tint = SedniumColors.Orange,
-                                            modifier = Modifier.size(10.dp)
-                                        )
-                                        Text(
-                                            "Reinitialize",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = SedniumColors.Orange,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
+                                    Icon(
+                                        imageVector = oorty.sednium.app.ui.theme.OortyIcons.Play,
+                                        contentDescription = "Resume in RAM",
+                                        tint = SedniumColors.Milk,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = "Resume in RAM",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = SedniumColors.Milk,
+                                        fontWeight = FontWeight.Bold
+                                    )
                                 }
                             }
                         }
@@ -581,6 +629,19 @@ fun ChatScreen(
                     }
                 }
 
+                if (swarmCards.isNotEmpty()) {
+                    val activeWorkers = swarmCards.count {
+                        it.state == oorty.sednium.app.model.MissionCardState.WORKING || it.state == oorty.sednium.app.model.MissionCardState.READY
+                    }
+                    Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                        oorty.sednium.app.ui.components.OortsSwarmChip(
+                            activeWorkerCount = activeWorkers,
+                            elapsedSeconds = 14.8f,
+                            onClick = { showSwarmSheet = true }
+                        )
+                    }
+                }
+
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -631,6 +692,7 @@ fun ChatScreen(
                     isDark = isDark,
                     accentColor = accentColor,
                     onTapConfigure = onSettingsClick,
+                    onSelectStarterPrompt = { prompt -> onInputChange(prompt) },
                     modifier = Modifier.fillMaxSize()
                 )
             } else {
@@ -690,10 +752,29 @@ fun ChatScreen(
                 }
             }
         }
+
+        if (showSwarmSheet) {
+            oorty.sednium.app.ui.components.OortsSwarmBottomSheet(
+                cards = swarmCards,
+                isVisible = showSwarmSheet,
+                onDismiss = { showSwarmSheet = false },
+                onResolvePermission = { cardId, reqId, dec ->
+                    onResolveSwarmPermission?.invoke(cardId, reqId, dec)
+                },
+                onPauseSwarm = { onPauseSwarm?.invoke() },
+                onAbortSwarm = { onAbortSwarm?.invoke() }
+            )
+        }
     }
 }
 
-/** "Ready to Chat" placeholder shown when the active chat session has no messages yet. */
+private data class StarterPromptItem(
+    val title: String,
+    val prompt: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector
+)
+
+/** Centered workspace hero shown when the active chat session has no messages yet. */
 @Composable
 private fun EmptyState(
     isConfigValid: Boolean,
@@ -702,10 +783,43 @@ private fun EmptyState(
     isDark: Boolean,
     accentColor: androidx.compose.ui.graphics.Color,
     onTapConfigure: () -> Unit,
+    onSelectStarterPrompt: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val surfaceBg = if (isDark) SedniumColors.DarkSurface else SedniumColors.Milk
+    val hairlineBorder = if (isDark) SedniumColors.Charcoal700 else OrangeAlpha.a20
+    val titleColor = if (isDark) SedniumColors.Gray100 else SedniumColors.Charcoal900
+    val subtleColor = if (isDark) SedniumColors.Gray400 else SedniumColors.Gray500
+    val displayModel = modelLabel.substringAfterLast("/").ifBlank { "No model selected" }
+    val runtimeChipText = if (isConfigValid) "$providerName · $displayModel" else "$providerName · Tap to configure"
+
+    val starterPrompts = remember {
+        listOf(
+            StarterPromptItem(
+                title = "Debug & refactor code",
+                prompt = "Review this code snippet for bugs, edge cases, and cleaner structure:\n",
+                icon = oorty.sednium.app.ui.theme.OortyIcons.Code
+            ),
+            StarterPromptItem(
+                title = "Summarize key points",
+                prompt = "Summarize the following notes into clear action items and takeaways:\n",
+                icon = oorty.sednium.app.ui.theme.OortyIcons.FileText
+            ),
+            StarterPromptItem(
+                title = "Plan an architecture",
+                prompt = "Outline a clean, modular architecture and data flow for ",
+                icon = oorty.sednium.app.ui.theme.OortyIcons.Lightning
+            ),
+            StarterPromptItem(
+                title = "Draft a technical brief",
+                prompt = "Write a concise technical brief explaining ",
+                icon = oorty.sednium.app.ui.theme.OortyIcons.Bot
+            )
+        )
+    }
+
     Column(
-        modifier = modifier.padding(24.dp),
+        modifier = modifier.padding(horizontal = 24.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -713,7 +827,8 @@ private fun EmptyState(
             modifier = Modifier
                 .size(64.dp)
                 .clip(RoundedCornerShape(SedniumRadii.lg))
-                .background(accentColor),
+                .background(accentColor)
+                .border(1.dp, hairlineBorder, RoundedCornerShape(SedniumRadii.lg)),
             contentAlignment = Alignment.Center
         ) {
             Image(
@@ -723,19 +838,80 @@ private fun EmptyState(
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop
             )
         }
-        Text(
-            "Ready to Chat",
-            style = MaterialTheme.typography.titleLarge,
-            color = if (isDark) SedniumColors.Gray100 else accentColor,
-            modifier = Modifier.padding(top = 24.dp, bottom = 8.dp)
-        )
 
         Text(
-            if (modelLabel.isNotBlank()) "Using $modelLabel.\nStart typing to generate a response."
-            else "Type a message to begin.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (isDark) SedniumColors.Gray400 else accentColor.copy(alpha = 0.7f),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            text = "Oorty Workspace",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = titleColor,
+            modifier = Modifier.padding(top = 18.dp, bottom = 10.dp)
         )
+
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(SedniumRadii.pill))
+                .background(surfaceBg)
+                .border(1.dp, hairlineBorder, RoundedCornerShape(SedniumRadii.pill))
+                .clickable { onTapConfigure() }
+                .padding(horizontal = 14.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = oorty.sednium.app.ui.theme.OortyIcons.Cpu,
+                contentDescription = "Active Runtime",
+                tint = accentColor,
+                modifier = Modifier.size(14.dp)
+            )
+            Text(
+                text = runtimeChipText,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (isDark) SedniumColors.Gray200 else SedniumColors.Charcoal900,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            starterPrompts.forEach { item ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(SedniumRadii.md))
+                        .background(surfaceBg)
+                        .border(1.dp, hairlineBorder, RoundedCornerShape(SedniumRadii.md))
+                        .clickable { onSelectStarterPrompt(item.prompt) }
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = item.icon,
+                        contentDescription = null,
+                        tint = accentColor,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = item.title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (isDark) SedniumColors.Gray200 else SedniumColors.Charcoal900,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                    Icon(
+                        imageVector = oorty.sednium.app.ui.theme.OortyIcons.ChevronRight,
+                        contentDescription = null,
+                        tint = subtleColor,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
+        }
     }
 }

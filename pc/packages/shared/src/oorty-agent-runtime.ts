@@ -29,10 +29,10 @@ export const OORTY_AGENT_RUNTIME: OortyAgentRuntimeDescriptor = {
   bundledResourceDir: "glm",
   version: "0.13.3",
   spawnArgs: ["app-server", "--stdio"],
-  nativeConfigDir: ".zcode/cli",
+  nativeConfigDir: ".oorty/cli",
   nativeConfigFileName: "config.json",
   missingBinaryMessage:
-    "[Oorty Agent] glm binary 未找到，请设置 GLM_BINARY_PATH 或先准备 GLM 运行时资源",
+    "[Oorty Agent] Agent binary not found. Set OORTY_AGENT_BINARY_PATH or start an external terminal agent (e.g. opencode, commandcode, or oorty app-server).",
   resolveEntrySegments: (platform) => [resolvePlatformBinaryName("oorty-agent", platform)],
   nodeBundleEntryFile: "oorty.cjs",
   resolveNodeBundleSegments() {

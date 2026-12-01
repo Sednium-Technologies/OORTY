@@ -73,6 +73,8 @@ export type ShouldEnqueueBackgroundTaskNotification = (
 ) => boolean;
 
 export interface ToolExecutorOptions {
+  orchestrator?: import("@oorty/shared").OrchestratorConfig;
+  orchestratorGate?: import("../../runtime/helpers/orchestrator-gate.js").OrchestratorGate;
   agentTelemetry?: AgentExecutionTelemetryPort;
   agentTelemetryActorKind?: AgentTelemetryActorKind;
   registry: ToolRegistry;
@@ -179,6 +181,8 @@ export interface ToolBatchExecuteOptions extends ToolExecuteOptions {
 }
 
 export interface ToolExecutorDeps {
+  orchestrator?: import("@oorty/shared").OrchestratorConfig;
+  orchestratorGate?: import("../../runtime/helpers/orchestrator-gate.js").OrchestratorGate;
   agentTelemetry?: AgentExecutionTelemetryPort;
   agentTelemetryActorKind?: AgentTelemetryActorKind;
   registry: ToolRegistry;

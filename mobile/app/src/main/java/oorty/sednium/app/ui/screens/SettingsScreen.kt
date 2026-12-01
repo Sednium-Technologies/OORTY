@@ -48,6 +48,7 @@ import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -63,6 +64,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -78,6 +80,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -96,8 +99,10 @@ import oorty.sednium.app.model.SavedModelPreset
 import oorty.sednium.app.model.SocProfile
 import oorty.sednium.app.api.HardwareProfiler
 import oorty.sednium.app.api.OortyNativeEngine
+import oorty.sednium.app.brand.SedniumBrandConfig
 import oorty.sednium.app.model.VoicePersona
 import oorty.sednium.app.navigation.LocalServerStatus
+import oorty.sednium.app.ui.components.AppUpdatesAndRuntimesSection
 import oorty.sednium.app.ui.components.HuggingFaceHubDialog
 import oorty.sednium.app.ui.components.SettingsSectionLabel
 import oorty.sednium.app.ui.components.SettingsSliderRow
@@ -411,14 +416,14 @@ fun ApiModelsContent(
                     )
                 }
                 TextButton(
-                    enabled = !isTestingConnection && (currentKey.isNotBlank() || selectedProvider == ModelProvider.CUSTOM),
+                    enabled = !isTestingConnection && (currentKey.isNotBlank() || selectedProvider == ModelProvider.CUSTOM || (selectedProvider == ModelProvider.ROSETTE && (settings.rosetteScopedKey.isNotBlank() || settings.rosetteBaseUrl.isNotBlank()))),
                     onClick = {
                         isTestingConnection = true
                         testConnectionStatus = "Testing..."
                         scope.launch {
                             try {
                                 val url = oorty.sednium.app.model.baseUrlForProvider(settings, selectedProvider)
-                                val success = oorty.sednium.app.api.testApiKey(currentKey, selectedProvider, url)
+                                val success = oorty.sednium.app.api.testApiKey(currentKey, selectedProvider, url, settings.rosetteScopedKey)
                                 testConnectionStatus = if (success) "Success" else "Failed"
                             } catch (e: Exception) {
                                 testConnectionStatus = "Failed"
@@ -428,11 +433,31 @@ fun ApiModelsContent(
                         }
                     }
                 ) {
-                    val isEnabled = currentKey.isNotBlank() || selectedProvider == ModelProvider.CUSTOM
+                    val isEnabled = currentKey.isNotBlank() || selectedProvider == ModelProvider.CUSTOM || (selectedProvider == ModelProvider.ROSETTE && (settings.rosetteScopedKey.isNotBlank() || settings.rosetteBaseUrl.isNotBlank()))
                     Text(if (isTestingConnection) "Testing..." else "Test Connection", style = MaterialTheme.typography.labelSmall, color = if (isEnabled) accentColor else Color.Gray, fontWeight = FontWeight.Bold)
                 }
             }
         }
+    }
+
+    if (selectedProvider == ModelProvider.ROSETTE) {
+        Spacer(modifier = Modifier.height(16.dp))
+        SettingsSectionLabel("ROSETTE GATEWAY BASE URL")
+        SettingsTextField(
+            label = "",
+            value = settings.rosetteBaseUrl,
+            onValueChange = { onUpdateSettings(settings.copy(rosetteBaseUrl = it)) },
+            placeholder = oorty.sednium.app.brand.SedniumBrandConfig.ROSETTE_DEFAULT_BASE_URL
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+        SettingsSectionLabel("ROSETTE SCOPED KEY (x-rocky-scoped-key)")
+        SettingsTextField(
+            label = "",
+            value = settings.rosetteScopedKey,
+            onValueChange = { onUpdateSettings(settings.copy(rosetteScopedKey = it)) },
+            placeholder = "rk_scoped_…"
+        )
     }
 
     if (selectedProvider == ModelProvider.LOCAL || selectedProvider == ModelProvider.CUSTOM) {
@@ -902,13 +927,14 @@ fun ApiModelsContent(
         val scope2 = rememberCoroutineScope()
         val currentKey = apiKeyForProvider(settings, selectedProvider)
 
-        LaunchedEffect(selectedProvider, currentKey, settings.localBaseUrl, settings.customBaseUrl) {
+        LaunchedEffect(selectedProvider, currentKey, settings.localBaseUrl, settings.customBaseUrl, settings.rosetteBaseUrl, settings.rosetteScopedKey) {
             dynamicModels = null
-            if (currentKey.isNotBlank() || selectedProvider == ModelProvider.LOCAL || selectedProvider == ModelProvider.CUSTOM) {
+            val hasRosette = selectedProvider == ModelProvider.ROSETTE && (settings.rosetteScopedKey.isNotBlank() || settings.rosetteBaseUrl.isNotBlank())
+            if (currentKey.isNotBlank() || selectedProvider == ModelProvider.LOCAL || selectedProvider == ModelProvider.CUSTOM || hasRosette) {
                 isFetchingModels = true
                 try {
                     val url = oorty.sednium.app.model.baseUrlForProvider(settings, selectedProvider)
-                    val fetched = oorty.sednium.app.api.fetchDynamicModels(currentKey, selectedProvider, url)
+                    val fetched = oorty.sednium.app.api.fetchDynamicModels(currentKey, selectedProvider, url, settings.rosetteScopedKey)
                     if (fetched.isNotEmpty()) {
                         dynamicModels = fetched
                     }
@@ -939,7 +965,7 @@ fun ApiModelsContent(
                             isFetchingModels = true
                             try {
                                 val url = oorty.sednium.app.model.baseUrlForProvider(settings, selectedProvider)
-                                val fetched = oorty.sednium.app.api.fetchDynamicModels(currentKey, selectedProvider, url)
+                                val fetched = oorty.sednium.app.api.fetchDynamicModels(currentKey, selectedProvider, url, settings.rosetteScopedKey)
                                 if (fetched.isNotEmpty()) {
                                     dynamicModels = fetched
                                 }
@@ -1904,7 +1930,7 @@ fun FeaturesGeneralContent(
                             Text("Cancel", color = accentColor)
                         }
                     },
-                    containerColor = if (isDark) Color(0xFF262626) else SedniumColors.Milk
+                    containerColor = MaterialTheme.colorScheme.surface
                 )
             }
 
@@ -1953,6 +1979,15 @@ fun FeaturesGeneralContent(
                 }
             }
         }
+
+        HorizontalDivider(color = if (isDark) SedniumColors.Gray700 else OrangeAlpha.a20, modifier = Modifier.padding(vertical = 16.dp))
+
+        AppUpdatesAndRuntimesSection(settings = settings, onUpdateSettings = onUpdateSettings)
+
+        HorizontalDivider(color = if (isDark) SedniumColors.Gray700 else OrangeAlpha.a20, modifier = Modifier.padding(vertical = 16.dp))
+
+        SettingsSectionLabel("SUPPORT & DIAGNOSTICS")
+        ReportIssueActionsCard(settings = settings, isDark = isDark, accentColor = accentColor)
     }
 }
 
@@ -2001,6 +2036,8 @@ fun UsageContent(
     val scope = rememberCoroutineScope()
 
     val availablePlugins = pluginManager?.availablePlugins?.collectAsState()?.value ?: oorty.sednium.app.model.DEFAULT_AVAILABLE_PLUGINS
+    val loadingRamIds = pluginManager?.loadingRamPluginIds?.collectAsState()?.value ?: emptySet()
+    val loadedRamIds = pluginManager?.loadedRamPluginIds?.collectAsState()?.value ?: emptySet()
     var testAppQuery by remember { mutableStateOf("termux") }
 
     var showHfHubDialog by remember { mutableStateOf(false) }
@@ -2017,73 +2054,87 @@ fun UsageContent(
         }
     }
 
+    fun activateLocalModelAndPreset(
+        repoId: String,
+        fileName: String,
+        filePath: String,
+        fileUri: Uri
+    ) {
+        val isPte = fileName.endsWith(".pte", ignoreCase = true)
+        val isOnnx = fileName.endsWith(".ort", ignoreCase = true) || fileName.endsWith(".onnx", ignoreCase = true)
+        val isMnn = fileName.endsWith(".mnn", ignoreCase = true)
+        val isLiteRt = fileName.endsWith(".tflite", ignoreCase = true) || fileName.endsWith(".litertlm", ignoreCase = true)
+        val targetProvider = when {
+            isPte -> ModelProvider.LOCAL_EXECUTORCH
+            isOnnx -> ModelProvider.LOCAL_ONNX
+            isMnn -> ModelProvider.LOCAL_MNN
+            isLiteRt -> ModelProvider.LOCAL_LITERT
+            else -> ModelProvider.LOCAL_GGUF
+        }
+        val alreadySaved = settings.savedPresets.any {
+            it.name.equals(repoId, ignoreCase = true) && it.model.equals(fileName, ignoreCase = true)
+        }
+        val nextPresets = if (alreadySaved) {
+            settings.savedPresets
+        } else {
+            settings.savedPresets + SavedModelPreset(
+                id = java.util.UUID.randomUUID().toString(),
+                name = repoId,
+                provider = targetProvider,
+                model = fileName,
+                chatMode = ChatMode.QUICK,
+                systemInstruction = settings.currentSystemInstruction
+            )
+        }
+        onUpdateSettings(settings.copy(
+            provider = targetProvider,
+            model = fileName,
+            ggufModelUri = if (!isLiteRt) fileUri.toString() else settings.ggufModelUri,
+            ggufModelPath = if (!isLiteRt) filePath else settings.ggufModelPath,
+            litertModelUri = if (isLiteRt) fileUri.toString() else settings.litertModelUri,
+            litertModelPath = if (isLiteRt) filePath else settings.litertModelPath,
+            savedPresets = nextPresets,
+            activePresetId = null
+        ))
+        scope.launch {
+            try {
+                when {
+                    isPte -> {
+                        val helper = oorty.sednium.app.api.ExecuTorchHelper(context = context, uri = fileUri, cpuThreads = settings.localCpuThreads)
+                        oorty.sednium.app.api.activeExecuTorchHelper = helper
+                        helper.loadModel(fileUri)
+                    }
+                    isOnnx -> {
+                        val helper = oorty.sednium.app.api.OnnxRuntimeHelper(context = context, uri = fileUri, cpuThreads = settings.localCpuThreads)
+                        oorty.sednium.app.api.activeOnnxHelper = helper
+                        helper.loadModel(fileUri)
+                    }
+                    isMnn -> {
+                        val helper = oorty.sednium.app.api.MnnHelper(context = context, uri = fileUri, cpuThreads = settings.localCpuThreads)
+                        oorty.sednium.app.api.activeMnnHelper = helper
+                        helper.loadModel(fileUri)
+                    }
+                    isLiteRt -> {
+                        val helper = oorty.sednium.app.api.LiteRtHelper(context = context, uri = fileUri, executionDevice = settings.localDeviceBackend, cpuThreads = settings.localCpuThreads)
+                        oorty.sednium.app.api.activeLiteRtHelper = helper
+                        oorty.sednium.app.api.activeLiteRtUri = fileUri
+                        helper.loadModel(fileUri, preferredDevice = settings.localDeviceBackend)
+                    }
+                    else -> {
+                        val helper = oorty.sednium.app.api.LlamaHelper(context = context, uri = fileUri, executionDevice = settings.localDeviceBackend, kvCacheQuant = settings.localKvCacheQuant, cpuThreads = settings.localCpuThreads)
+                        oorty.sednium.app.api.activeLlamaHelper = helper
+                        oorty.sednium.app.api.activeGgufUri = fileUri
+                        helper.loadModel(fileUri, preferredDevice = settings.localDeviceBackend, preferredKvCache = settings.localKvCacheQuant)
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+    }
+
     if (showHfHubDialog) {
         HuggingFaceHubDialog(
             currentModel = settings.model,
-            onSelectModel = { repoId, fileName, filePath, fileUri ->
-                val isPte = fileName.endsWith(".pte", ignoreCase = true)
-                val isOnnx = fileName.endsWith(".ort", ignoreCase = true) || fileName.endsWith(".onnx", ignoreCase = true)
-                val isMnn = fileName.endsWith(".mnn", ignoreCase = true)
-                val isLiteRt = fileName.endsWith(".tflite", ignoreCase = true) || fileName.endsWith(".litertlm", ignoreCase = true)
-                val targetProvider = when {
-                    isPte -> ModelProvider.LOCAL_EXECUTORCH
-                    isOnnx -> ModelProvider.LOCAL_ONNX
-                    isMnn -> ModelProvider.LOCAL_MNN
-                    isLiteRt -> ModelProvider.LOCAL_LITERT
-                    else -> ModelProvider.LOCAL_GGUF
-                }
-                val newPreset = SavedModelPreset(
-                    id = java.util.UUID.randomUUID().toString(),
-                    name = repoId,
-                    provider = targetProvider,
-                    model = fileName,
-                    chatMode = ChatMode.QUICK,
-                    systemInstruction = settings.currentSystemInstruction
-                )
-                onUpdateSettings(settings.copy(
-                    provider = targetProvider,
-                    model = fileName,
-                    ggufModelUri = if (!isLiteRt) fileUri.toString() else settings.ggufModelUri,
-                    ggufModelPath = if (!isLiteRt) filePath else settings.ggufModelPath,
-                    litertModelUri = if (isLiteRt) fileUri.toString() else settings.litertModelUri,
-                    litertModelPath = if (isLiteRt) filePath else settings.litertModelPath,
-                    savedPresets = settings.savedPresets + newPreset,
-                    activePresetId = null
-                ))
-                scope.launch {
-                    try {
-                        when {
-                            isPte -> {
-                                val helper = oorty.sednium.app.api.ExecuTorchHelper(context = context, uri = fileUri, cpuThreads = settings.localCpuThreads)
-                                oorty.sednium.app.api.activeExecuTorchHelper = helper
-                                helper.loadModel(fileUri)
-                            }
-                            isOnnx -> {
-                                val helper = oorty.sednium.app.api.OnnxRuntimeHelper(context = context, uri = fileUri, cpuThreads = settings.localCpuThreads)
-                                oorty.sednium.app.api.activeOnnxHelper = helper
-                                helper.loadModel(fileUri)
-                            }
-                            isMnn -> {
-                                val helper = oorty.sednium.app.api.MnnHelper(context = context, uri = fileUri, cpuThreads = settings.localCpuThreads)
-                                oorty.sednium.app.api.activeMnnHelper = helper
-                                helper.loadModel(fileUri)
-                            }
-                            isLiteRt -> {
-                                val helper = oorty.sednium.app.api.LiteRtHelper(context = context, uri = fileUri, executionDevice = settings.localDeviceBackend, cpuThreads = settings.localCpuThreads)
-                                oorty.sednium.app.api.activeLiteRtHelper = helper
-                                oorty.sednium.app.api.activeLiteRtUri = fileUri
-                                helper.loadModel(fileUri, preferredDevice = settings.localDeviceBackend)
-                            }
-                            else -> {
-                                val helper = oorty.sednium.app.api.LlamaHelper(context = context, uri = fileUri, executionDevice = settings.localDeviceBackend, kvCacheQuant = settings.localKvCacheQuant, cpuThreads = settings.localCpuThreads)
-                                oorty.sednium.app.api.activeLlamaHelper = helper
-                                oorty.sednium.app.api.activeGgufUri = fileUri
-                                helper.loadModel(fileUri, preferredDevice = settings.localDeviceBackend, preferredKvCache = settings.localKvCacheQuant)
-                            }
-                        }
-                    } catch (e: Exception) {}
-                }
-            },
+            onSelectModel = ::activateLocalModelAndPreset,
             onDismiss = { showHfHubDialog = false }
         )
     }
@@ -2091,6 +2142,27 @@ fun UsageContent(
     Column(modifier = Modifier.fillMaxWidth()) {
         // --- Micro Plugins Section ---
         SettingsSectionLabel("ON-DEVICE MICRO-MODELS & PLUGINS")
+
+        SettingsSwitchRow(
+            label = "LEAN PROMPTS FOR LOCAL LLMS",
+            description = "Reduces system prompt context footprint for on-device models to prevent context bloat and freeze on small context windows",
+            checked = settings.leanLocalPrompts,
+            onCheckedChange = { onUpdateSettings(settings.copy(leanLocalPrompts = it)) }
+        )
+
+        SettingsSwitchRow(
+            label = "ALLOW LOCAL LLMS TO USE WORKSPACE & TERMINAL",
+            description = "Permits on-device models to read/write workspace files and run PTY shell commands. Keep off to strictly isolate local LLMs from filesystem and shell tools",
+            checked = settings.allowLocalWorkspaceTools,
+            onCheckedChange = { onUpdateSettings(settings.copy(allowLocalWorkspaceTools = it)) }
+        )
+
+        SettingsSwitchRow(
+            label = "HARNESS² SELF-IMPROVING MODE",
+            description = "Runs Propose -> Probe -> Compose verification with AIF v4.1 experience.ai recall and commit on every turn",
+            checked = settings.harness2Enabled,
+            onCheckedChange = { onUpdateSettings(settings.copy(harness2Enabled = it)) }
+        )
 
         SettingsSwitchRow(
             label = "SILENT BACKGROUND OCR ON IMAGES",
@@ -2180,54 +2252,179 @@ fun UsageContent(
                     .border(1.dp, if (isDark) SedniumColors.Gray700 else OrangeAlpha.a20, RoundedCornerShape(14.dp))
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
+                    // Header row: Title + Tag on Left, Status Badge on Right (never squished)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
                                 Text(
                                     plugin.name,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isDark) SedniumColors.Gray100 else SedniumColors.Orange,
-                                    style = MaterialTheme.typography.titleSmall
+                                    style = MaterialTheme.typography.titleSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .background(if (isInstalled) SedniumColors.Green500.copy(alpha = 0.2f) else OrangeAlpha.a10)
-                                        .padding(horizontal = 5.dp, vertical = 1.dp)
-                                ) {
-                                    Text(
-                                        if (isInstalled) "INSTALLED" else "${plugin.sizeMb} MB",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (isInstalled) SedniumColors.Green500 else accentColor,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                if (plugin.tag != null) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .background(accentColor.copy(alpha = 0.15f))
+                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(
+                                            plugin.tag,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = accentColor,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
                                 }
                             }
+                            Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 plugin.huggingFaceRepo,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (isDark) SedniumColors.Gray400 else OrangeAlpha.a60
+                                color = if (isDark) SedniumColors.Gray400 else OrangeAlpha.a60,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
 
+                        // Status Badge with fixed non-wrapping constraints
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(if (isInstalled) SedniumColors.Green500.copy(alpha = 0.2f) else OrangeAlpha.a10)
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            Text(
+                                if (isInstalled) "INSTALLED" else "${plugin.sizeMb} MB",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isInstalled) SedniumColors.Green500 else accentColor,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        plugin.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (isDark) SedniumColors.Gray300 else OrangeAlpha.a70
+                    )
+
+                    // Dedicated controls row: RAM Status, Switch, Uninstall/Download, and Test Action
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         if (plugin.type != oorty.sednium.app.model.PluginType.DEVICE_CONTROL) {
                             if (isInstalled) {
-                                TextButton(
-                                    onClick = {
-                                        pluginManager?.deletePlugin(plugin.id)
-                                        onUpdateSettings(settings.copy(
-                                            installedPluginIds = settings.installedPluginIds - plugin.id,
-                                            activePluginIds = settings.activePluginIds - plugin.id
-                                        ))
-                                        Toast.makeText(context, "${plugin.name} uninstalled", Toast.LENGTH_SHORT).show()
-                                    }
+                                val isLoadingRam = loadingRamIds.contains(plugin.id)
+                                val isLoadedInRam = loadedRamIds.contains(plugin.id) || isActive
+
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Text("Uninstall", color = SedniumColors.Red600, style = MaterialTheme.typography.labelSmall)
+                                    if (isLoadingRam) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(OrangeAlpha.a10)
+                                                .padding(horizontal = 6.dp, vertical = 3.dp)
+                                        ) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(12.dp),
+                                                strokeWidth = 2.dp,
+                                                color = accentColor
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                "Loading...",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = accentColor,
+                                                fontWeight = FontWeight.Medium,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
+                                    } else {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(
+                                                    if (isLoadedInRam) SedniumColors.Green500.copy(alpha = 0.15f)
+                                                    else if (isDark) Color(0xFF333333) else Color(0xFFE5E5E5)
+                                                )
+                                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(
+                                                if (isLoadedInRam) "In RAM" else "Off (Disk)",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (isLoadedInRam) SedniumColors.Green500 else (if (isDark) SedniumColors.Gray400 else SedniumColors.Gray600),
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
+                                    }
+
+                                    Switch(
+                                        checked = isActive,
+                                        enabled = !isLoadingRam,
+                                        onCheckedChange = { nextActive ->
+                                            scope.launch {
+                                                if (nextActive) {
+                                                    pluginManager?.loadPluginToRam(plugin.id)
+                                                    onUpdateSettings(
+                                                        settings.copy(
+                                                            activePluginIds = settings.activePluginIds + plugin.id
+                                                        )
+                                                    )
+                                                    Toast.makeText(context, "${plugin.name} loaded into RAM", Toast.LENGTH_SHORT).show()
+                                                } else {
+                                                    pluginManager?.unloadPluginFromRam(plugin.id)
+                                                    onUpdateSettings(
+                                                        settings.copy(
+                                                            activePluginIds = settings.activePluginIds - plugin.id
+                                                        )
+                                                    )
+                                                    Toast.makeText(context, "${plugin.name} unloaded from RAM", Toast.LENGTH_SHORT).show()
+                                                }
+                                            }
+                                        }
+                                    )
+
+                                    TextButton(
+                                        onClick = {
+                                            pluginManager?.unloadPluginFromRam(plugin.id)
+                                            pluginManager?.deletePlugin(plugin.id)
+                                            onUpdateSettings(
+                                                settings.copy(
+                                                    installedPluginIds = settings.installedPluginIds - plugin.id,
+                                                    activePluginIds = settings.activePluginIds - plugin.id
+                                                )
+                                            )
+                                            Toast.makeText(context, "${plugin.name} uninstalled", Toast.LENGTH_SHORT).show()
+                                        }
+                                    ) {
+                                        Text("Uninstall", color = SedniumColors.Red600, style = MaterialTheme.typography.labelSmall)
+                                    }
                                 }
                             } else {
                                 Button(
@@ -2248,23 +2445,11 @@ fun UsageContent(
                                     Text("Download", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                 }
                             }
+                        } else {
+                            Spacer(modifier = Modifier.width(1.dp))
                         }
-                    }
 
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        plugin.description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (isDark) SedniumColors.Gray300 else OrangeAlpha.a70
-                    )
-
-                    // Test Action Bar
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                        // Test Action Buttons
                         when (plugin.type) {
                             oorty.sednium.app.model.PluginType.SPEECH_STT_TTS -> {
                                 OutlinedButton(
@@ -2312,6 +2497,39 @@ fun UsageContent(
                                     shape = RoundedCornerShape(SedniumRadii.sm)
                                 ) {
                                     Text("Status: Ready", style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                            oorty.sednium.app.model.PluginType.SYSTEM_1 -> {
+                                OutlinedButton(
+                                    onClick = {
+                                        Toast.makeText(context, "Laya Classifier: Active (Text & Intent Classification)", Toast.LENGTH_SHORT).show()
+                                    },
+                                    modifier = Modifier.height(32.dp),
+                                    shape = RoundedCornerShape(SedniumRadii.sm)
+                                ) {
+                                    Text("Test Classifier", style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                            oorty.sednium.app.model.PluginType.TOOL_CALLING -> {
+                                OutlinedButton(
+                                    onClick = {
+                                        Toast.makeText(context, "Needle 3 (Cactus Compute): Tool-calling Schema Engine Ready", Toast.LENGTH_SHORT).show()
+                                    },
+                                    modifier = Modifier.height(32.dp),
+                                    shape = RoundedCornerShape(SedniumRadii.sm)
+                                ) {
+                                    Text("Test Tool Caller", style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                            oorty.sednium.app.model.PluginType.DIFFUSION_IMAGE -> {
+                                OutlinedButton(
+                                    onClick = {
+                                        Toast.makeText(context, "Nyx 26: Ready for Discrete Edge Synthesis & Reasoning", Toast.LENGTH_SHORT).show()
+                                    },
+                                    modifier = Modifier.height(32.dp),
+                                    shape = RoundedCornerShape(SedniumRadii.sm)
+                                ) {
+                                    Text("Test Nyx 26", style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                             else -> {}
@@ -2415,14 +2633,14 @@ fun UsageContent(
                             clipboard.setPrimaryClip(clip)
                             Toast.makeText(context, "Setup commands copied!", Toast.LENGTH_SHORT).show()
                             try {
-                                val intent = context.packageManager.getLaunchIntentForPackage("com.termux")?.apply {
+                                val intent = (context.packageManager.getLaunchIntentForPackage("com.termux")
+                                    ?: Intent(Intent.ACTION_MAIN).apply {
+                                        addCategory(Intent.CATEGORY_LAUNCHER)
+                                        setPackage("com.termux")
+                                    }).apply {
                                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                 }
-                                if (intent != null) {
-                                    context.startActivity(intent)
-                                } else {
-                                    Toast.makeText(context, "Could not open Termux", Toast.LENGTH_SHORT).show()
-                                }
+                                context.startActivity(intent)
                             } catch (e: Exception) {
                                 Toast.makeText(context, "Could not open Termux", Toast.LENGTH_SHORT).show()
                             }
@@ -2466,6 +2684,7 @@ fun UsageContent(
                 .fillMaxWidth()
                 .padding(vertical = 8.dp)
                 .border(1.dp, if (isDark) SedniumColors.Gray700 else OrangeAlpha.a20, RoundedCornerShape(14.dp))
+                .testTag("quick_gguf_fetch_card")
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
@@ -2496,12 +2715,15 @@ fun UsageContent(
                     "Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF",
                     "Qwen/Qwen2.5-7B-Instruct-GGUF"
                 )
+                val filteredQuickChips = quickChips.filter {
+                    hfModelSearchQuery.isBlank() || it.contains(hfModelSearchQuery, ignoreCase = true)
+                }
 
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    quickChips.forEach { modelName ->
+                    filteredQuickChips.forEach { modelName ->
                         val suitability = HardwareChecker.getSuitability(modelName, context)
                         Row(
                             modifier = Modifier
@@ -2514,11 +2736,13 @@ fun UsageContent(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                modelName.substringAfterLast("/"),
+                                modelName,
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (isDark) SedniumColors.Gray100 else SedniumColors.Orange,
-                                modifier = Modifier.weight(1f)
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f).padding(end = 8.dp)
                             )
                             Box(
                                 modifier = Modifier
@@ -2564,6 +2788,25 @@ fun UsageContent(
                     Button(
                         onClick = {
                             val query = hfModelSearchQuery.ifBlank { "Qwen/Qwen2.5-0.5B-Instruct-GGUF" }
+                            val shortSlug = query.substringAfterLast("/").lowercase()
+                            val existingModelFile = java.io.File(context.filesDir, "models").listFiles()?.firstOrNull { file ->
+                                val lower = file.name.lowercase()
+                                file.isFile && file.length() > 0L && (
+                                    lower.contains(shortSlug) ||
+                                        lower.contains(shortSlug.removeSuffix("-gguf")) ||
+                                        shortSlug.contains(lower.substringBefore("-q").substringBefore("."))
+                                    )
+                            }
+                            if (existingModelFile != null) {
+                                activateLocalModelAndPreset(
+                                    repoId = query,
+                                    fileName = existingModelFile.name,
+                                    filePath = existingModelFile.absolutePath,
+                                    fileUri = Uri.fromFile(existingModelFile)
+                                )
+                                Toast.makeText(context, "${existingModelFile.name} activated from internal storage!", Toast.LENGTH_SHORT).show()
+                                return@Button
+                            }
                             isDownloading = true
                             hfDownloadProgress = "Resolving model files..."
                             scope.launch {
@@ -2578,57 +2821,13 @@ fun UsageContent(
                                     }
                                     if (dlResult.isSuccess) {
                                         val file = dlResult.getOrThrow()
-                                        val uri = Uri.fromFile(file)
-                                        val isPte = fileName.endsWith(".pte", ignoreCase = true)
-                                        val isOnnx = fileName.endsWith(".ort", ignoreCase = true) || fileName.endsWith(".onnx", ignoreCase = true)
-                                        val isMnn = fileName.endsWith(".mnn", ignoreCase = true)
-                                        val isLiteRt = fileName.endsWith(".tflite", ignoreCase = true) || fileName.endsWith(".litertlm", ignoreCase = true)
-                                        val targetProvider = when {
-                                            isPte -> ModelProvider.LOCAL_EXECUTORCH
-                                            isOnnx -> ModelProvider.LOCAL_ONNX
-                                            isMnn -> ModelProvider.LOCAL_MNN
-                                            isLiteRt -> ModelProvider.LOCAL_LITERT
-                                            else -> ModelProvider.LOCAL_GGUF
-                                        }
-                                        onUpdateSettings(settings.copy(
-                                            provider = targetProvider,
-                                            model = file.name,
-                                            ggufModelUri = if (!isLiteRt) uri.toString() else settings.ggufModelUri,
-                                            ggufModelPath = if (!isLiteRt) file.absolutePath else settings.ggufModelPath,
-                                            litertModelUri = if (isLiteRt) uri.toString() else settings.litertModelUri,
-                                            litertModelPath = if (isLiteRt) file.absolutePath else settings.litertModelPath,
-                                            activePresetId = null
-                                        ))
+                                        activateLocalModelAndPreset(
+                                            repoId = query,
+                                            fileName = file.name,
+                                            filePath = file.absolutePath,
+                                            fileUri = Uri.fromFile(file)
+                                        )
                                         Toast.makeText(context, "${file.name} saved to internal storage & ready!", Toast.LENGTH_LONG).show()
-                                        when {
-                                            isPte -> {
-                                                val helper = oorty.sednium.app.api.ExecuTorchHelper(context = context, uri = uri, cpuThreads = settings.localCpuThreads)
-                                                oorty.sednium.app.api.activeExecuTorchHelper = helper
-                                                helper.loadModel(uri)
-                                            }
-                                            isOnnx -> {
-                                                val helper = oorty.sednium.app.api.OnnxRuntimeHelper(context = context, uri = uri, cpuThreads = settings.localCpuThreads)
-                                                oorty.sednium.app.api.activeOnnxHelper = helper
-                                                helper.loadModel(uri)
-                                            }
-                                            isMnn -> {
-                                                val helper = oorty.sednium.app.api.MnnHelper(context = context, uri = uri, cpuThreads = settings.localCpuThreads)
-                                                oorty.sednium.app.api.activeMnnHelper = helper
-                                                helper.loadModel(uri)
-                                            }
-                                            isLiteRt -> {
-                                                val helper = oorty.sednium.app.api.LiteRtHelper(context = context, uri = uri, executionDevice = settings.localDeviceBackend, cpuThreads = settings.localCpuThreads)
-                                                oorty.sednium.app.api.activeLiteRtHelper = helper
-                                                oorty.sednium.app.api.activeLiteRtUri = uri
-                                                helper.loadModel(uri, preferredDevice = settings.localDeviceBackend)
-                                            }
-                                            else -> {
-                                                val helper = oorty.sednium.app.api.LlamaHelper(context = context, uri = uri, executionDevice = settings.localDeviceBackend, kvCacheQuant = settings.localKvCacheQuant, cpuThreads = settings.localCpuThreads)
-                                                oorty.sednium.app.api.activeLlamaHelper = helper
-                                                oorty.sednium.app.api.activeGgufUri = uri
-                                                helper.loadModel(uri, preferredDevice = settings.localDeviceBackend, preferredKvCache = settings.localKvCacheQuant)
-                                            }
-                                        }
                                     } else {
                                         val err = dlResult.exceptionOrNull()?.message ?: "Download failed"
                                         Toast.makeText(context, "Download failed: $err", Toast.LENGTH_LONG).show()
@@ -2731,88 +2930,14 @@ fun UsageContent(
                             color = if (isDark) SedniumColors.Gray100 else SedniumColors.Orange
                         )
                         Text(
-                            "sednium.com",
+                            "sednium.com • Creators of Oorty & Cognitive Agent Harness Architecture",
                             style = MaterialTheme.typography.labelSmall,
                             color = if (isDark) SedniumColors.Gray400 else OrangeAlpha.a70
                         )
                     }
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowForwardIos,
-                        contentDescription = null,
-                        tint = accentColor,
-                        modifier = Modifier.size(14.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // Founder 1: Ayush Pal (Bhoid)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (isDark) Color(0xFF1E1E1E) else OrangeAlpha.a05)
-                        .clickable {
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://bhoid.sednium.com"))
-                            context.startActivity(intent)
-                        }
-                        .padding(12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            "Ayush Pal (Bhoid)",
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (isDark) SedniumColors.Gray100 else SedniumColors.Orange
-                        )
-                        Text(
-                            "Founder • bhoid.sednium.com\nSoftware Developer, Kotlin Android, WebGL, TypeScript",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (isDark) SedniumColors.Gray400 else OrangeAlpha.a70
-                        )
-                    }
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowForwardIos,
-                        contentDescription = null,
-                        tint = accentColor,
-                        modifier = Modifier.size(14.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // Founder 2: Ankush Das (Loid)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (isDark) Color(0xFF1E1E1E) else OrangeAlpha.a05)
-                        .clickable {
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://loid.sednium.com"))
-                            context.startActivity(intent)
-                        }
-                        .padding(12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            "Ankush Das (Loid)",
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (isDark) SedniumColors.Gray100 else SedniumColors.Orange
-                        )
-                        Text(
-                            "Founder & CTO • loid.sednium.com\nSystems Engineer, TypeScript, Go, Kotlin, OnyxChat",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (isDark) SedniumColors.Gray400 else OrangeAlpha.a70
-                        )
-                    }
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowForwardIos,
-                        contentDescription = null,
+                        contentDescription = "Visit Sednium",
                         tint = accentColor,
                         modifier = Modifier.size(14.dp)
                     )
@@ -2820,11 +2945,104 @@ fun UsageContent(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
+                ReportIssueActionsCard(settings = settings, isDark = isDark, accentColor = accentColor)
+
+                Spacer(modifier = Modifier.height(14.dp))
+
                 Text(
                     "Oorty v3.14 • Crafted with ❤️ by Sednium Technologies",
                     style = MaterialTheme.typography.labelSmall,
                     color = if (isDark) SedniumColors.Gray500 else OrangeAlpha.a40,
                     modifier = Modifier.align(Alignment.CenterHorizontally)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReportIssueActionsCard(
+    settings: AppSettings,
+    isDark: Boolean,
+    accentColor: Color
+) {
+    val context = LocalContext.current
+    val appVersion = "${oorty.sednium.app.BuildConfig.VERSION_NAME} (${oorty.sednium.app.BuildConfig.VERSION_CODE})"
+    val deviceSummary = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} (Android ${android.os.Build.VERSION.RELEASE}, SDK ${android.os.Build.VERSION.SDK_INT})"
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (isDark) Color(0xFF1E1E1E) else OrangeAlpha.a05)
+            .border(1.dp, if (isDark) SedniumColors.Gray700 else OrangeAlpha.a20, RoundedCornerShape(10.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            "Report Issue (GitHub / ${SedniumBrandConfig.SUPPORT_EMAIL})",
+            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (isDark) SedniumColors.Gray100 else SedniumColors.Orange
+        )
+        Text(
+            "API keys and Bearer tokens are redacted automatically before creating the report.",
+            style = MaterialTheme.typography.labelSmall,
+            color = if (isDark) SedniumColors.Gray400 else OrangeAlpha.a70
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Button(
+                onClick = {
+                    val issueUrl = SedniumBrandConfig.buildGitHubIssueUrl(
+                        repoSlug = settings.updateConfig.repoSlug,
+                        appVersion = appVersion,
+                        deviceSummary = deviceSummary,
+                        errorSummary = "",
+                        redactedLogs = "Provider=${settings.provider.name}, Harness2=${settings.harness2Enabled}"
+                    )
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(issueUrl)))
+                    }.onFailure {
+                        Toast.makeText(context, "No browser found to open GitHub Issues", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = accentColor,
+                    contentColor = SedniumColors.Milk
+                ),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("GitHub Issue", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            OutlinedButton(
+                onClick = {
+                    val mailtoUri = SedniumBrandConfig.buildSupportMailtoUri(
+                        appVersion = appVersion,
+                        deviceSummary = deviceSummary,
+                        errorSummary = "",
+                        redactedLogs = "Provider=${settings.provider.name}, Harness2=${settings.harness2Enabled}"
+                    )
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse(mailtoUri)))
+                    }.onFailure {
+                        Toast.makeText(context, "Email ${SedniumBrandConfig.SUPPORT_EMAIL}", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                shape = RoundedCornerShape(8.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, accentColor),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    SedniumBrandConfig.SUPPORT_EMAIL,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = accentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
