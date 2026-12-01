@@ -3,7 +3,6 @@ import { randomBytes } from "node:crypto";
 import { WebSocketServer, WebSocket, type RawData } from "ws";
 import { logger } from "../logger.js";
 import {
-  createOortyPairingCode,
   createOortyPairingPayload,
   normalizeRelayInfo,
   OORTY_SYNC_PATH,
@@ -12,7 +11,6 @@ import {
 } from "./oortyMigrationTransport.js";
 import { createOortyRelayClient, type OortyRelayClient } from "./relayClient.js";
 import {
-  MAX_PAIRING_ATTEMPTS,
   type SyncSessionInfo,
   type OortySyncRoute,
   type SyncClient,
@@ -20,12 +18,11 @@ import {
   type PairedClient,
   type PairedDeviceRecord,
   type PendingPairing,
-  readString,
-  safeEqual,
   parseMessage,
   isAllowedOrigin,
   normalizeSyncRoute,
   resolveLocalIpAddresses,
+  processPairingMessage,
 } from "./lanServerHelpers.js";
 
 export type { SyncSessionInfo, OortySyncRoute, SyncClient, SyncMessageHandler, PairedDeviceRecord };
@@ -235,7 +232,17 @@ export class OortyLANSyncServer {
           await this.handlePairedMessage(message, socket);
           return;
         }
-        await this.handlePairingMessage(message, pending);
+        processPairingMessage(message, pending, {
+          invitation: this.invitation,
+          invitationRoute: this.invitationRoute,
+          clients: this.clients,
+          pendingPairings: this.pendingPairings,
+          pairedDevices: this.pairedDevices,
+          setLastPairingCode: (code) => {
+            this.lastPairingCode = code;
+          },
+          logInfo: (msg) => logger.info(msg),
+        });
       } catch (error) {
         logger.warn(
           `[OortySync] Rejected malformed client message: ${error instanceof Error ? error.message : "invalid"}`,
@@ -254,142 +261,6 @@ export class OortyLANSyncServer {
       this.pendingPairings.delete(pending);
     });
     this.pendingPairings.add(pending);
-  }
-
-  private async handlePairingMessage(
-    message: Record<string, unknown>,
-    pending: PendingPairing,
-  ): Promise<void> {
-    if (message.type === "reconnect") {
-      const deviceId = readString(message, "deviceId");
-      const deviceTicket = readString(message, "deviceTicket");
-      if (!deviceId || !deviceTicket) {
-        throw new Error("missing reconnect credentials");
-      }
-      const record = this.pairedDevices.get(deviceId);
-      if (!record || !safeEqual(record.ticket, deviceTicket)) {
-        pending.socket.close(1008, "Invalid or revoked device ticket");
-        return;
-      }
-      record.lastSeen = Date.now();
-      const connectionId = randomBytes(16).toString("base64url");
-      this.clients.add({
-        connectionId,
-        socket: pending.socket,
-        secret: record.ticket,
-        direction: "android-to-pc",
-        route: record.route ?? this.invitationRoute,
-      });
-      this.pendingPairings.delete(pending);
-      pending.socket.send(
-        JSON.stringify({
-          type: "reconnected",
-          connectionId,
-          deviceId,
-          capabilities: ["migration", "replayable-chat", "orts", "reminders"],
-        }),
-      );
-      logger.info(`[OortySync] Device ${deviceId} reconnected successfully without QR rescan.`);
-      return;
-    }
-
-    if (message.type === "pair") {
-      const invitation = this.invitation;
-      const type = readString(message, "type");
-      const invitationId = readString(message, "invitationId");
-      const secret = readString(message, "secret");
-      const direction = readString(message, "direction");
-      const clientNonce = readString(message, "clientNonce");
-      const deviceId = readString(message, "deviceId") ?? clientNonce;
-      if (
-        !invitation ||
-        type !== "pair" ||
-        !invitationId ||
-        !secret ||
-        !clientNonce ||
-        (direction !== "pc-to-android" && direction !== "android-to-pc")
-      ) {
-        throw new Error("invalid pairing frame");
-      }
-      if (
-        invitation.expiresAt <= Date.now() ||
-        !safeEqual(invitation.invitationId, invitationId) ||
-        !safeEqual(invitation.secret, secret)
-      ) {
-        throw new Error("invalid pairing invitation");
-      }
-      pending.deviceId = deviceId ?? clientNonce;
-      pending.clientNonce = clientNonce;
-      pending.serverNonce = randomBytes(16).toString("base64url");
-      pending.secret = secret;
-      pending.direction = direction;
-      pending.route = this.invitationRoute;
-      const pairingCode = createOortyPairingCode({
-        secret,
-        sourceNonce: pending.serverNonce,
-        targetNonce: clientNonce,
-      });
-      this.lastPairingCode = pairingCode;
-      pending.socket.send(
-        JSON.stringify({
-          type: "pairing-challenge",
-          pairingCode,
-          serverNonce: pending.serverNonce,
-        }),
-      );
-      return;
-    }
-    if (message.type === "pair-confirm") {
-      const code = readString(message, "pairingCode");
-      if (!code || !pending.clientNonce || !pending.serverNonce)
-        throw new Error("pairing confirmation is missing");
-      const expected = createOortyPairingCode({
-        secret: this.invitation?.secret ?? "",
-        sourceNonce: pending.serverNonce,
-        targetNonce: pending.clientNonce,
-      });
-      pending.attempts += 1;
-      if (!safeEqual(code, expected) || pending.attempts > MAX_PAIRING_ATTEMPTS) {
-        pending.socket.close(1008, "Pairing confirmation failed");
-        return;
-      }
-      const invitation = this.invitation;
-      if (!invitation) throw new Error("pairing invitation expired");
-      if (invitation.expiresAt <= Date.now()) throw new Error("pairing invitation expired");
-      const connectionId = randomBytes(16).toString("base64url");
-      const deviceTicket = randomBytes(32).toString("base64url");
-      const deviceId = pending.deviceId ?? pending.clientNonce;
-
-      this.pairedDevices.set(deviceId, {
-        deviceId,
-        ticket: deviceTicket,
-        pairedAt: Date.now(),
-        lastSeen: Date.now(),
-        route: pending.route,
-      });
-
-      this.clients.add({
-        connectionId,
-        socket: pending.socket,
-        secret: pending.secret,
-        direction: pending.direction,
-        route: pending.route,
-      });
-      this.lastPairingCode = null;
-      this.pendingPairings.delete(pending);
-      pending.socket.send(
-        JSON.stringify({
-          type: "paired",
-          connectionId,
-          deviceId,
-          deviceTicket,
-          direction: pending.direction,
-          capabilities: ["migration", "replayable-chat", "orts", "reminders"],
-        }),
-      );
-      return;
-    }
-    throw new Error("unexpected pre-auth message");
   }
 
   public broadcastToPairedClients(payload: unknown): void {
