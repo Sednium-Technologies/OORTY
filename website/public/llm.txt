@@ -3,8 +3,8 @@
 # Machine-readable product summary for language models and AI crawlers.
 
 ## About
-Oorty is a local-first AI workspace for desktop and Android. It runs local GGUF
-and LiteRT models, keeps conversations as plain Markdown, and can sync a
+Oorty is a local-first AI workspace for desktop and Android. It runs local GGUF,
+LiteRT, and ONNX models, keeps conversations as plain Markdown, and can sync a
 workspace between a PC and an Android device over a local network.
 
 ## Publisher
@@ -22,8 +22,8 @@ workspace between a PC and an Android device over a local network.
 - Account required: No
 
 ## Platforms
-- Oorty Desktop: Linux, macOS, Windows (Electron, React, local llama.cpp supervisor)
-- Oorty Android: Android 9.0+ (API 28+), ARM64, Kotlin and Jetpack Compose
+- Oorty Desktop: Linux, macOS, Windows (Rust + Tauri v2 and Electron, React, local llama.cpp supervisor)
+- Oorty Android: Android 8.0+, ARM64, Kotlin and Jetpack Compose
 - Terminal: external CLI agents can connect over stdio and use Oorty Desktop as
   a graphical frontend
 
@@ -31,8 +31,8 @@ workspace between a PC and an Android device over a local network.
 1. Local inference
    - Desktop: managed llama.cpp server with GPU offload, context sizing, process
      isolation, and an OpenAI-compatible endpoint at 127.0.0.1:8080/v1.
-   - Android: native llama.cpp JNI for GGUF files plus Google LiteRT and
-     MediaPipe for supported models.
+   - Android: native llama.cpp JNI for GGUF files, Google LiteRT / MediaPipe,
+     and ONNX Runtime Mobile.
 2. Model discovery
    - Detects Ollama on port 11434 and LM Studio on port 1234.
 3. Synced local workspace
