@@ -36,12 +36,21 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Decode release keystore if provided
+      - name: Decode or generate release keystore
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
             printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > app/oorty-release.jks
+          elif [ ! -f app/oorty-release.jks ]; then
+            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set; generating fallback release keystore for CI."
+            keytool -genkeypair -noprompt \
+              -keystore app/oorty-release.jks \
+              -storepass oorty-sednium-release-2026 \
+              -alias oorty-release-key \
+              -keypass oorty-sednium-release-2026 \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Oorty, OU=Sednium, O=Sednium Technologies, C=US"
           fi
 
       - name: Assemble Android release APK
