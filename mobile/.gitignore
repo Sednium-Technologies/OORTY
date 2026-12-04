@@ -18,6 +18,7 @@ build/
 **/.cxx/
 .env
 .env.*
+!.env.example
 debug.keystore
 *.jks
 **/*.jks
