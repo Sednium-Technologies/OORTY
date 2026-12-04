@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import oorty.sednium.app.TestPathResolver
 import oorty.sednium.app.model.RuntimeEngineKind
 import oorty.sednium.app.update.RuntimePluginMissingException
 import org.junit.Assert.assertEquals
@@ -106,10 +107,10 @@ class LocalRuntimeNoMockTest {
 
     @Test
     fun helperSourceFilesContainZeroPlaceholderWordLoopsOrSimulatedDelays() {
-        val baseDir = "/run/media/bhoid/StorageVault/WEbs/Oorty/mobile/app/src/main/java/oorty/sednium/app/api"
-        val mnnSrc = File("$baseDir/MnnHelper.kt").readText()
-        val pteSrc = File("$baseDir/ExecuTorchHelper.kt").readText()
-        val ortSrc = File("$baseDir/OnnxRuntimeHelper.kt").readText()
+        val baseDir = "src/main/java/oorty/sednium/app/api"
+        val mnnSrc = TestPathResolver.resolveRepoFile("$baseDir/MnnHelper.kt").readText()
+        val pteSrc = TestPathResolver.resolveRepoFile("$baseDir/ExecuTorchHelper.kt").readText()
+        val ortSrc = TestPathResolver.resolveRepoFile("$baseDir/OnnxRuntimeHelper.kt").readText()
 
         for ((name, src) in listOf("MnnHelper" to mnnSrc, "ExecuTorchHelper" to pteSrc, "OnnxRuntimeHelper" to ortSrc)) {
             assertFalse("$name must not contain fake word list", src.contains("val words = listOf("))

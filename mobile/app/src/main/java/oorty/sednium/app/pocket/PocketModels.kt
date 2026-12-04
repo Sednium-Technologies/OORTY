@@ -105,6 +105,18 @@ val AVAILABLE_POCKET_MODELS: List<PocketModelInfo> = listOf(
         backbone = "Nyx-26-Sednium",
         engineType = PocketModelEngineType.DIFFUSION_IMAGE,
         isSystemOne = false
+    ),
+    PocketModelInfo(
+        id = "nyx-36m",
+        name = "Nyx 36M (Rectified Flow)",
+        tag = "Our own LLM",
+        sizeBytes = 146_939_536L,
+        downloadUrl = "https://huggingface.co/Bhoidy/nyx-36m/resolve/main/nyx-image-36m.onnx",
+        fileName = "nyx-image-36m.onnx",
+        description = "Sednium in-house 36M rectified-flow diffusion model for local discrete image generation.",
+        backbone = "Nyx-36M-RectifiedFlow",
+        engineType = PocketModelEngineType.DIFFUSION_IMAGE,
+        isSystemOne = false
     )
 )
 

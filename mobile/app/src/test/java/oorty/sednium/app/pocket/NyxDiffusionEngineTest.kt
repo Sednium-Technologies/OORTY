@@ -3,6 +3,7 @@ package oorty.sednium.app.pocket
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
+import oorty.sednium.app.TestPathResolver
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -95,8 +96,8 @@ class NyxDiffusionEngineTest {
 
     @Test
     fun testClipBpeTokenizerEncodingAndLengths() {
-        val refFile = File("/run/media/bhoid/StorageVault/WEbs/Nyx-Image/space/tokenizer.json")
-        val tokenizer = if (refFile.isFile) {
+        val refFile = TestPathResolver.resolveSiblingRepoFile("Nyx-Image/space/tokenizer.json")
+        val tokenizer = if (refFile?.isFile == true) {
             ClipBpeTokenizer.fromJsonFile(refFile, maxLength = 24)
         } else {
             val minimalFixture = """
@@ -136,7 +137,7 @@ class NyxDiffusionEngineTest {
             assertEquals(49407L, encoded.inputIds[i])
             assertEquals(0L, encoded.attentionMask[i])
         }
-        if (refFile.isFile) {
+        if (refFile?.isFile == true) {
             assertTrue(encoded.inputIds[1] in 0L until 49406L)
             assertTrue(encoded.inputIds[2] in 0L until 49406L)
         } else {
@@ -151,8 +152,8 @@ class NyxDiffusionEngineTest {
         assertEquals("pixel art icon of a red dragon", SiglipTokenizer.wrapPrompt("pixel art icon of a red dragon"))
         assertEquals("", SiglipTokenizer.wrapPrompt("   "))
 
-        val refFile = File("/run/media/bhoid/StorageVault/WEbs/Nyx-Image/space_36m/tokenizer.json")
-        val tokenizer = if (refFile.isFile) {
+        val refFile = TestPathResolver.resolveSiblingRepoFile("Nyx-Image/space_36m/tokenizer.json")
+        val tokenizer = if (refFile?.isFile == true) {
             SiglipTokenizer.fromJsonFile(refFile, padLength = 64, keepLength = 32)
         } else {
             val minimalFixture = """

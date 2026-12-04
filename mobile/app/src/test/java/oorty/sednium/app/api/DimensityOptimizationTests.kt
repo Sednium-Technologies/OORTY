@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.runBlocking
+import oorty.sednium.app.TestPathResolver
 import oorty.sednium.app.model.ChatMessage
 import oorty.sednium.app.model.ModelProvider
 import oorty.sednium.app.model.Role
@@ -157,7 +158,7 @@ class DimensityOptimizationTests {
 
     @Test
     fun testNativeCppEngineAndCMakeConfiguration() {
-        val cppFile = File("/run/media/bhoid/StorageVault/WEbs/Oorty/mobile/app/src/main/cpp/oorty_engine.cpp")
+        val cppFile = TestPathResolver.resolveRepoFile("src/main/cpp/oorty_engine.cpp")
         assertTrue("oorty_engine.cpp must exist", cppFile.exists())
         val cppContent = cppFile.readText()
 
@@ -167,7 +168,7 @@ class DimensityOptimizationTests {
         assertTrue("Must check Adreno GPU device node", cppContent.contains("/dev/kgsl"))
         assertTrue("Must check Mali GPU device node", cppContent.contains("/dev/mali"))
 
-        val cmakeFile = File("/run/media/bhoid/StorageVault/WEbs/Oorty/mobile/app/src/main/cpp/CMakeLists.txt")
+        val cmakeFile = TestPathResolver.resolveRepoFile("src/main/cpp/CMakeLists.txt")
         assertTrue("CMakeLists.txt must exist", cmakeFile.exists())
         val cmakeContent = cmakeFile.readText()
         assertTrue("CMake must enable Vulkan", cmakeContent.contains("GGML_VULKAN ON"))

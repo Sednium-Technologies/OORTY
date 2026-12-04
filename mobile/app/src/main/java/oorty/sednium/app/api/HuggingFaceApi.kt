@@ -78,10 +78,18 @@ object HuggingFaceApi {
     suspend fun findBestModelFile(repoId: String): HfGgufFile? {
         val files = listGgufFiles(repoId)
         if (files.isEmpty()) return null
-        return files.firstOrNull { it.path.contains("q4_k_m", ignoreCase = true) }
-            ?: files.firstOrNull { it.path.contains("q4_0", ignoreCase = true) }
-            ?: files.firstOrNull { it.path.contains("q4", ignoreCase = true) }
-            ?: files.firstOrNull { it.path.contains("q5_k_m", ignoreCase = true) }
+        val primaryGguf = files.filter { file ->
+            file.format == HfModelFormat.GGUF &&
+                !file.path.contains("mmproj", ignoreCase = true) &&
+                !file.path.contains("mtp-", ignoreCase = true)
+        }
+        return primaryGguf.firstOrNull { it.path.contains("q4_k_m", ignoreCase = true) }
+            ?: primaryGguf.firstOrNull { it.path.contains("q4_0", ignoreCase = true) }
+            ?: primaryGguf.firstOrNull { it.path.contains("q4_k_s", ignoreCase = true) }
+            ?: primaryGguf.firstOrNull { it.path.contains("iq4_nl", ignoreCase = true) }
+            ?: primaryGguf.firstOrNull { it.path.contains("q4", ignoreCase = true) }
+            ?: primaryGguf.firstOrNull { it.path.contains("q5_k_m", ignoreCase = true) }
+            ?: primaryGguf.firstOrNull()
             ?: files.firstOrNull { it.format == HfModelFormat.LITERT }
             ?: files.firstOrNull { it.format == HfModelFormat.TASK }
             ?: files.firstOrNull()

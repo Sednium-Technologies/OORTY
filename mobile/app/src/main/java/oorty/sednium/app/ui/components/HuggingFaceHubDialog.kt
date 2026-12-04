@@ -100,15 +100,17 @@ enum class HfModelFilter(val label: String) {
 private val CURATED_MODELS = listOf(
     HuggingFaceModelItem("google/gemma-2-2b-it-litertlm", "Google", "Gemma 2 2B Instruct (LiteRT-LM)", 210000, 1850, "INT4", "1.4 GB", oorty.sednium.app.api.HfModelFormat.LITERT),
     HuggingFaceModelItem("google/gemma-2-2b-it-cpu-int4", "Google", "Gemma 2 2B (MediaPipe Task)", 180000, 1200, "INT4", "1.5 GB", oorty.sednium.app.api.HfModelFormat.TASK),
-    HuggingFaceModelItem("Qwen/Qwen2.5-0.5B-Instruct-GGUF", "Qwen", "Qwen2.5 0.5B Instruct", 450000, 1200, "Q4_K_M", "390 MB", oorty.sednium.app.api.HfModelFormat.GGUF),
-    HuggingFaceModelItem("Qwen/Qwen2.5-1.5B-Instruct-GGUF", "Qwen", "Qwen2.5 1.5B Instruct", 380000, 1950, "Q4_K_M", "980 MB", oorty.sednium.app.api.HfModelFormat.GGUF),
-    HuggingFaceModelItem("Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF", "Qwen", "Qwen2.5 Coder 0.5B", 260000, 1400, "Q4_K_M", "390 MB", oorty.sednium.app.api.HfModelFormat.GGUF),
-    HuggingFaceModelItem("Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF", "Qwen", "Qwen2.5 Coder 1.5B", 210000, 1150, "Q4_K_M", "1.0 GB", oorty.sednium.app.api.HfModelFormat.GGUF),
+    HuggingFaceModelItem("LiquidAI/LFM3-1.7B-GGUF", "LiquidAI", "LFM3 1.7B", 180000, 1400, "Q4_K_M", "1.1 GB", oorty.sednium.app.api.HfModelFormat.GGUF),
+    HuggingFaceModelItem("LiquidAI/LFM3-Omni-2B-GGUF", "LiquidAI", "LFM3 Omni 2B", 150000, 1250, "Q4_K_M", "1.5 GB", oorty.sednium.app.api.HfModelFormat.GGUF),
+    HuggingFaceModelItem("LiquidAI/LFM2.5-1.2B-Instruct-GGUF", "LiquidAI", "LFM2.5 1.2B Instruct", 220000, 1600, "Q4_K_M", "750 MB", oorty.sednium.app.api.HfModelFormat.GGUF),
+    HuggingFaceModelItem("unsloth/gemma-4-E2B-it-GGUF", "Google / unsloth", "Gemma 4 E2B Instruct", 320000, 2100, "Q4_0", "3.1 GB", oorty.sednium.app.api.HfModelFormat.GGUF),
+    HuggingFaceModelItem("mradermacher/MiniCPM4-0.5B-GGUF", "OpenBMB / mradermacher", "MiniCPM4 0.5B", 140000, 950, "Q4_K_M", "400 MB", oorty.sednium.app.api.HfModelFormat.GGUF),
+    HuggingFaceModelItem("openbmb/MiniCPM-V-4.7-1B-gguf", "OpenBMB", "MiniCPM-V 4.7 1B", 160000, 1100, "Q4_K_M", "850 MB", oorty.sednium.app.api.HfModelFormat.GGUF),
+    HuggingFaceModelItem("openbmb/MiniCPM4.1-8B-GGUF", "OpenBMB", "MiniCPM4.1 8B", 290000, 1900, "Q4_K_M", "4.9 GB", oorty.sednium.app.api.HfModelFormat.GGUF),
     HuggingFaceModelItem("meta-llama/Llama-3.2-1B-Instruct-GGUF", "meta-llama", "Llama 3.2 1B Instruct", 510000, 2400, "Q4_K_M", "750 MB", oorty.sednium.app.api.HfModelFormat.GGUF),
     HuggingFaceModelItem("meta-llama/Llama-3.2-3B-Instruct-GGUF", "meta-llama", "Llama 3.2 3B Instruct", 620000, 3100, "Q4_K_M", "2.0 GB", oorty.sednium.app.api.HfModelFormat.GGUF),
     HuggingFaceModelItem("bartowski/DeepSeek-R1-Distill-Qwen-1.5B-GGUF", "DeepSeek / bartowski", "DeepSeek R1 Distill Qwen 1.5B", 420000, 2900, "Q4_K_M", "1.1 GB", oorty.sednium.app.api.HfModelFormat.GGUF),
     HuggingFaceModelItem("microsoft/Phi-3.5-mini-instruct-gguf", "microsoft", "Phi-3.5 Mini 3.8B", 180000, 940, "Q4_K_M", "2.2 GB", oorty.sednium.app.api.HfModelFormat.GGUF),
-    HuggingFaceModelItem("Qwen/Qwen2.5-7B-Instruct-GGUF", "Qwen", "Qwen2.5 7B Instruct", 890000, 4800, "Q4_K_M", "4.7 GB", oorty.sednium.app.api.HfModelFormat.GGUF),
     HuggingFaceModelItem("meta-llama/Llama-3.1-8B-Instruct-GGUF", "meta-llama", "Llama 3.1 8B Instruct", 1200000, 6500, "Q4_K_M", "4.9 GB", oorty.sednium.app.api.HfModelFormat.GGUF),
     HuggingFaceModelItem("bartowski/DeepSeek-R1-Distill-Qwen-7B-GGUF", "DeepSeek / bartowski", "DeepSeek R1 Distill Qwen 7B", 780000, 5200, "Q4_K_M", "4.8 GB", oorty.sednium.app.api.HfModelFormat.GGUF)
 )
@@ -247,7 +249,7 @@ fun HuggingFaceHubDialog(
                         searchQuery = it
                         searchHfOnline(it)
                     },
-                    placeholder = { Text("Search GGUF models (e.g. Qwen, Llama, DeepSeek)...", color = if (isDark) SedniumColors.Gray400 else OrangeAlpha.a40, style = MaterialTheme.typography.bodySmall) },
+                    placeholder = { Text("Search GGUF models (e.g. LFM3, Gemma 4, MiniCPM)...", color = if (isDark) SedniumColors.Gray400 else OrangeAlpha.a40, style = MaterialTheme.typography.bodySmall) },
                     leadingIcon = {
                         if (isSearchingOnline) {
                             CircularProgressIndicator(modifier = Modifier.size(16.dp), color = accentColor, strokeWidth = 2.dp)

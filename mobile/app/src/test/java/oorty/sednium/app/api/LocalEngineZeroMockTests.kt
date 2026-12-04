@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import oorty.sednium.app.TestPathResolver
 import oorty.sednium.app.model.ModelProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -21,7 +22,7 @@ class LocalEngineZeroMockTests {
 
     @Test
     fun testLlamaHelperContainsNoCannedMockResponses() {
-        val helperSourceFile = File("/run/media/bhoid/StorageVault/WEbs/Oorty/mobile/app/src/main/java/oorty/sednium/app/api/LlamaHelper.kt")
+        val helperSourceFile = TestPathResolver.resolveRepoFile("src/main/java/oorty/sednium/app/api/LlamaHelper.kt")
         val content = helperSourceFile.readText()
 
         // Verify all legacy hardcoded canned response mocks have been eliminated
@@ -36,7 +37,7 @@ class LocalEngineZeroMockTests {
 
     @Test
     fun testLiteRtHelperImplementationExistsAndIntegratesWithEdgeRuntime() {
-        val liteRtSourceFile = File("/run/media/bhoid/StorageVault/WEbs/Oorty/mobile/app/src/main/java/oorty/sednium/app/api/LiteRtHelper.kt")
+        val liteRtSourceFile = TestPathResolver.resolveRepoFile("src/main/java/oorty/sednium/app/api/LiteRtHelper.kt")
         assertTrue("LiteRtHelper.kt must exist", liteRtSourceFile.exists())
         val content = liteRtSourceFile.readText()
 
@@ -61,12 +62,12 @@ class LocalEngineZeroMockTests {
 
     @Test
     fun testLiteRtLmAndMediaPipeGenAiZeroMockImplementationsExist() {
-        val litertlmFile = File("/run/media/bhoid/StorageVault/WEbs/Oorty/mobile/app/src/main/java/oorty/sednium/app/api/LiteRtLmHelper.kt")
+        val litertlmFile = TestPathResolver.resolveRepoFile("src/main/java/oorty/sednium/app/api/LiteRtLmHelper.kt")
         assertTrue("LiteRtLmHelper.kt must exist", litertlmFile.exists())
         val litertlmContent = litertlmFile.readText()
         assertTrue("Must bind to com.google.ai.edge.litertlm.Engine", litertlmContent.contains("com.google.ai.edge.litertlm.Engine"))
 
-        val mediaPipeFile = File("/run/media/bhoid/StorageVault/WEbs/Oorty/mobile/app/src/main/java/oorty/sednium/app/api/MediaPipeGenAiHelper.kt")
+        val mediaPipeFile = TestPathResolver.resolveRepoFile("src/main/java/oorty/sednium/app/api/MediaPipeGenAiHelper.kt")
         assertTrue("MediaPipeGenAiHelper.kt must exist", mediaPipeFile.exists())
         val mediaPipeContent = mediaPipeFile.readText()
         assertTrue("Must bind to com.google.mediapipe.tasks.genai.llminference.LlmInference", mediaPipeContent.contains("com.google.mediapipe.tasks.genai.llminference.LlmInference"))

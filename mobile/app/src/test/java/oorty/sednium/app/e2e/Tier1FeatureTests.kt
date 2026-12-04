@@ -10,6 +10,7 @@ import android.os.Bundle
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.*
 import androidx.test.core.app.ApplicationProvider
+import oorty.sednium.app.TestPathResolver
 import oorty.sednium.app.ui.screens.*
 import oorty.sednium.app.ui.components.*
 import oorty.sednium.app.model.*
@@ -412,7 +413,7 @@ class Tier1FeatureTests {
         
         // Verification fails on unenhanced code because background is hardcoded to SedniumColors.Milk (0xFFFDFBF7)
         // instead of the theme background (0xFF333333 / 0xFF121212)
-        val buildFile = File("/run/media/bhoid/StorageVault/WEbs/Oorty/mobile/app/src/main/java/oorty/sednium/app/ui/screens/ChatScreen.kt")
+        val buildFile = TestPathResolver.resolveRepoFile("src/main/java/oorty/sednium/app/ui/screens/ChatScreen.kt")
         val content = buildFile.readText()
         assertFalse("ChatScreen must not hardcode background to Milk", content.contains("containerColor = SedniumColors.Milk"))
     }
@@ -422,7 +423,7 @@ class Tier1FeatureTests {
         // Check if SettingsScreen background uses the theme-aware colors
         // In unenhanced code: SettingsScreen has no background modifier on Column (is transparent/unaware)
         // We assert that the Column modifier sets a theme-aware background
-        val buildFile = File("/run/media/bhoid/StorageVault/WEbs/Oorty/mobile/app/src/main/java/oorty/sednium/app/ui/screens/SettingsScreen.kt")
+        val buildFile = TestPathResolver.resolveRepoFile("src/main/java/oorty/sednium/app/ui/screens/SettingsScreen.kt")
         val content = buildFile.readText()
         assertTrue("SettingsScreen root modifier should specify a theme-aware background color", content.contains(".background(MaterialTheme.colorScheme.background)"))
     }
@@ -431,7 +432,7 @@ class Tier1FeatureTests {
     fun test20_promptLabScreenBackgroundIsThemeAware() {
         // Check if PromptLabScreen background is theme-aware or hardcoded
         // In unenhanced code: containerColor = SedniumColors.Milk (hardcoded)
-        val buildFile = File("/run/media/bhoid/StorageVault/WEbs/Oorty/mobile/app/src/main/java/oorty/sednium/app/ui/screens/PromptLabScreen.kt")
+        val buildFile = TestPathResolver.resolveRepoFile("src/main/java/oorty/sednium/app/ui/screens/PromptLabScreen.kt")
         val content = buildFile.readText()
         assertFalse("PromptLabScreen must not hardcode background to Milk", content.contains("containerColor = SedniumColors.Milk"))
     }
@@ -444,7 +445,7 @@ class Tier1FeatureTests {
     fun test21_persistableUriPermissionIsInvokedOnModelSelect() {
         // GGUF Native Inference needs Uri permission persistence.
         // Fails on unenhanced codebase because no file picker or uri persisting is implemented.
-        val buildFile = File("/run/media/bhoid/StorageVault/WEbs/Oorty/mobile/app/src/main/java/oorty/sednium/app/ui/screens/SettingsScreen.kt")
+        val buildFile = TestPathResolver.resolveRepoFile("src/main/java/oorty/sednium/app/ui/screens/SettingsScreen.kt")
         val content = buildFile.readText()
         assertTrue("takePersistableUriPermission must be called when local GGUF model is selected", content.contains("takePersistableUriPermission"))
     }
@@ -466,7 +467,7 @@ class Tier1FeatureTests {
     @Test
     fun test23_universalApiRoutesRequestsToLlamaHelper() {
         // Fails on unenhanced codebase because ModelProvider.LOCAL_GGUF is not handled in UniversalApi.kt
-        val buildFile = File("/run/media/bhoid/StorageVault/WEbs/Oorty/mobile/app/src/main/java/oorty/sednium/app/api/UniversalApi.kt")
+        val buildFile = TestPathResolver.resolveRepoFile("src/main/java/oorty/sednium/app/api/UniversalApi.kt")
         val content = buildFile.readText()
         assertTrue("UniversalApi must handle ModelProvider.LOCAL_GGUF and route to LlamaHelper", content.contains("LOCAL_GGUF"))
     }
@@ -474,7 +475,7 @@ class Tier1FeatureTests {
     @Test
     fun test24_localEndpointsResolveUsingBaseUrl() {
         // Fails on unenhanced codebase because LOCAL or LOCAL_GGUF endpoint url resolution doesn't check localBaseUrl properly
-        val buildFile = File("/run/media/bhoid/StorageVault/WEbs/Oorty/mobile/app/src/main/java/oorty/sednium/app/api/UniversalApi.kt")
+        val buildFile = TestPathResolver.resolveRepoFile("src/main/java/oorty/sednium/app/api/UniversalApi.kt")
         val content = buildFile.readText()
         assertTrue("UniversalApi must resolve local endpoints using localBaseUrl", content.contains("localBaseUrl"))
     }
@@ -482,7 +483,7 @@ class Tier1FeatureTests {
     @Test
     fun test25_responseStreamAppendsChunksToChat() {
         // Fails on unenhanced codebase because local GGUF generation stream is not implemented
-        val buildFile = File("/run/media/bhoid/StorageVault/WEbs/Oorty/mobile/app/src/main/java/oorty/sednium/app/api/UniversalApi.kt")
+        val buildFile = TestPathResolver.resolveRepoFile("src/main/java/oorty/sednium/app/api/UniversalApi.kt")
         val content = buildFile.readText()
         assertTrue("generateContentStream must handle LOCAL_GGUF stream output and invoke callback", content.contains("LOCAL_GGUF"))
     }
@@ -494,7 +495,7 @@ class Tier1FeatureTests {
     @Test
     fun test26_tfliteAssetsAreNotCompressed() {
         // Checks that the build script contains noCompress rule for tflite
-        val buildGradleFile = File("/run/media/bhoid/StorageVault/WEbs/Oorty/mobile/app/build.gradle.kts")
+        val buildGradleFile = TestPathResolver.resolveRepoFile("build.gradle.kts")
         assertTrue(buildGradleFile.exists())
         val content = buildGradleFile.readText()
         assertTrue("tflite assets must not be compressed", content.contains("noCompress(\"tflite\")"))
@@ -508,7 +509,7 @@ class Tier1FeatureTests {
         method.isAccessible = true
         assertNotNull("loadModelFile method must exist", method)
         
-        val buildFile = File("/run/media/bhoid/StorageVault/WEbs/Oorty/mobile/app/src/main/java/oorty/sednium/app/api/LiteRtTitleGen.kt")
+        val buildFile = TestPathResolver.resolveRepoFile("src/main/java/oorty/sednium/app/api/LiteRtTitleGen.kt")
         val content = buildFile.readText()
         assertTrue("LiteRtTitleGen must load model using openFd", content.contains("openFd"))
     }
@@ -516,7 +517,7 @@ class Tier1FeatureTests {
     @Test
     fun test28_liteRtTitleGenFallbackLoaderReadsBytesIfOpenFdFails() {
         // Fails on unenhanced codebase because LiteRtTitleGen has no fallback loader reading asset bytes into a direct ByteBuffer
-        val buildFile = File("/run/media/bhoid/StorageVault/WEbs/Oorty/mobile/app/src/main/java/oorty/sednium/app/api/LiteRtTitleGen.kt")
+        val buildFile = TestPathResolver.resolveRepoFile("src/main/java/oorty/sednium/app/api/LiteRtTitleGen.kt")
         val content = buildFile.readText()
         assertTrue("LiteRtTitleGen must contain a fallback binary reader into a direct ByteBuffer", content.contains("ByteBuffer.allocateDirect"))
     }
