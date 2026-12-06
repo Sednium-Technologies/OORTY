@@ -1307,7 +1307,10 @@ struct FileWatchPayload {
 }
 
 #[tauri::command]
-pub fn file_watch(
+// 同步 Tauri command 由 GTK 主线程直接执行，不在 Tokio runtime 上下文中，
+// 因此这里的 tokio::spawn 会触发 "there is no reactor running" panic（release 下 panic=abort）。
+// 改为 async command 后由 Tauri 的 Tokio runtime 驱动，spawn 才能正常工作。
+pub async fn file_watch(
     app: AppHandle,
     path: String,
     recursive: Option<bool>,
