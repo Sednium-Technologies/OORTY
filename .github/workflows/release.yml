@@ -39,18 +39,29 @@ jobs:
       - name: Decode or generate release keystore
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
             printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > app/oorty-release.jks
+            echo "OORTY_STORE_PASSWORD=${ANDROID_STORE_PASSWORD}" >> "$GITHUB_ENV"
+            echo "OORTY_KEY_ALIAS=${ANDROID_KEY_ALIAS}" >> "$GITHUB_ENV"
+            echo "OORTY_KEY_PASSWORD=${ANDROID_KEY_PASSWORD}" >> "$GITHUB_ENV"
           elif [ ! -f app/oorty-release.jks ]; then
-            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set; generating fallback release keystore for CI."
+            EPHEMERAL_PASS=$(openssl rand -hex 16)
+            EPHEMERAL_ALIAS="oorty-ci-key"
+            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set; generating ephemeral release keystore for CI."
             keytool -genkeypair -noprompt \
               -keystore app/oorty-release.jks \
-              -storepass oorty-sednium-release-2026 \
-              -alias oorty-release-key \
-              -keypass oorty-sednium-release-2026 \
+              -storepass "$EPHEMERAL_PASS" \
+              -alias "$EPHEMERAL_ALIAS" \
+              -keypass "$EPHEMERAL_PASS" \
               -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Oorty, OU=Sednium, O=Sednium Technologies, C=US"
+            echo "OORTY_STORE_PASSWORD=${EPHEMERAL_PASS}" >> "$GITHUB_ENV"
+            echo "OORTY_KEY_ALIAS=${EPHEMERAL_ALIAS}" >> "$GITHUB_ENV"
+            echo "OORTY_KEY_PASSWORD=${EPHEMERAL_PASS}" >> "$GITHUB_ENV"
           fi
 
       - name: Assemble Android release APK

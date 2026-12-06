@@ -60,11 +60,14 @@ android {
     signingConfigs {
         create("release") {
             val keystoreFile = file("oorty-release.jks")
-            if (keystoreFile.exists()) {
+            val storePass = System.getenv("OORTY_STORE_PASSWORD") ?: findProperty("OORTY_STORE_PASSWORD") as String?
+            val alias = System.getenv("OORTY_KEY_ALIAS") ?: findProperty("OORTY_KEY_ALIAS") as String?
+            val keyPass = System.getenv("OORTY_KEY_PASSWORD") ?: findProperty("OORTY_KEY_PASSWORD") as String?
+            if (keystoreFile.exists() && !storePass.isNullOrBlank() && !alias.isNullOrBlank() && !keyPass.isNullOrBlank()) {
                 storeFile = keystoreFile
-                storePassword = "oorty-sednium-release-2026"
-                keyAlias = "oorty-release-key"
-                keyPassword = "oorty-sednium-release-2026"
+                storePassword = storePass
+                keyAlias = alias
+                keyPassword = keyPass
             } else {
                 initWith(signingConfigs.getByName("debug"))
             }
