@@ -1,21 +1,21 @@
 {
   "name": "Oorty by Sednium",
   "short_name": "Oorty",
-  "description": "A local-first AI workspace for desktop and Android.",
+  "description": "A free, open-source AI app for desktop and Android.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#0F0F10",
+  "background_color": "#FDFBF7",
   "theme_color": "#EC5E27",
   "icons": [
     {
-      "src": "assets/oorty_icon.png",
+      "src": "/assets/oorty_icon.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "assets/oorty_icon.webp",
+      "src": "/assets/oorty_icon.webp",
       "sizes": "512x512",
       "type": "image/webp",
       "purpose": "any"

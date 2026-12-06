@@ -1,9 +1,0 @@
-User-agent: *
-Allow: /
-Disallow: /api/
-
-Sitemap: https://oorty.sednium.com/sitemap.xml
-
-# Product summary for AI crawlers
-# https://oorty.sednium.com/llm.txt
-# https://oorty.sednium.com/ai.txt

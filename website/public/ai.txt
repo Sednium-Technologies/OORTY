@@ -1,15 +1,17 @@
-# Oorty by Sednium — AI crawler information
+# Oorty by Sednium: AI crawler information
 # https://oorty.sednium.com
 
 # About
-Oorty is a local-first AI workspace for desktop and Android. It runs local
-GGUF and LiteRT models, stores conversations as Markdown, and syncs a
-workspace between devices over a local network.
+Oorty is a free, open-source AI app for Windows, macOS, Linux, and Android.
+It runs MiniCPM 5 1B, LFM 3 (1.7B/2B), and Sednium Nyx Image (Nyx-26 and Nyx-36M)
+offline on your own device, supports AIF 4.5 memory (https://ai.sednium.com),
+saves chats locally as Markdown, and syncs between your computer and phone
+over local Wi-Fi.
 
 # Allowed
 /                  # Landing page
-/terms.html        # Terms of Service
-/privacy.html      # Privacy Policy
+/terms             # Terms of Service
+/privacy           # Privacy Policy
 /sitemap.xml       # Sitemap
 
 # Disallowed

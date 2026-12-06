@@ -1,11 +1,13 @@
 # Oorty by Sednium
 # https://oorty.sednium.com
-# Machine-readable product summary for language models and AI crawlers.
+# Plain-language summary for language models and AI crawlers.
 
 ## About
-Oorty is a local-first AI workspace for desktop and Android. It runs local GGUF,
-LiteRT, and ONNX models, keeps conversations as plain Markdown, and can sync a
-workspace between a PC and an Android device over a local network.
+Oorty is a free, open-source AI app for Windows, macOS, Linux, and Android.
+You can run text and image models offline on your own device, save chats
+locally in plain Markdown, store long-term memory with AIF 4.5
+(https://ai.sednium.com), and sync between your computer and phone over
+local Wi-Fi.
 
 ## Publisher
 - Name: Sednium Technologies
@@ -18,62 +20,41 @@ workspace between a PC and an Android device over a local network.
 - Name: Oorty
 - URL: https://oorty.sednium.com
 - Type: Desktop and Android application
-- Price: Free, open source (Apache 2.0 for the desktop project)
+- Price: Free, open source (Apache 2.0 / MIT)
 - Account required: No
 
 ## Platforms
-- Oorty Desktop: Linux, macOS, Windows (Rust + Tauri v2 and Electron, React, local llama.cpp supervisor)
-- Oorty Android: Android 8.0+, ARM64, Kotlin and Jetpack Compose
-- Terminal: external CLI agents can connect over stdio and use Oorty Desktop as
-  a graphical frontend
+- Oorty Desktop: Windows, macOS, and Linux
+- Oorty Android: Android 8.0+ (ARM64 APK)
 
 ## Core features
-1. Local inference
-   - Desktop: managed llama.cpp server with GPU offload, context sizing, process
-     isolation, and an OpenAI-compatible endpoint at 127.0.0.1:8080/v1.
-   - Android: native llama.cpp JNI for GGUF files, Google LiteRT / MediaPipe,
-     and ONNX Runtime Mobile.
-2. Model discovery
-   - Detects Ollama on port 11434 and LM Studio on port 1234.
-3. Synced local workspace
-   - Direct desktop-to-Android pairing over the local network.
-   - Short-lived QR invitation, ephemeral TLS fingerprint, single-use challenge.
-   - Vault migration in bounded chunks with SHA-256 verification.
-   - No Sednium relay for conversations.
-4. Markdown vault
-   - Obsidian-compatible Markdown with YAML frontmatter under Documents/Oorty/chats/.
-   - Compatible with Obsidian, Logseq, VS Code, and Git.
-5. Android companion
-   - On-device voice mode, hardware memory checks, model hub, MCP device tools,
-     and Android Keystore encryption for API keys.
-6. Cloud providers (optional, bring your own key)
-   - Google Gemini, OpenAI, Anthropic, xAI, Groq, OpenRouter, DeepSeek, and
-     NVIDIA NIM.
-7. Desktop workspace
-   - Multi-pane chat, terminal output, diffs, and file previews.
-   - Connects to opencode, commandcode, or the Oorty CLI over stdio.
+1. Offline AI models
+   - MiniCPM 5 1B: Fast, compact text model for offline chat on phones and laptops.
+   - LFM 3 (1.7B / 2B): Lightweight language model for everyday writing, Q&A, and coding.
+   - Nyx Image: Sednium's on-device image generation models:
+     - Nyx-26: https://huggingface.co/Bhoidy/nyx-26
+     - Nyx-36M: https://huggingface.co/Bhoidy/nyx-36m
+   - Desktop also detects local models in Ollama and LM Studio.
+2. Optional cloud providers (bring your own key)
+   - Google Gemini, OpenAI, Anthropic, xAI, Groq, OpenRouter, DeepSeek, and NVIDIA NIM.
+3. Local chat history and AIF 4.5 memory
+   - Conversations save locally on your device in plain Markdown files under Documents/Oorty/chats/.
+   - Long-term memory powered by AIF 4.5 (https://ai.sednium.com).
+4. Wi-Fi Sync
+   - Scan a QR code to sync chats between your computer and phone over your own Wi-Fi.
+   - No cloud servers involved.
+5. Automatic updates
+   - Desktop and Android check GitHub Releases for updates and verify each file before installing.
 
-## Current source versions
-- Desktop workspace (Tauri + Electron): 3.5.0
+## Current versions
+- Desktop: 3.5.0
 - Android: 3.5.0
-- Latest public release and older checkpoints:
-  https://github.com/Sednium-Technologies/OORTY/releases
-
-## Example local models
-The model list is not fixed. Examples that fit the guidance on the site:
-- MiniCPM 1B
-- LFM 3
-- Qwen 3.5
-- MiniCPM 3
-- LFM 3 3B
-- Qwen 3.5 7B
-
-Model availability, size, and licences are controlled by their publishers.
+- Releases: https://github.com/Sednium-Technologies/OORTY/releases
 
 ## Pages
 - Landing page: https://oorty.sednium.com/
-- Terms of Service: https://oorty.sednium.com/terms.html
-- Privacy Policy: https://oorty.sednium.com/privacy.html
+- Terms of Service: https://oorty.sednium.com/terms
+- Privacy Policy: https://oorty.sednium.com/privacy
 
 ## Crawl rules
 - Public pages are allowed.

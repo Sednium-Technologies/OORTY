@@ -1,0 +1,45 @@
+:root {
+  color-scheme: light;
+
+  /* Sednium Paired-Color Palette: Milk White Light Theme */
+  --bg-base: #fdfbf7;
+  --bg-surface: #f5f5f5;
+  --bg-elevated: #ebe8e1;
+  --bg-inset: #efede7;
+
+  --text-primary: #0f0f10;
+  --text-secondary: #3f3f46;
+  --text-muted: #52525b;
+
+  --brand-orange: #ec5e27;
+  --brand-orange-hover: #c23f0b;
+  --brand-text: #c23f0b;
+  --brand-orange-soft: rgba(194, 63, 11, 0.1);
+  --brand-orange-border: rgba(194, 63, 11, 0.28);
+  --ink-on-orange: #0f0f10;
+
+  --border-subtle: rgba(15, 15, 16, 0.1);
+  --border-strong: rgba(15, 15, 16, 0.22);
+  --nav-bg: rgba(253, 251, 247, 0.88);
+  --backdrop-bg: rgba(15, 15, 16, 0.45);
+
+  --highlight-bg: #0f0f10;
+  --highlight-text: #fdfbf7;
+  --shadow-card: 0 10px 26px rgba(15, 15, 16, 0.07);
+
+  /* Typography */
+  --font-sans: 'Urbanist', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-serif: 'Playfair Display', Georgia, serif;
+  --font-mono: 'Noto Sans Mono', ui-monospace, monospace;
+
+  /* Concentric Radii */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-pill: 9999px;
+
+  /* Spacing & Layout */
+  --container-max: 1160px;
+  --nav-height: 68px;
+}

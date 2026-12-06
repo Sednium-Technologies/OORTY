@@ -3,6 +3,7 @@
 # ==============================================================================
 node_modules/
 **/node_modules/
+.aif/
 .pnpm-store/
 **/.pnpm-store/
 /.npm-cache/
