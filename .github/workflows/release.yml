@@ -159,6 +159,14 @@ jobs:
           ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
         run: pnpm --dir pc install --frozen-lockfile
 
+      - name: Build Oorty server and CLI sidecar resources
+        env:
+          CI: "true"
+        run: |
+          pnpm --dir pc --filter @oorty/cli... build
+          pnpm --dir pc --filter @oorty/server build
+          pnpm --dir pc --filter @oorty/desktop-tauri prepare:resources
+
       - name: Build Tauri desktop bundles
         shell: bash
         env:

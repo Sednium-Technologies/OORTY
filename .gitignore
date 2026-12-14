@@ -198,6 +198,12 @@ mods/
 # ==============================================================================
 Oorty.md
 config.yaml
+
+# ==============================================================================
+# Tauri Staged Sidecar & Agent Resources
+# ==============================================================================
+pc/apps/oorty-desktop-tauri/src-tauri/resources/**
+!pc/apps/oorty-desktop-tauri/src-tauri/resources/.gitkeep
 run-proxy.ps1
 
 

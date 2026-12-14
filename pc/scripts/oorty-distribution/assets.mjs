@@ -153,7 +153,7 @@ async function copyRuntimePackageTree({ packageName, packageRoot, requireFrom, s
   }
 }
 
-export async function copyRuntimeNodeModules(packageRoot) {
+export async function copyServerRuntimeNodeModules(packageRoot) {
   const requireFromServer = createRequire(resolve(root, "packages", "server", "package.json"));
   const seen = new Set();
   for (const packageName of runtimePackageNames) {
@@ -164,6 +164,10 @@ export async function copyRuntimeNodeModules(packageRoot) {
       seen,
     });
   }
+}
+
+export async function copyRuntimeNodeModules(packageRoot) {
+  await copyServerRuntimeNodeModules(packageRoot);
   // CLI 的浏览器运行时同样是外部依赖，不能依赖开发仓库的 hoisted node_modules。
   await copyRuntimePackageTree({
     packageName: "playwright-core",

@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use std::net::TcpListener;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -25,6 +25,7 @@ pub struct SidecarReadyInfo {
 pub struct SidecarManager {
     info: Mutex<Option<SidecarInfo>>,
     child: Arc<Mutex<Option<Child>>>,
+    resource_dir: Mutex<Option<PathBuf>>,
     startup_lock: tokio::sync::Mutex<()>,
 }
 
@@ -34,8 +35,48 @@ impl Default for SidecarManager {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum LdLibraryPathAction {
+    Keep,
+    Set(String),
+    Remove,
+}
+
+fn resolve_ld_library_path_action(
+    appimage: Option<&str>,
+    ld_library_path: Option<&str>,
+    orig_ld_library_path: Option<&str>,
+) -> LdLibraryPathAction {
+    let has_appimage = appimage.is_some_and(|v| !v.is_empty());
+    let has_mount = ld_library_path.is_some_and(|v| v.contains(".mount_"));
+    if !has_appimage && !has_mount {
+        return LdLibraryPathAction::Keep;
+    }
+
+    if let Some(orig) = orig_ld_library_path {
+        if orig.is_empty() {
+            return LdLibraryPathAction::Remove;
+        }
+        return LdLibraryPathAction::Set(orig.to_string());
+    }
+
+    let Some(current) = ld_library_path else {
+        return LdLibraryPathAction::Keep;
+    };
+
+    let filtered: Vec<&str> = current
+        .split(':')
+        .filter(|entry| !entry.is_empty() && !entry.contains(".mount_"))
+        .collect();
+    if filtered.is_empty() {
+        LdLibraryPathAction::Remove
+    } else {
+        LdLibraryPathAction::Set(filtered.join(":"))
+    }
+}
+
 impl SidecarManager {
-    fn spawn_process() -> Result<(SidecarInfo, Child), String> {
+    fn spawn_process(resource_dir: Option<PathBuf>) -> Result<(SidecarInfo, Child), String> {
         // 1. Allocate an ephemeral free port on loopback
         let port = {
             let listener = TcpListener::bind("127.0.0.1:0")
@@ -50,7 +91,7 @@ impl SidecarManager {
         let token = uuid::Uuid::new_v4().to_string();
 
         // 3. Resolve server script entry and node binary
-        let script_path = Self::find_server_script()?;
+        let script_path = Self::find_server_script(resource_dir.as_deref())?;
         let node_bin = Self::find_node_binary()?;
 
         println!("[Oorty Sidecar] Spawning Node sidecar using: {:?} with script {:?}", node_bin, script_path);
@@ -66,6 +107,20 @@ impl SidecarManager {
             .env("OORTY_SERVER_TOKEN", &token)
             .stdin(Stdio::null())
             .stdout(Stdio::null());
+
+        match resolve_ld_library_path_action(
+            std::env::var("APPIMAGE").ok().as_deref(),
+            std::env::var("LD_LIBRARY_PATH").ok().as_deref(),
+            std::env::var("APPIMAGE_ORIG_LD_LIBRARY_PATH").ok().as_deref(),
+        ) {
+            LdLibraryPathAction::Keep => {}
+            LdLibraryPathAction::Set(val) => {
+                cmd.env("LD_LIBRARY_PATH", val);
+            }
+            LdLibraryPathAction::Remove => {
+                cmd.env_remove("LD_LIBRARY_PATH");
+            }
+        }
 
         let log_file = std::fs::OpenOptions::new()
             .create(true)
@@ -102,7 +157,7 @@ impl SidecarManager {
             if let Ok(agent_args) = std::env::var("OORTY_AGENT_SERVER_ARGS_JSON") {
                 cmd.env("OORTY_AGENT_SERVER_ARGS_JSON", agent_args);
             }
-        } else if let Some(agent_script) = Self::find_agent_script() {
+        } else if let Some(agent_script) = Self::find_agent_script(resource_dir.as_deref()) {
             cmd.env("OORTY_AGENT_SERVER_COMMAND", &node_bin);
             let args = vec![
                 agent_script.to_string_lossy().to_string(),
@@ -139,7 +194,14 @@ impl SidecarManager {
         Self {
             info: Mutex::new(None),
             child: Arc::new(Mutex::new(None)),
+            resource_dir: Mutex::new(None),
             startup_lock: tokio::sync::Mutex::new(()),
+        }
+    }
+
+    pub fn set_resource_dir(&self, dir: PathBuf) {
+        if let Ok(mut guard) = self.resource_dir.lock() {
+            *guard = Some(dir);
         }
     }
 
@@ -254,7 +316,8 @@ impl SidecarManager {
         }
 
         self.stop();
-        let (new_info, new_child) = tokio::task::spawn_blocking(Self::spawn_process)
+        let resource_dir = self.resource_dir.lock().ok().and_then(|g| g.clone());
+        let (new_info, new_child) = tokio::task::spawn_blocking(move || Self::spawn_process(resource_dir))
             .await
             .map_err(|e| format!("Sidecar spawn task panicked: {}", e))??;
 
@@ -349,7 +412,25 @@ impl SidecarManager {
         Ok(PathBuf::from("node"))
     }
 
-    fn find_server_script() -> Result<PathBuf, String> {
+    fn resolve_server_script_from_resource_dir(resource_dir: &Path) -> Option<PathBuf> {
+        [
+            resource_dir.join("resources").join("server").join("entry-http.js"),
+            resource_dir.join("server").join("entry-http.js"),
+        ]
+        .into_iter()
+        .find(|p| p.exists())
+    }
+
+    fn resolve_agent_script_from_resource_dir(resource_dir: &Path) -> Option<PathBuf> {
+        [
+            resource_dir.join("resources").join("agent").join("oorty.cjs"),
+            resource_dir.join("agent").join("oorty.cjs"),
+        ]
+        .into_iter()
+        .find(|p| p.exists())
+    }
+
+    fn find_server_script(resource_dir: Option<&Path>) -> Result<PathBuf, String> {
         // Environment override
         if let Ok(env_path) = std::env::var("OORTY_SERVER_ENTRY") {
             let p = PathBuf::from(env_path);
@@ -365,6 +446,12 @@ impl SidecarManager {
         candidates.push(manifest_dir.join("../../../packages/server/dist/entry-http.js"));
         candidates.push(manifest_dir.join("../../../pc/packages/server/dist/entry-http.js"));
 
+        if let Some(res_dir) = resource_dir {
+            if let Some(resolved) = Self::resolve_server_script_from_resource_dir(res_dir) {
+                return Ok(resolved);
+            }
+        }
+
         // Check relative to current exe (production / bundle installs)
         if let Ok(exe) = std::env::current_exe() {
             if let Some(parent) = exe.parent() {
@@ -373,6 +460,14 @@ impl SidecarManager {
                 candidates.push(parent.join("entry-http.js"));
                 if let Some(grandparent) = parent.parent() {
                     candidates.push(grandparent.join("resources").join("server").join("entry-http.js"));
+                    candidates.push(
+                        grandparent
+                            .join("lib")
+                            .join("Oorty")
+                            .join("resources")
+                            .join("server")
+                            .join("entry-http.js"),
+                    );
                     candidates.push(grandparent.join("share").join("oorty").join("server").join("entry-http.js"));
                 }
             }
@@ -394,7 +489,7 @@ impl SidecarManager {
         Err("Could not find Oorty server script (entry-http.js). Set OORTY_SERVER_ENTRY to its location or install bundled resources.".to_string())
     }
 
-    fn find_agent_script() -> Option<PathBuf> {
+    fn find_agent_script(resource_dir: Option<&Path>) -> Option<PathBuf> {
         if let Ok(env_path) = std::env::var("OORTY_AGENT_ENTRY") {
             let p = PathBuf::from(env_path);
             if p.exists() {
@@ -416,6 +511,12 @@ impl SidecarManager {
             }
         }
 
+        if let Some(res_dir) = resource_dir {
+            if let Some(resolved) = Self::resolve_agent_script_from_resource_dir(res_dir) {
+                return Some(resolved);
+            }
+        }
+
         if let Ok(exe) = std::env::current_exe() {
             if let Some(parent) = exe.parent() {
                 for c in [
@@ -428,9 +529,19 @@ impl SidecarManager {
                     }
                 }
                 if let Some(grandparent) = parent.parent() {
-                    let gp = grandparent.join("share").join("oorty").join("agent").join("oorty.cjs");
-                    if gp.exists() {
-                        return Some(gp);
+                    for c in [
+                        grandparent.join("resources").join("agent").join("oorty.cjs"),
+                        grandparent
+                            .join("lib")
+                            .join("Oorty")
+                            .join("resources")
+                            .join("agent")
+                            .join("oorty.cjs"),
+                        grandparent.join("share").join("oorty").join("agent").join("oorty.cjs"),
+                    ] {
+                        if c.exists() {
+                            return Some(c);
+                        }
                     }
                 }
             }
@@ -443,5 +554,114 @@ impl SidecarManager {
 impl Drop for SidecarManager {
     fn drop(&mut self) {
         self.stop();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    fn make_temp_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "oorty-sidecar-test-{}-{}",
+            name,
+            uuid::Uuid::new_v4()
+        ));
+        fs::create_dir_all(&dir).expect("create temp dir");
+        dir
+    }
+
+    #[test]
+    fn resolves_server_and_agent_from_nested_resources_dir() {
+        let root = make_temp_dir("nested");
+        let server_entry = root.join("resources/server/entry-http.js");
+        let agent_entry = root.join("resources/agent/oorty.cjs");
+        fs::create_dir_all(server_entry.parent().unwrap()).unwrap();
+        fs::create_dir_all(agent_entry.parent().unwrap()).unwrap();
+        fs::write(&server_entry, "// server").unwrap();
+        fs::write(&agent_entry, "// agent").unwrap();
+
+        assert_eq!(
+            SidecarManager::resolve_server_script_from_resource_dir(&root),
+            Some(server_entry)
+        );
+        assert_eq!(
+            SidecarManager::resolve_agent_script_from_resource_dir(&root),
+            Some(agent_entry)
+        );
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn resolves_server_and_agent_from_direct_resource_dir() {
+        let root = make_temp_dir("direct");
+        let server_entry = root.join("server/entry-http.js");
+        let agent_entry = root.join("agent/oorty.cjs");
+        fs::create_dir_all(server_entry.parent().unwrap()).unwrap();
+        fs::create_dir_all(agent_entry.parent().unwrap()).unwrap();
+        fs::write(&server_entry, "// server").unwrap();
+        fs::write(&agent_entry, "// agent").unwrap();
+
+        assert_eq!(
+            SidecarManager::resolve_server_script_from_resource_dir(&root),
+            Some(server_entry)
+        );
+        assert_eq!(
+            SidecarManager::resolve_agent_script_from_resource_dir(&root),
+            Some(agent_entry)
+        );
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn set_resource_dir_stores_path_on_manager() {
+        let manager = SidecarManager::new();
+        let expected = PathBuf::from("/usr/lib/Oorty");
+        manager.set_resource_dir(expected.clone());
+        let stored = manager.resource_dir.lock().unwrap().clone();
+        assert_eq!(stored, Some(expected));
+    }
+
+    #[test]
+    fn ld_library_path_sanitization_handles_appimage_and_mount_entries() {
+        assert_eq!(
+            resolve_ld_library_path_action(None, Some("/usr/lib:/usr/local/lib"), None),
+            LdLibraryPathAction::Keep
+        );
+        assert_eq!(
+            resolve_ld_library_path_action(
+                Some("/tmp/Oorty.AppImage"),
+                Some("/tmp/.mount_Oorty123/usr/lib:/usr/lib"),
+                Some("/usr/local/lib"),
+            ),
+            LdLibraryPathAction::Set("/usr/local/lib".to_string())
+        );
+        assert_eq!(
+            resolve_ld_library_path_action(
+                Some("/tmp/Oorty.AppImage"),
+                Some("/tmp/.mount_Oorty123/usr/lib"),
+                Some(""),
+            ),
+            LdLibraryPathAction::Remove
+        );
+        assert_eq!(
+            resolve_ld_library_path_action(
+                Some("/tmp/Oorty.AppImage"),
+                Some("/tmp/.mount_Oorty123/usr/lib:/opt/lib"),
+                None,
+            ),
+            LdLibraryPathAction::Set("/opt/lib".to_string())
+        );
+        assert_eq!(
+            resolve_ld_library_path_action(
+                None,
+                Some("/tmp/.mount_Oorty123/usr/lib:/tmp/.mount_Oorty123/lib"),
+                None,
+            ),
+            LdLibraryPathAction::Remove
+        );
     }
 }

@@ -215,6 +215,9 @@ pub fn run() {
         .manage(state)
         .setup(|app| {
             let app_state = app.state::<AppState>();
+            if let Ok(resource_dir) = app.path().resource_dir() {
+                app_state.sidecar.set_resource_dir(resource_dir);
+            }
             let emitter = TauriUpdateEmitter::new(app.handle().clone());
             app_state.updater.emit_pending_release_notes_if_any(&emitter);
             if app_state.updater.get_config().auto_check {
